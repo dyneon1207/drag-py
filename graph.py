@@ -1,0 +1,227 @@
+# coding=utf-8
+
+from typing import Sequence, Any
+from types import FunctionType, LambdaType
+from io import StringIO
+from copy import deepcopy
+from igraph import Graph as Digraph, OUT, IN
+from utils import reverse_graph
+from vec2 import vec2
+
+
+vertex_t = int
+edge_t = int
+
+
+INVALID_VERTEX: vertex_t = -1
+INVALID_EDGE: edge_t = -1
+
+
+# Object representing a vertex in the final layout.
+class NodeAttr:
+    u: vertex_t   # the corresponding vertex identifier
+    pos: vec2     # the position in space
+    size: float  # the radius
+
+
+# Object representing an edge in the final layout.
+class EdgeAttr:
+    u: vertex_t
+    v: vertex_t          # the vertex identifiers of endpoints of the corresponding edge
+    # control points of the poly-line representing the edge
+    points: Sequence[vec2]
+    bidirectional: bool = False  # is the edge bidirectional?
+
+
+# Contains the parameters of the desired graph layout.
+class GraphAttr:
+    node_size: float = 25        # radius of all nodes
+    node_dist: float = 20        # minimum distance between borders of 2 nodes
+    # minimum distance between borders of nodes in 2 different layers
+    layer_dist: float = 40
+    # angle determining the point on the node where a loop connects to it
+    loop_angle: float = 55
+    loop_size: float = node_size  # distance which the loop extends from the node
+
+
+class UVEdge:
+    u: vertex_t
+    v: vertex_t
+
+    def __init__(self, u: vertex_t, v: vertex_t) -> None:
+        self.u = u
+        self.v = v
+
+    def __eq__(self, other: object) -> bool:
+        return self.v == other.v and self.u == other.u
+
+    def __ne__(self, other: object) -> bool:
+        return self.v != other.v or self.u != other.u
+
+    def __str__(self):
+        return f'({self.u},{self.v})'
+
+
+def reversed(e: UVEdge) -> UVEdge:
+    return UVEdge(e.u, e.v)
+
+
+'''
+  Basic clas for representing a directed graph.
+'''
+
+
+class Graph:
+    g: Digraph
+    _max_node_index: int = -1
+
+    def __init__(self, g: Digraph):
+        self.g = g
+
+    def get_node_attr(self, u: vertex_t, name: str):
+        return self.g.vs[u][name]
+
+    def get_edge_attr(self, e: edge_t, name: str):
+        return self.g.es[e][name]
+
+    def get_edge(self, u: vertex_t, v: vertex_t, directed=True) -> edge_t:
+        e = self.g.get_eid(u, v, directed=directed, error=False)
+        return e if e >= 0 else INVALID_EDGE
+
+    def set_node_attr(self, u: vertex_t, name: str, value: Any):
+        self.g.vs[u][name] = value
+
+    def set_edge_attr(self, u: vertex_t, v: vertex_t, name: str, value: Any):
+        e: edge_t = self.get_edge(u, v)
+        if e != INVALID_EDGE:
+            self.g.es[e][name] = value
+
+    def set_all_nodes_attr(self, name: str, value: Any, deep_copy=True):
+        # self.g.vs[name] = value
+        t = type(value)
+        if t is FunctionType or t is LambdaType:
+            return
+        if value is None or t is str or t is int or t is float or t is bool:
+            self.g.vs[name] = value
+        elif deep_copy:
+            # self.g.vs[name] = deepcopy(value)
+            for v in self.g.vs:
+                v[name] = deepcopy(value)
+        else:
+            self.g.vs[name] = value
+
+    # def set_all_edges_attr(self, name: str, value: Any):
+    #     self.g.es[name] = value
+
+    def remove_all_nodes_attr(self, name: str):
+        del self.g.vs[name]
+
+    def remove_all_edges_attr(self, name: str):
+        del self.g.es[name]
+
+    '''
+     Add a new vertex to the graph.
+     @return the identifier of the vertex
+    '''
+
+    def add_node(self) -> vertex_t:
+        v = self.g.add_vertex()
+        # print('新增节点:', v.index)
+        return v.index
+
+    ''''
+     Add a new edge to the graph.
+     The behavious is undefined if the same edge is added twice
+     or if an identifier other then one returned by add_node() is used.
+     @param from the identifier of the starting vertex
+     @param to   the identifier of the ending vertex
+     @return a reference to the graph for chaining multiple calls
+    '''
+
+    def add_edge(self, u: vertex_t, v: vertex_t, auto_create_nodes=True):
+        if auto_create_nodes:
+            m = max(u, v)
+            n = len(self.g.vs)
+            if m > -1 and m >= n:
+                for _ in range(m-n+1):
+                    self.add_node()
+        _ = self.g.add_edge(u, v)
+        # print(f'新增分支:{e.index}=({u}, {v})')
+        return self
+
+    '''
+      Get the number of vertices in the graph.
+      @return the number of vertices
+    '''
+
+    def size(self) -> int:
+        return len(self.g.vs)
+
+    '''
+      Get an immutable list of all successors.
+    '''
+
+    def out_neighbours(self, u: vertex_t) -> Sequence[vertex_t]:
+        return [self.g.es[i].target for i in self.g.incident(u, mode=OUT)]
+
+    '''
+      Get an immutable list of all predecessors.
+    '''
+
+    def in_neighbours(self, u: vertex_t) -> Sequence[vertex_t]:
+        return [self.g.es[i].source for i in self.g.incident(u, mode=IN)]
+
+    def out_neighbour(self, u: vertex_t, i: int) -> vertex_t:
+        try:
+            e = self.g.inciddent(u, mode=OUT)[i]
+            return self.g.es[e].target
+        except Exception:
+            return INVALID_VERTEX
+
+    def in_neighbour(self, u: vertex_t, i: int) -> vertex_t:
+        try:
+            e = self.g.inciddent(u, mode=IN)[i]
+            return self.g.es[e].source
+        except Exception:
+            return INVALID_VERTEX
+
+    def out_degree(self, u: vertex_t) -> int:
+        return self.g.vs[u].degree(type="out")
+
+    def in_degree(self, u: vertex_t) -> int:
+        return self.g.vs[u].degree(type="in")
+
+    '''
+      Get an implementation defined object which can be used for iterating through the vertices.
+      The returned object can be used in a range for loop.
+      It provides begin() and end() methods which yield forward iterators for iterating through the vertices.
+    '''
+
+    def get_all_nodes(self) -> Sequence[vertex_t]:
+        return [u.index for u in self.g.vs]
+
+    '''
+      Remove the given edge.
+      Slow operation - should be avoided if possible.
+    '''
+
+    def remove_edge(self, u: vertex_t, v: vertex_t):
+        self.g.delete_edges([(u, v)])
+
+    def reverse(self, copy_graph=True):
+        g = reverse_graph(self.g, copy_graph=copy_graph)
+        if copy_graph:
+            return Graph(g)
+        else:
+            return self
+
+    def __str__(self):
+        out = StringIO()
+        for u in self.get_all_nodes():
+            out.write(f'{u}:[')
+            sep = ''
+            for v in self.out_neighbours(u):
+                out.write(f'{sep}{v}')
+                sep = ', '
+            out.write(']\n')
+        return out.getvalue()

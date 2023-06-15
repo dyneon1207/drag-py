@@ -1,9 +1,9 @@
 # coding=utf-8
 
 from typing import Sequence, Any
-from types import FunctionType, LambdaType
+# from types import FunctionType, LambdaType
 from io import StringIO
-from copy import deepcopy
+# from copy import deepcopy
 from igraph import Graph as Digraph, OUT, IN
 from utils import reverse_graph
 from vec2 import vec2
@@ -97,18 +97,18 @@ class Graph:
             self.g.es[e][name] = value
 
     def set_all_nodes_attr(self, name: str, value: Any, deep_copy=True):
-        # self.g.vs[name] = value
-        t = type(value)
-        if t is FunctionType or t is LambdaType:
-            return
-        if value is None or t is str or t is int or t is float or t is bool:
-            self.g.vs[name] = value
-        elif deep_copy:
-            # self.g.vs[name] = deepcopy(value)
-            for v in self.g.vs:
-                v[name] = deepcopy(value)
-        else:
-            self.g.vs[name] = value
+        self.g.vs[name] = value
+        # t = type(value)
+        # if t is FunctionType or t is LambdaType:
+        #     return
+        # if value is None or t is str or t is int or t is float or t is bool:
+        #     self.g.vs[name] = value
+        # elif deep_copy:
+        #     # self.g.vs[name] = deepcopy(value)
+        #     for v in self.g.vs:
+        #         v[name] = deepcopy(value)
+        # else:
+        #     self.g.vs[name] = value
 
     # def set_all_edges_attr(self, name: str, value: Any):
     #     self.g.es[name] = value

@@ -226,5 +226,6 @@ def svg_to_dxf(svg_file, dxf_file, scale_factor=0.5):
     doc.saveas(dxf_file)
 
 
-# Example call with scale_factor to reduce the text size
-svg_to_dxf('小图.svg', '小图_crosssuoxiao.dxf', scale_factor=0.8)
+if __name__ == "__main__":
+    # Example call with scale_factor to reduce the text size
+    svg_to_dxf('小图.svg', '小图_crosssuoxiao.dxf', scale_factor=0.8)

@@ -1,7 +1,7 @@
 from typing import Sequence, Iterable
 from igraph import Graph as Digraph
 from graph import Graph, vertex_t
-from subgraph import Subgraph, split_graph
+from subgraph import Subgraph, split_graph, vertex_map
 
 
 def assert_vertices_equal(g: Graph, expected: Sequence[vertex_t]):
@@ -121,3 +121,20 @@ def test_splitting_graph_into_components_multiple_components():
     subs = split_graph(source)
     assert (len(subs) == 2)
     assert (compare_components([[1, 2, 4, 6], [0, 3, 5]], subs))
+
+
+# def test_vertex_map():
+#     source = Graph(Digraph(directed=True))
+#     # for _ in range(7):
+#     #     source.add_node()
+#     source.add_edge(0, 3).add_edge(0, 5).add_edge(
+#         3, 5).add_edge(1, 4).add_edge(2, 4).add_edge(4, 6).add_edge(6, 2)
+#     c = vertex_map(source, 'low', 5)
+#     assert (c.at(1) == 5)
+#     c.set(1, 100)
+#     assert (c.at(1) == source.get_node_attr(1, 'low'))
+
+#     c.add_vertex(7)  # 只能一个一个加
+#     assert (c.contains(5) is True)
+#     assert (source.get_node_attr(7, 'low') == 5)
+#     c.clear('low')

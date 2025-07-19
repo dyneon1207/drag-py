@@ -8,17 +8,24 @@ class svg_image:
         self.m_margin = margin
         self.m_data = []
 
-
     def draw_polyline(self, points: Sequence[vec2], color: str = "black"):
-            # for i in range(len(points)):
-            #     if points[i] is None:
-            #         # points[i] = vec2(455.0, 2765.0)  ##22  缺少的111
-            #         # points[i] = vec2(1385.0, 4195.0)   ##18  缺少的94
-            #         print("在点列表中发现 None")
-            #     else:
-            #         print(f"点： {points[i].x}, {points[i].y}")
-            points_str = " ".join(f"{p.x},{p.y}" for p in points)
-            self.m_data.append(f'<polyline points="{points_str}" stroke="{color}" fill="none" />')
+
+        # points = [p if p is not None else vec2() for p in points]
+        # # if len(points) < 2:
+        # #     return  # 不绘制折线
+        # print('============', points)            ### 之前有
+        # print(points[0], points[1])
+        for i in range(len(points)):
+            if points[i] is None:
+                # points[i] = vec2(455.0, 2765.0)  ##22  缺少的111
+                # points[i] = vec2(1385.0, 4195.0)   ##18  缺少的94
+                print("在点列表中发现 None")
+            # else:
+                # print(f"点： {points[i].x}, {points[i].y},")
+        points_str = " ".join(
+            [f"{p.x},{p.y}" for p in points])
+        self.m_data.append(
+            f'<polyline points="{points_str}" stroke="{color}" fill="none" />')
 
     def draw_circle(self, center: vec2, r: float, color: str = "black"):
         cx, cy = center.x, center.y
@@ -31,11 +38,10 @@ class svg_image:
             f'<text x="{x}" y="{y}" fill="{color}" dominant-baseline="middle" text-anchor="middle" font-size="{size}" font-family="Times,serif">{text}</text>')
 
     def draw_polygon(self, points: Sequence[vec2], color: str = "black"):
-
         points_str = " ".join([f"{p.x},{p.y}" for p in points])
         self.m_data.append(
             f'<polygon points="{points_str}" stroke="{color}" fill="{color}" />')
- 
+
     def draw_arrow(self, from_: vec2, to: vec2, size: float, color: str = "black"):
         dir1 = dir = (from_ - to)
 
@@ -51,7 +57,6 @@ class svg_image:
         #                   to + size * dir.rotate(-20)], color)
         self.draw_polygon([a1,a2,
                           a3], color)
-
     def add_image(self, img: 'svg_image'):
         self.m_data.append(
             f"<g transform='translate({self.m_size[0] + img.m_margin}, {img.m_margin})'>")

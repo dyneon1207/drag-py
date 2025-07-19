@@ -32,16 +32,16 @@ class SugiyamaLayout:
             self.attrs, self.nodes, self.boxes)
         self.routing_module = Router(self.attrs, self.nodes, self.paths)
         c = self.build()
-        # print('将虚拟节点去掉的交叉边', c)
+        print('将虚拟节点去掉的交叉边', c)
 
-        # B = {}
-        # A = []
-        # for i in g.get_all_nodes():
+        B = {}
+        A = []
+        for i in g.get_all_nodes():
 
-        #     for j in g.out_neighbours(i):
-        #         A.append((i, j))
-        #         # B[i] = A
-        # print('所有的节点', A)
+            for j in g.out_neighbours(i):
+                A.append((i, j))
+                # B[i] = A
+        print('所有的节点', A)
 
         # for i in g.get_all_nodes():
         #     print('qqqqqqqqqqqqqqqqqqqqqqqqqqqq',i)
@@ -91,7 +91,9 @@ class SugiyamaLayout:
         long_edges, t_nodes = h.add_dummy_nodes()
         self.update_reversed_edges(reversed_edges, long_edges)
         self.update_dummy_nodes()
-        # print('+++++++++++++++++++++++++++++++(有虚拟)', h.layers)
+        print('+++++++++++++++++++++++++++++++(有虚拟)未进行节点排序之前的分层', h.layers)
+        total_elements = sum(len(sublist) for sublist in h.layers)
+        print(total_elements)
         self.crossing_module.run(h)
         self.enlarge_loop_boxes(reversed_edges)
         dimensions, cross = self.positioning_module.run(h, start)

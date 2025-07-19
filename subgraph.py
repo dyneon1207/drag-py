@@ -1,9 +1,9 @@
 # coding=utf-8
 
-from typing import Sequence, Any
+from typing import Sequence, Any, TypeVar, Union, Generic
 from io import StringIO
 from graph import Graph, vertex_t, edge_t, INVALID_EDGE
-
+from utils import find_list
 
 '''
 Subgraph of a given graph - subset of its vertices + all edges between those vertices.
@@ -42,6 +42,18 @@ class Subgraph:
     def set_node_attr(self, u: vertex_t, name: str, value: Any):
         self.g.set_node_attr(u, name, value)
 
+    def set_node_array_attr(self, u: vertex_t, name: str, i: int,  value: Any):
+        attr = self.g.get_node_attr(u, name)
+        if type(attr) == list and i > -1 and i < len(attr):
+            attr[i] = value
+            self.g.set_node_attr(u, name, attr)
+
+    def get_node_array_attr(self, u: vertex_t, name: str, i: int):
+        attr = self.g.get_node_attr(u, name)
+        if type(attr) == list and i > -1 and i < len(attr):
+            return attr[i]
+        return None
+
     def set_edge_attr(self, u: vertex_t, v: vertex_t, name: str, value: Any):
         self.g.set_edge_attr(u, v, name, value)
 
@@ -50,6 +62,13 @@ class Subgraph:
 
     def set_all_edges_attr(self, name: str, value: Any):
         self.g.es[name] = value
+
+    # TODO 获取所有节点的某个属性值
+    def get_all_nodes_attr(self, name: str):
+        return self.g.vs[name]
+
+    def remove_node_attr(self, name: str):
+        self.g.remove_node_attr(name)
 
     def size(self):
         return len(self.m_vertices)
@@ -70,6 +89,9 @@ class Subgraph:
 
     def has_edge(self, u: vertex_t, v: vertex_t):
         return v in self.out_neighbours(u)
+
+    def has_node(self, u: vertex_t):
+        return self.g.has_node(u)
 
     def out_neighbours(self, u: vertex_t) -> Sequence[vertex_t]:
         return self.g.out_neighbours(u)
@@ -99,6 +121,10 @@ class Subgraph:
 
     def get_node(self, i: int):
         return self.m_vertices[i]
+    # TODO
+
+    def delete_nodes(self, nodes):
+        self.g.delete_nodes(nodes)
 
     def __str__(self):
         out = StringIO()
@@ -111,8 +137,9 @@ class Subgraph:
             out.write('\n')
         return out.getvalue()
 
-
 # Recursively assign u and all vertices reachable from u in the underlying undirected graph to the same component.
+
+
 def split_component(g: Graph, component: Sequence[vertex_t], u: vertex_t):
     g.set_node_attr(u, 'done', True)
     component.append(u)
@@ -126,7 +153,7 @@ def split_component(g: Graph, component: Sequence[vertex_t], u: vertex_t):
 
 
 # Split the given graph into connected components represented by subgrapgs.
-def split_graph(g:  Graph) -> Sequence[Subgraph]:
+def split_graph(g: Graph) -> Sequence[Subgraph]:
     components: Sequence[Sequence[vertex_t]] = []
     g.set_all_nodes_attr('done', False)
 
@@ -139,3 +166,99 @@ def split_graph(g:  Graph) -> Sequence[Subgraph]:
     for component in components:
         subgraphs.append(Subgraph(g, component))
     return subgraphs
+# 可以是任意类型
+
+
+T = TypeVar('T')
+
+
+class vertex_map(Generic[T]):
+    data: Sequence[T]
+    g: Union[Graph, Subgraph]
+    name: str
+    val: T = None
+
+    def __init__(self, g: Union[Graph, Subgraph], name: str, val: T = None) -> None:
+        self.g = g
+        self.name = name
+
+        if val is not None:
+            self.g.set_all_nodes_attr(name, val)
+            # for u in self.g.get_all_nodes():
+            #     print(name, u, self.g.get_node_attr(u, name),
+            #           id(self.g.get_node_attr(u, name)))
+            # print('-----\n')
+            self.val = val
+    # TODO print 为什么能输出，就是因为有这个 __str__ 魔法函数
+
+    def __str__(self) -> str:
+        out = StringIO()
+        out.write(f'name: {self.name} ')
+        for u in self.g.get_all_nodes():
+            out.write(f'{u}: {self.at(u)}, ')
+        out.write('\n')
+        return out.getvalue()
+
+    def at(self, u: vertex_t):
+        return self.g.get_node_attr(u, self.name)
+
+    def set(self, u: vertex_t, val: T):
+        self.g.set_node_attr(u, self.name, val)
+
+    def __getitem__(self, u: vertex_t):
+        return self.at(u)
+
+    def __setitem__(self, u: vertex_t, val: T):
+        self.set(u, val)
+
+    def add_vertex(self, u: vertex_t):
+        # u = self.g.add_node()
+        # if self.g.is_dummy_no
+        self.set(u, self.val)
+
+    def contains(self, u: vertex_t):
+        return self.g.has_node(u)
+
+    def clear(self):
+        self.g.remove_node_attr(self.name)
+
+    def update(self, val: T = None):  # 新增节点属性是none 的话再给它加属性
+        for u in self.g.get_all_nodes():
+            if self.at(u) is None:
+                self.set(u, val)
+    # TODO  新增的
+
+    def size(self) -> int:
+        return len(self.g.get_all_nodes())
+
+    # def delete_nodes(self, nodes):
+    #     return self.g.delete_nodes(nodes)
+
+
+class edge_set:
+    data: vertex_map[Sequence[vertex_t]]
+    # data: vertex_map[Sequence[vertex_t]]
+
+    def __init__(self, g: Union[Graph, Subgraph], name: str, val: T = None):
+
+        self.data = vertex_map(g, name, val)
+
+    def __str__(self) -> str:
+        return str(self.data)
+
+    def contains(self, u: vertex_t, v: vertex_t):
+        return self.data.contains(u) and v in self.data[u]
+
+    def insert(self, u: vertex_t, v: vertex_t):
+        # self.data.add_vertex(u)
+        # print(u, self.data[u], v, id(self.data[u]))
+        self.data[u].append(v)
+
+    def remove(self, u: vertex_t, v: vertex_t):
+        if not self.data.contains(u):
+            return False
+        it = find_list(self.data[u], v)
+        if it == -1:
+            return False
+        del self.data[u][it]
+        return True

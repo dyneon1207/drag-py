@@ -211,10 +211,10 @@ class FastAndSimplePositioning(Positioning):
                                 cross_edge.append(v)
                                 # print('=========================',
                                 #       upper[i], u, upper[s], v)
-        # print('存在虚拟节点时的交叉边', cross_edge)
+        print('存在虚拟节点时的交叉边', cross_edge)
 # ---------------------------------------------------------
         # DOTO
-        real_nodes = list(range(214))  # 真实节点的范围是0到99
+        real_nodes = list(range(187))  # 真实节点的范围是0到99
         # real_nodes = list(range(28))
         for i in range(len(cross_edge)):
 

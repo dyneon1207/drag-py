@@ -1,5 +1,5 @@
 # coding=utf-8
-from types import FunctionType
+from types import FunctionType, LambdaType
 
 
 def sgn(val):
@@ -106,3 +106,34 @@ def reverse_graph(dg, reverse_func=None, copy_graph=True):
         edges = get_real_edge_ids(dg, edges, g)
     reverse_edges(g, edges, reverse_func)
     return g
+
+# judgment_value_is_Function_or_int
+
+
+def get_value(value):
+    t = type(value)
+    if t is FunctionType or t is LambdaType:
+        return value()
+    else:
+        return value
+
+
+def resize_list(arr, newsize, value=None):
+    # print(newsize)
+    if newsize > len(arr):
+        # print(newsize)
+        # for x in range(4, newsize):
+        #     # print(x)
+        #     arr.set(x, get_value(value))
+        arr.extend([get_value(value) for x in range(len(arr), newsize)])
+        # # for x in range(len(arr), newsize):
+        #     arr.add_vertex
+    # else:
+    #     arr.delete_nodes(slice(newsize, None))
+
+
+def find_list(arr, keyword):
+    try:
+        return arr.index(keyword)
+    except ValueError:
+        return -1

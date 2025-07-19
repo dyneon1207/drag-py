@@ -43,7 +43,7 @@ from draw import DrawingOptions, draw_svg_image, draw_svg_image_layout
 # g = read_and_create_graph(filename)
 
 
-def check_layout():
+def main():
 
     g = Graph(Digraph(directed=True))
 
@@ -190,4 +190,5 @@ def check_layout():
     image.save("cross_ggggg.svg")
 
 
-d = check_layout()
+if __name__ == "__main__":
+    main()

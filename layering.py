@@ -1,11 +1,12 @@
 # coding=utf-8
-from typing import IO, Sequence, Optional
+from typing import IO, Sequence, Optional, Tuple
 from io import StringIO
 import math
 from subgraph import Subgraph
 from graph import UVEdge, vertex_t
 from utils import sgn
-
+import copy
+import time
 
 '''
  Edge which crosses several layers and had to by split into multiple "subedges".
@@ -62,6 +63,12 @@ class Hierarchy:
     def set_pos(self, u: vertex_t, pos: int):
         self.g.set_node_attr(u, 'pos', pos)
 
+    # def get_weights(self, u: vertex_t) -> int:
+    #     return self.g.get_node_attr(u, 'weights')
+
+    # def set_weights(self, u: vertex_t, weights: int):
+    #     self.g.set_node_attr(u, 'weights', weights)
+
     # number of layers
     def size(self) -> int:
         return len(self.layers)
@@ -95,7 +102,7 @@ class Hierarchy:
     def swap_node(self, u: vertex_t, v: vertex_t):
         self.swap_node_attr(u, v, 'pos')
         self.swap_node_attr(u, v, 'rank')
-
+        # TODO
         self.layers[self.get_rank(u)][self.get_pos(u)] = u
         self.layers[self.get_rank(v)][self.get_pos(v)] = v
 
@@ -113,8 +120,9 @@ class Hierarchy:
     ( aka converts the hierachy into proper Hierarchy )
     @return list of edges which had to be split
     '''
+    # TODO
 
-    def add_dummy_node_nodes(self) -> Sequence[LongEdge]:
+    def add_dummy_nodes(self) -> Tuple[Sequence[LongEdge], Sequence[vertex_t]]:
         split_edges: Sequence[LongEdge] = []
 
         # find edges to be split
@@ -125,36 +133,42 @@ class Hierarchy:
                     split_edges.append(LongEdge(UVEdge(u, v), []))
 
         # split the found edges
+        t_nodes: Sequence[vertex_t] = []
         for se in split_edges:
             orig, path = se.orig, se.path
             span = self.span(orig.u, orig.v)
             path.append(orig.u)
 
             s: vertex_t = orig.u
-            for i in range(0, span):
+            # TODO  span 改为了 span -1
+            for i in range(span - 1):
                 t = self.g.add_dummy_node()
-
-                self.g.set_node_attr(t, 'rank', self.get_rank(s)+1)
+                t_nodes.append(t)
+                self.set_rank(t, self.get_rank(s)+1)
+                # self.g.set_node_attr(t, 'rank', self.get_rank(s)+1)
                 self.layers[self.get_rank(t)].append(t)
-                self.g.set_node_attr(t, 'pos', len(
+                self.set_pos(t, len(
                     self.layers[self.get_rank(t)]) - 1)
+                # self.g.set_node_attr(t, 'pos', len(
+                #     self.layers[self.get_rank(t)]) - 1)
 
                 self.g.add_edge(s, t)
                 path.append(t)
 
                 s = t
 
-            path.append(orig.to)
+            path.append(orig.v)
             self.g.add_edge(s, orig.v)
-            self.g.remove_edge(orig)
+            self.g.remove_edge(orig.u, orig.v)
 
-        return split_edges
+        return split_edges, t_nodes
+    # TODO 这里将u.index 改为 u
 
     def __str__(self):
         out = StringIO()
         out.write('rank: [')
         for u in self.g.get_all_nodes():
-            out.write(f'{u.index}({self.get_rank(u)}), ')
+            out.write(f'{u}({self.get_rank(u)}), ')
         out.write(']\n')
         for layer in self.layers:
             for u in layer:
@@ -236,16 +250,16 @@ class TightTree:
         self.root = root
         self.h = h
         g = h.graph()
-        # g.set_all_nodes_attr('nodes', TreeNode())
+        # g.set_all_nodes_attr('nodes_tree', TreeNode())
         for u in g.get_all_nodes():
             u_node = TreeNode()
             u_node.u = u
             # print(u, id(u_node), id(u_node.children))
-            g.set_node_attr(u, 'nodes', u_node)
+            g.set_node_attr(u, 'nodes_tree', u_node)
 
     def get_node(self, u: vertex_t) -> TreeNode:
         g = self.h.graph()
-        return g.get_node_attr(u, 'nodes')
+        return g.get_node_attr(u, 'nodes_tree')
 
     def get_cut_val(self, u: vertex_t, v: vertex_t) -> int:
         assert (u == self.get_node(v).parent)
@@ -315,13 +329,12 @@ class TightTree:
         else:
             left_min = v_node.min
             right_order = u_node.order
-
-        ancestor_node = self.get_node(ancestor)
         # the common acestor is the first node such that min <= left_min  order]= right_order
+        ancestor_node = self.get_node(ancestor)
         while ancestor_node.min > left_min or ancestor_node.order < right_order:
             # no need to check if parent exists, root has the smalles min and the largest order
             ancestor = ancestor_node.parent
-
+            ancestor_node = self.get_node(ancestor)
         return ancestor
 
     # template<typename F>
@@ -374,12 +387,13 @@ class TightTree:
      Swaps a non-tree edge <entering> for a tree edge <leaving> and reclassures the tree so
      that <leaving.to> is the predecessor of all edges in the subtree rooted at <leaving.to>
     '''
+    # TODO
 
     def swap_edges(self, entering: UVEdge, leaving: UVEdge):
         parent: vertex_t = entering.u
         u: vertex_t = entering.v
         while u != leaving.u:
-            # std::cout << u << "\n"
+            # std::cout << u << "\n"   print(u,v)
             u_node = self.get_node(u)
             p_node = self.get_node(parent)
             tmp: vertex_t = u_node.parent
@@ -406,7 +420,6 @@ class NetworkSimpleLayering(Layering):
 
         self.init_tree(h)
         self.init_cut_values()
-
         self.optimize_edge_length(g, h)
 
         # Hierarchy h = initialize_ranking(g)
@@ -442,6 +455,41 @@ class NetworkSimpleLayering(Layering):
         # std::cout << total << "\n"
 
         # std::cout << "done\n"
+
+        print('----------------------未进行节点排序之前的分层', h.layers)
+        total_elements = sum(len(sublist) for sublist in h.layers)
+        print(total_elements)
+        # 计算时间消耗，特别是对程序运行时间消耗
+        start = time.time()
+
+        copy_h_layers = copy.deepcopy(h.layers)
+        new_layers = []
+        new_layers.append(copy_h_layers[0])
+        for i in range(len(copy_h_layers)-1):
+            c = []
+            for j in range(len(copy_h_layers[i])):
+
+                c.append(h.g.out_neighbours(copy_h_layers[i][j]))
+            d = []
+            for k in range(len(c)):
+                for j in range(len(c[k])):
+                    d.append(c[k][j])
+            # print('------------------------', d)
+
+            seen = {}
+            result = []
+            for idx, num in reversed(list(enumerate(d))):
+                if num not in seen:
+                    seen[num] = idx
+                    result.append(num)
+            e = list(reversed(result))
+            copy_h_layers[i+1] = e
+
+            new_layers.append(copy_h_layers[i+1])
+
+        # print(new_layers)
+        end = time.time()
+        print("循环运行时间:%.10f秒" % (end-start))
 
         return h
 
@@ -517,11 +565,12 @@ class NetworkSimpleLayering(Layering):
         finished = self.basic_tree(h, self.tree.root)
         # for v in g.g.g.vs:
         #     print(v['nodes'])
-        print('init_tree:', self.tree)
+        # print('init_tree:', self.tree)
+        # print('====================')
         while finished < g.size():
             # in the underlying undirected graph find edge (u, v) with the smallest span
             # such that u is already in the tree and v is not in the tree
-            e = UVEdge(0, 0)
+            e = UVEdge(-1, -1)
             min_span = math.inf
             for u in g.get_all_nodes():
                 if g.get_node_attr(u, 'done'):
@@ -530,6 +579,7 @@ class NetworkSimpleLayering(Layering):
                         if (not g.get_node_attr(v, 'done')) and abs(span) < abs(min_span):
                             e = UVEdge(u, v)
                             min_span = span
+            # print('=======================--=-=-=-=', finished, g.size())
 
             # make the edge tight by moving all the vertices in the tree
             dir = sgn(min_span)
@@ -541,8 +591,8 @@ class NetworkSimpleLayering(Layering):
             self.tree.add_child(e.u, e.v)
             g.set_node_attr(e.v, 'done', True)
             finished += 1
-
         self.tree.postorder_search(self.tree.root, 0)
+
         # print('after init tree:', self.tree)
 
     # Calculates the initial cut values of all edges in the tight tree.
@@ -573,7 +623,8 @@ class NetworkSimpleLayering(Layering):
 
         v_node = self.tree.get_node(v)
         for child in v_node.children:
-            val += self.tree.dir(u, v) * self.tree.dir(v, child) * self.tree.get_out_cut_val(v, child)
+            val += self.tree.dir(u, v) * self.tree.dir(v,
+                                                       child) * self.tree.get_out_cut_val(v, child)
             # print("after child ", val)
 
         for x in g.neighbours(v):
@@ -642,10 +693,14 @@ class NetworkSimpleLayering(Layering):
             for v in g.out_neighbours(u):
                 v_node = self.tree.get_node(v)
                 if v != self.tree.root and v_node.parent == u and v_node.cut_value < 0:
+                    # print('--', v, self.tree.root,
+                    #       v_node.parent, v_node.cut_value)
                     return TreeEdge(u, v, 1)
 
                 u_node = self.tree.get_node(u)
                 if u != self.tree.root and u_node.parent == v and u_node.cut_value < 0:
+                    # print('==', u, self.tree.root,
+                    #       v_node.parent, v_node.cut_value)
                     return TreeEdge(v, u, -1)
 
         return None
@@ -662,13 +717,13 @@ class NetworkSimpleLayering(Layering):
 
         while True:
             leaving = self.find_leaving_edge(h)
-            if not leaving:
+            if leaving is None:
                 break
 
             entering = self.find_entering_edge(g, h, leaving)
+            # print('-=-=-=-=-')
 
             self.switch_tree_edges(g, h, leaving, entering)
-
             d = h.span(entering.u, entering.v)
             d = -1*d + sgn(d)
             self.move_subtree(h, entering.v, d)

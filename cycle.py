@@ -95,14 +95,14 @@ class DfsRemoval(CycleRemoval):
         for v in g.out_neighbours(u):
             if u == v:  # a loop
                 reversed_edges.loops.append(u)
-                # print('loop', u)
+                print('loop', u)
             elif marks[v] == State.in_progress:  # there is a cycle
                 if g.has_edge(v, u):  # two-cycle
                     reversed_edges.collapsed.insert(v, u)
-                    # print("two-cycle:", v, u)
+                    print("two-cycle:", v, u)
                 else:  # regular cycle
                     reversed_edges.reversed.insert(v, u)
-                    # print("regular cycle:", v, u)
+                    print("regular cycle:", v, u)
             elif marks[v] == State.unvisited:
                 self.dfs(g, self.marks, u, v, reversed_edges)
 

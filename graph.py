@@ -1,11 +1,11 @@
 # coding=utf-8
 
 from typing import Sequence, Any
-# from types import FunctionType, LambdaType
+from types import FunctionType, LambdaType
 from io import StringIO
 # from copy import deepcopy
 from igraph import Graph as Digraph, OUT, IN
-from utils import reverse_graph
+from utils import reverse_graph, get_value
 from vec2 import vec2
 
 
@@ -23,6 +23,11 @@ class NodeAttr:
     pos: vec2     # the position in space
     size: float  # the radius
 
+    def __init__(self):
+        self.u = -1
+        self.pos = vec2()
+        self.size = 0.0
+
 
 # Object representing an edge in the final layout.
 class EdgeAttr:
@@ -30,15 +35,27 @@ class EdgeAttr:
     v: vertex_t          # the vertex identifiers of endpoints of the corresponding edge
     # control points of the poly-line representing the edge
     points: Sequence[vec2]
-    bidirectional: bool = False  # is the edge bidirectional?
+    bidirectional: bool = False
+
+    def __init__(self, u, v):
+        self.u = u
+        self.v = v
+        self.points = []
+        self.bidirectional = False
+
+    # u: vertex_t
+    # v: vertex_t          # the vertex identifiers of endpoints of the corresponding edge
+    # # control points of the poly-line representing the edge
+    # points: Sequence[vec2]
+    # bidirectional: bool = False  # is the edge bidirectional?
 
 
 # Contains the parameters of the desired graph layout.
 class GraphAttr:
-    node_size: float = 25        # radius of all nodes
-    node_dist: float = 20        # minimum distance between borders of 2 nodes
+    node_size: float = 15        # radius of all nodes
+    node_dist: float = 50      # minimum distance between borders of 2 nodes
     # minimum distance between borders of nodes in 2 different layers
-    layer_dist: float = 40
+    layer_dist: float = 80
     # angle determining the point on the node where a loop connects to it
     loop_angle: float = 55
     loop_size: float = node_size  # distance which the loop extends from the node
@@ -63,7 +80,7 @@ class UVEdge:
 
 
 def reversed(e: UVEdge) -> UVEdge:
-    return UVEdge(e.u, e.v)
+    return UVEdge(e.v, e.u)
 
 
 '''
@@ -79,17 +96,21 @@ class Graph:
         self.g = g
 
     def get_node_attr(self, u: vertex_t, name: str):
+        # print('get_node_attr:', u, name)
         return self.g.vs[u][name]
 
     def get_edge_attr(self, e: edge_t, name: str):
         return self.g.es[e][name]
+
+    def remove_node_attr(self, name: str):
+        del self.g.vs[name]
 
     def get_edge(self, u: vertex_t, v: vertex_t, directed=True) -> edge_t:
         e = self.g.get_eid(u, v, directed=directed, error=False)
         return e if e >= 0 else INVALID_EDGE
 
     def set_node_attr(self, u: vertex_t, name: str, value: Any):
-        self.g.vs[u][name] = value
+        self.g.vs[u][name] = get_value(value)
 
     def set_edge_attr(self, u: vertex_t, v: vertex_t, name: str, value: Any):
         e: edge_t = self.get_edge(u, v)
@@ -97,21 +118,30 @@ class Graph:
             self.g.es[e][name] = value
 
     def set_all_nodes_attr(self, name: str, value: Any, deep_copy=True):
-        self.g.vs[name] = value
-        # t = type(value)
-        # if t is FunctionType or t is LambdaType:
-        #     return
+        # self.g.vs[name] = get_value(value)
+        # TODO  value什么类型
+        t = type(value)
+        if t is FunctionType or t is LambdaType:
+            for v in self.g.vs:
+                v[name] = value()
         # if value is None or t is str or t is int or t is float or t is bool:
         #     self.g.vs[name] = value
         # elif deep_copy:
         #     # self.g.vs[name] = deepcopy(value)
         #     for v in self.g.vs:
         #         v[name] = deepcopy(value)
-        # else:
-        #     self.g.vs[name] = value
+        else:
+            self.g.vs[name] = value
 
     # def set_all_edges_attr(self, name: str, value: Any):
     #     self.g.es[name] = value
+    # TODO 自己加的获取所有点的属性
+
+    def get_all_nodes_attr(self, name: str):
+        return self.g.vs[name]
+
+    def has_node(self, u: vertex_t):
+        return u > -1 and u < len(self.g.vs)
 
     def remove_all_nodes_attr(self, name: str):
         del self.g.vs[name]
@@ -173,23 +203,24 @@ class Graph:
 
     def out_neighbour(self, u: vertex_t, i: int) -> vertex_t:
         try:
-            e = self.g.inciddent(u, mode=OUT)[i]
+            e = self.g.incident(u, mode=OUT)[i]
             return self.g.es[e].target
         except Exception:
             return INVALID_VERTEX
 
     def in_neighbour(self, u: vertex_t, i: int) -> vertex_t:
         try:
-            e = self.g.inciddent(u, mode=IN)[i]
+            e = self.g.incident(u, mode=IN)[i]
             return self.g.es[e].source
         except Exception:
             return INVALID_VERTEX
+    # TODO  degree(type="out") 改为 outdegree()
 
     def out_degree(self, u: vertex_t) -> int:
-        return self.g.vs[u].degree(type="out")
+        return self.g.vs[u].outdegree()
 
     def in_degree(self, u: vertex_t) -> int:
-        return self.g.vs[u].degree(type="in")
+        return self.g.vs[u].indgree()
 
     '''
       Get an implementation defined object which can be used for iterating through the vertices.
@@ -214,6 +245,10 @@ class Graph:
             return Graph(g)
         else:
             return self
+    # TODO
+
+    def delete_nodes(self, nodes):
+        self.g.delete_vertices(nodes)
 
     def __str__(self):
         out = StringIO()

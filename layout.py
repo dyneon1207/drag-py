@@ -34,16 +34,6 @@ class SugiyamaLayout:
             self.attrs, self.nodes, self.boxes
         )
         self.routing_module = Router(self.attrs, self.nodes, self.paths)
-        c = self.build()
-        print("将虚拟节点去掉的交叉边", c)
-
-        # B = {}
-        # A = []
-        # for i in g.get_all_nodes():
-        #     for j in g.out_neighbours(i):
-        #         A.append((i, j))
-        #         # B[i] = A
-        # print('所有的节点', A)
 
         # for i in g.get_all_nodes():
         #     print('qqqqqqqqqqqqqqqqqqqqqqqqqqqq',i)
@@ -73,7 +63,7 @@ class SugiyamaLayout:
     def dimensions(self):
         return self.size
 
-    def build(self):
+    def run(self):
         subgraphs = split_graph(self.g)
         self.init_nodes()
 
@@ -87,22 +77,27 @@ class SugiyamaLayout:
         return cross
 
     def process_subgraph(self, g: Subgraph, start) -> vec2:
+        # 1-去环
         reversed_edges = self.cycle_module.run(g)
+        # 2-分层
         h: Hierarchy = self.layering_module.run(g)
-
+        # 添加虚拟节点
         long_edges, t_nodes = h.add_dummy_nodes()
+        # 同步更新反向边
         self.update_reversed_edges(reversed_edges, long_edges)
+        # 所有节点添加boxes和nodes属性
         self.update_dummy_nodes()
         print(
             "+++++++++++++++++++++++++++++++(有虚拟)未进行节点排序之前的分层", h.layers
         )
         total_elements = sum(len(sublist) for sublist in h.layers)
-        print(total_elements)
+        # 3-交叉最小化
         self.crossing_module.run(h)
         self.enlarge_loop_boxes(reversed_edges)
+        # 4-节点定位
         dimensions, cross = self.positioning_module.run(h, start)
+        # 5-分支路由(也可叫做: "绘制")
         self.routing_module.run(h, reversed_edges)
-
         return dimensions, cross
 
     def update_dummy_nodes(self):

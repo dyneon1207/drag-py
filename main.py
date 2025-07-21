@@ -582,6 +582,8 @@ def main():
 
     make_subgraph(g)
     layout = SugiyamaLayout(g, attrs=None)
+    c = layout.run()
+    print("将虚拟节点去掉的交叉边", c)
     # print('===========', c.edges())
     # for p in c.edges():
     #     print(p.points[0])

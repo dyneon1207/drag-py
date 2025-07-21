@@ -13,11 +13,6 @@ from stl4py import nth_element
 """
 
 
-class Positioning_GraphAttr:
-    node_dist: float
-    layer_dist: float
-
-
 class Positioning:
     def run(h: Hierarchy, origin: vec2) -> vec2:
         pass

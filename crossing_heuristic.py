@@ -1,3 +1,6 @@
+# coding: utf-8
+
+
 def weight(u, neighbours, graph):
     count = 0
     sum_ = 0

@@ -1,3 +1,5 @@
+# coding: utf-8
+
 from typing import Sequence
 from subgraph import Subgraph
 from graph import Graph, vertex_t, UVEdge

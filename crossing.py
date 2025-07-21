@@ -1,3 +1,5 @@
+# coding: utf-8
+
 from layering import Hierarchy
 from graph import vertex_t
 import random

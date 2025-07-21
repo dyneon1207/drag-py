@@ -1,9 +1,9 @@
-# from typing import Dict, Tuple
+# coding: utf-8
+
 from svg_f import svg_image
 from graph import Graph, EdgeAttr, NodeAttr, vertex_t
 from layout import SugiyamaLayout
 from vec2 import vec2
-# class DrawingOptions:
 from typing import Dict, Tuple, Sequence, cast
 import math
 
@@ -22,7 +22,6 @@ class DrawingOptions:
         opts = DrawingOptions()
         opts.colors = colors
         return opts
-# ---------------------------------------------------------------------------------------------------
 
 
 def adjust_points_for_circles(points: Sequence[vec2], radius: float):
@@ -36,7 +35,7 @@ def adjust_points_for_circles(points: Sequence[vec2], radius: float):
         end = points[i + 1]
         dx = end.x - start.x
         dy = end.y - start.y
-        distance = math.sqrt(dx ** 2 + dy ** 2)
+        distance = math.sqrt(dx**2 + dy**2)
         if distance == 0:  # 避免除以0
             continue  # 相同的点不做处理，继续下一个点
         ux, uy = dx / distance, dy / distance
@@ -51,13 +50,14 @@ def adjust_points_for_circles(points: Sequence[vec2], radius: float):
 
     return adjusted_points
 
+
 # -------------------------------------------------------------------------------------------------
 
 
 def draw_edge(img: svg_image, p: EdgeAttr, opts: DrawingOptions, arrow_size: float):
     # get the color
     color = opts.edge_colors.get((p.u, p.v), "black")
-    print('绘制分支:', p.u, p.v, p.points)
+    print("绘制分支:", p.u, p.v, p.points)
 
     # draw the lines
     img.draw_polyline(p.points, color)
@@ -73,8 +73,7 @@ def draw_edge(img: svg_image, p: EdgeAttr, opts: DrawingOptions, arrow_size: flo
     # TODO
     # p.points = [p if p is not None else vec2() for p in p.points]
 
-    img.draw_arrow(p.points[-2],
-                   p.points[-1], arrow_size, color)
+    img.draw_arrow(p.points[-2], p.points[-1], arrow_size, color)
     if p.bidirectional:
         img.draw_arrow(p.points[1], p.points[0], arrow_size, color)
 

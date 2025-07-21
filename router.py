@@ -1,3 +1,5 @@
+# coding: utf-8
+
 from layering import Hierarchy
 from typing import Sequence, Optional
 from graph import UVEdge, vertex_t, NodeAttr, EdgeAttr, GraphAttr, reversed

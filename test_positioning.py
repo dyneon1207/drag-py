@@ -1,3 +1,5 @@
+# coding: utf-8
+
 from layering import NetworkSimpleLayering
 from crossing import BarycentricHeuristic
 from igraph import Graph as Digraph

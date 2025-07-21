@@ -1,3 +1,5 @@
+# coding: utf-8
+
 """
 Module containing python-like versions of common C++ STL functions.
 """
@@ -19,7 +21,7 @@ def count_if(iterable, pred, first=0, last=None):
     -------
     count: the number of elements in iterable range that satisfy pred
     """
-    assert hasattr(iterable, '__getitem__')
+    assert hasattr(iterable, "__getitem__")
     # Only slice for sub-ranges, slight performance improvement
     iterable = iterable if first == 0 and last is None else iterable[first:last]
     return sum(1 for x in iterable if pred(x))
@@ -43,7 +45,7 @@ def partition(iterable, pred, first=0, last=None):
     -------
     partition_idx: One past last element index where pred is true
     """
-    assert hasattr(iterable, '__getitem__')
+    assert hasattr(iterable, "__getitem__")
     last = last or len(iterable)
     assert first <= last
     while first != last:
@@ -146,23 +148,33 @@ def partition_with_pivot(iterable, pivot_idx, first, last, key=None):
         return 0
 
     if first >= last:
-        raise ValueError('first must be less than last')
+        raise ValueError("first must be less than last")
 
     if not (first <= pivot_idx < last):
-        raise ValueError('pivot index out of bounds')
+        raise ValueError("pivot index out of bounds")
 
     pivot_val = iterable[pivot_idx] if key is None else key(iterable[pivot_idx])
 
     # Move pivot element to last position
-    iterable[pivot_idx], iterable[last-1] = iterable[last-1], iterable[pivot_idx]
+    iterable[pivot_idx], iterable[last - 1] = iterable[last - 1], iterable[pivot_idx]
     pivot_end_idx = last - 1
 
     i = first
     j = last - 2
     while i <= j:
-        while i <= j and (key is None and iterable[i] <= pivot_val or key is not None and key(iterable[i]) <= pivot_val):
+        while i <= j and (
+            key is None
+            and iterable[i] <= pivot_val
+            or key is not None
+            and key(iterable[i]) <= pivot_val
+        ):
             i += 1
-        while j >= i and (key is None and iterable[j] > pivot_val or key is not None and key(iterable[j]) > pivot_val):
+        while j >= i and (
+            key is None
+            and iterable[j] > pivot_val
+            or key is not None
+            and key(iterable[j]) > pivot_val
+        ):
             j -= 1
         if i < j:
             iterable[i], iterable[j] = iterable[j], iterable[i]
@@ -189,17 +201,18 @@ def nth_element(iterable, n, first=0, last=None, key=None):
     last: one past last element to check. None will check until end of iterable
     key: function to be called on each list element prior to making comparisons
     """
-    assert hasattr(iterable, '__getitem__')
+    assert hasattr(iterable, "__getitem__")
     last = last or len(iterable)
     pivot_idx = n
     pivot_idx = partition_with_pivot(
-        iterable, pivot_idx, first=first, last=last, key=key)
+        iterable, pivot_idx, first=first, last=last, key=key
+    )
     if n == pivot_idx:
         return
     elif n < pivot_idx:
         return nth_element(iterable, n, first, pivot_idx, key=key)
     else:
-        return nth_element(iterable, n, pivot_idx+1, last, key=key)
+        return nth_element(iterable, n, pivot_idx + 1, last, key=key)
 
 
 def unique(iterable, first=0, last=None, key=None):
@@ -220,7 +233,7 @@ def unique(iterable, first=0, last=None, key=None):
     ------
     result: list of unique elements
     """
-    assert hasattr(iterable, '__getitem__')
+    assert hasattr(iterable, "__getitem__")
     last = last or len(iterable)
     assert first <= last
     if first == last:
@@ -258,7 +271,7 @@ def minmax_element(iterable, first=0, last=None, key=None):
     -------
     min_element, max_element: the resulting minmum and maximum elements
     """
-    assert hasattr(iterable, '__getitem__')
+    assert hasattr(iterable, "__getitem__")
     iterable = iterable if first == 0 and last is None else iterable[first:last]
     if key is None:
         return min(iterable), max(iterable)

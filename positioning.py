@@ -1,14 +1,11 @@
+# coding: utf-8
+
 from layering import Hierarchy
 from vec2 import vec2
 from typing import Sequence, Optional
 from subgraph import edge_set, vertex_map
 from graph import vertex_t, GraphAttr, NodeAttr
 from stl4py import nth_element
-
-
-# import sys  # 导入sys模块
-# sys.setrecursionlimit(3000)  # 将默认的递归深度修改为3000
-
 
 """
  * Interface for a positioning algorithm that determines the final positions of nodes.
@@ -29,6 +26,7 @@ class Positioning:
         pass
 
 
+# demo: Positioning使用方法
 class Test_Positioning(Positioning):
     nodes: Sequence[NodeAttr]
 
@@ -65,7 +63,6 @@ class BoundingBox:
 
 
 class Orient:
-    # TODO 静态变量
     upper_left = 0
     lower_left = 1
     upper_right = 2

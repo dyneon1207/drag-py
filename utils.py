@@ -1,4 +1,5 @@
-# coding=utf-8
+# coding: utf-8
+
 from types import FunctionType, LambdaType
 
 
@@ -106,6 +107,7 @@ def reverse_graph(dg, reverse_func=None, copy_graph=True):
         edges = get_real_edge_ids(dg, edges, g)
     reverse_edges(g, edges, reverse_func)
     return g
+
 
 # judgment_value_is_Function_or_int
 

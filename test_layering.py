@@ -1,3 +1,5 @@
+# coding: utf-8
+
 import math
 from igraph import Graph as Digraph
 from graph import Graph, vertex_t
@@ -13,14 +15,14 @@ def check_hierarchy(h: Hierarchy):
     for layer in h.layers:
         pos_in_layer: int = 0
         for u in layer:
-            assert (h.get_rank(u) == layer_idx)
-            assert (h.get_pos(u) == pos_in_layer)
+            assert h.get_rank(u) == layer_idx
+            assert h.get_pos(u) == pos_in_layer
 
             for v in g.in_neighbours(u):
-                assert (g.get_node_attr(v, 'rank') < layer_idx)
+                assert g.get_node_attr(v, "rank") < layer_idx
 
             for v in g.out_neighbours(u):
-                assert (g.get_node_attr(v, 'rank') > layer_idx)
+                assert g.get_node_attr(v, "rank") > layer_idx
 
             pos_in_layer += 1
         layer_idx += 1
@@ -31,10 +33,8 @@ def _bruteforce_layering(g: Subgraph, vertex_idx: int) -> int:
         total_length: int = 0
         for u in g.get_all_nodes():
             for v in g.out_neighbours(u):
-                assert (g.get_node_attr(v, 'rank') >
-                        g.get_node_attr(u, 'rank'))
-                total_length += g.get_node_attr(v, 'rank') - \
-                    g.get_node_attr(u, 'rank')
+                assert g.get_node_attr(v, "rank") > g.get_node_attr(u, "rank")
+                total_length += g.get_node_attr(v, "rank") - g.get_node_attr(u, "rank")
 
         return total_length
 
@@ -44,20 +44,21 @@ def _bruteforce_layering(g: Subgraph, vertex_idx: int) -> int:
 
     start_rank: int = 0
     for v in g.in_neighbours(u):
-        start_rank = max(start_rank, g.get_node_attr(v, 'rank') + 1)
+        start_rank = max(start_rank, g.get_node_attr(v, "rank") + 1)
 
     end_rank: int = g.size()
     for v in g.out_neighbours(u):
-        if g.get_node_attr(v, 'rank') != -1:
-            end_rank = min(end_rank, g.get_node_attr(v, 'rank'))
+        if g.get_node_attr(v, "rank") != -1:
+            end_rank = min(end_rank, g.get_node_attr(v, "rank"))
 
     for rank in range(start_rank, end_rank):
-        g.set_node_attr(u, 'rank', rank)
+        g.set_node_attr(u, "rank", rank)
         best_total_length = min(
-            best_total_length, _bruteforce_layering(g, vertex_idx + 1))
+            best_total_length, _bruteforce_layering(g, vertex_idx + 1)
+        )
 
-    g.set_node_attr(u, 'rank', -1)
-    g.set_node_attr(u, 'rank', -1)
+    g.set_node_attr(u, "rank", -1)
+    g.set_node_attr(u, "rank", -1)
 
     return best_total_length
 
@@ -66,11 +67,11 @@ def bruteforce_layering(g: Subgraph) -> int:
     if g.size() == 0:
         return 0
 
-    g.set_all_nodes_attr('rank', -1)
+    g.set_all_nodes_attr("rank", -1)
     return _bruteforce_layering(g, 0)
 
 
-@pytest.mark.skip(reason='公用函数, 无需测试')
+@pytest.mark.skip(reason="公用函数, 无需测试")
 def test_layering(source: Graph, optimal_length: int = -1):
     g = make_subgraph(source)
     layering_module = NetworkSimpleLayering()
@@ -79,7 +80,7 @@ def test_layering(source: Graph, optimal_length: int = -1):
 
     if optimal_length != -1:
         length = get_total_edge_length(h)
-        assert (length == optimal_length)
+        assert length == optimal_length
 
 
 def test_layering_empty_graph():
@@ -103,21 +104,25 @@ def test_basic_layering_reversed():
 def test_layering_requiring_network_simplex_original():
     source = Graph(Digraph(directed=True))
     source.add_edge(0, 1).add_edge(0, 5).add_edge(0, 6).add_edge(1, 2).add_edge(
-        2, 3).add_edge(3, 4).add_edge(5, 7).add_edge(6, 7).add_edge(7, 4)
+        2, 3
+    ).add_edge(3, 4).add_edge(5, 7).add_edge(6, 7).add_edge(7, 4)
     test_layering(source, 10)
 
 
 def test_layering_requiring_network_simplex_reversed():
     source = Graph(Digraph(directed=True))
     source.add_edge(0, 1).add_edge(0, 5).add_edge(0, 6).add_edge(1, 2).add_edge(
-        2, 3).add_edge(3, 4).add_edge(5, 7).add_edge(6, 7).add_edge(7, 4)
+        2, 3
+    ).add_edge(3, 4).add_edge(5, 7).add_edge(6, 7).add_edge(7, 4)
     rev = source.reverse()
     test_layering(rev, 10)
 
 
 def test_layering_stuff():
     source = Graph(Digraph(directed=True))
-    source.add_edge(0, 1).add_edge(0, 2).add_edge(0, 6).add_edge(1, 6).add_edge(1, 3).add_edge(6, 4).add_edge(6, 3).add_edge(5, 4)
+    source.add_edge(0, 1).add_edge(0, 2).add_edge(0, 6).add_edge(1, 6).add_edge(
+        1, 3
+    ).add_edge(6, 4).add_edge(6, 3).add_edge(5, 4)
     g = make_subgraph(source)
 
     layering = NetworkSimpleLayering()

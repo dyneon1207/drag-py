@@ -1,17 +1,17 @@
-# coding=utf-8
+# coding: utf-8
 
 from typing import Sequence, Any, TypeVar, Union, Generic
 from io import StringIO
 from graph import Graph, vertex_t, edge_t, INVALID_EDGE
 from utils import find_list
 
-'''
+"""
 Subgraph of a given graph - subset of its vertices + all edges between those vertices.
 
 Vertices which are added after the construction are called dummy vertices.
 They are equal to the original vertices (there can be eges added or removed between them), but their size is always zero.
 They can be used to distinguis between the vertices of the original graph and vertices which were added for "algorithmic" purpouses.
-'''
+"""
 
 
 class Subgraph:
@@ -42,7 +42,7 @@ class Subgraph:
     def set_node_attr(self, u: vertex_t, name: str, value: Any):
         self.g.set_node_attr(u, name, value)
 
-    def set_node_array_attr(self, u: vertex_t, name: str, i: int,  value: Any):
+    def set_node_array_attr(self, u: vertex_t, name: str, i: int, value: Any):
         attr = self.g.get_node_attr(u, name)
         if type(attr) == list and i > -1 and i < len(attr):
             attr[i] = value
@@ -121,6 +121,7 @@ class Subgraph:
 
     def get_node(self, i: int):
         return self.m_vertices[i]
+
     # TODO
 
     def delete_nodes(self, nodes):
@@ -129,36 +130,37 @@ class Subgraph:
     def __str__(self):
         out = StringIO()
         for u in self.g.get_all_nodes():
-            out.write('%d: {' % u)
-            sep = ''
+            out.write("%d: {" % u)
+            sep = ""
             for v in self.g.out_neighbours(u):
-                out.write(f'{sep}{v}')
-                sep = ', '
-            out.write('\n')
+                out.write(f"{sep}{v}")
+                sep = ", "
+            out.write("\n")
         return out.getvalue()
+
 
 # Recursively assign u and all vertices reachable from u in the underlying undirected graph to the same component.
 
 
 def split_component(g: Graph, component: Sequence[vertex_t], u: vertex_t):
-    g.set_node_attr(u, 'done', True)
+    g.set_node_attr(u, "done", True)
     component.append(u)
     for v in g.out_neighbours(u):
-        if not g.get_node_attr(v, 'done'):
+        if not g.get_node_attr(v, "done"):
             split_component(g, component, v)
 
     for v in g.in_neighbours(u):
-        if not g.get_node_attr(v, 'done'):
+        if not g.get_node_attr(v, "done"):
             split_component(g, component, v)
 
 
 # Split the given graph into connected components represented by subgrapgs.
 def split_graph(g: Graph) -> Sequence[Subgraph]:
     components: Sequence[Sequence[vertex_t]] = []
-    g.set_all_nodes_attr('done', False)
+    g.set_all_nodes_attr("done", False)
 
     for u in g.get_all_nodes():
-        if not g.get_node_attr(u, 'done'):
+        if not g.get_node_attr(u, "done"):
             components.append([])
             split_component(g, components[-1], u)
 
@@ -166,10 +168,12 @@ def split_graph(g: Graph) -> Sequence[Subgraph]:
     for component in components:
         subgraphs.append(Subgraph(g, component))
     return subgraphs
+
+
 # 可以是任意类型
 
 
-T = TypeVar('T')
+T = TypeVar("T")
 
 
 class vertex_map(Generic[T]):
@@ -189,14 +193,15 @@ class vertex_map(Generic[T]):
             #           id(self.g.get_node_attr(u, name)))
             # print('-----\n')
             self.val = val
+
     # TODO print 为什么能输出，就是因为有这个 __str__ 魔法函数
 
     def __str__(self) -> str:
         out = StringIO()
-        out.write(f'name: {self.name} ')
+        out.write(f"name: {self.name} ")
         for u in self.g.get_all_nodes():
-            out.write(f'{u}: {self.at(u)}, ')
-        out.write('\n')
+            out.write(f"{u}: {self.at(u)}, ")
+        out.write("\n")
         return out.getvalue()
 
     def at(self, u: vertex_t):
@@ -226,6 +231,7 @@ class vertex_map(Generic[T]):
         for u in self.g.get_all_nodes():
             if self.at(u) is None:
                 self.set(u, val)
+
     # TODO  新增的
 
     def size(self) -> int:

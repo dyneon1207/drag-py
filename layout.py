@@ -1,3 +1,5 @@
+# coding: utf-8
+
 from graph import Graph, EdgeAttr, NodeAttr, GraphAttr
 from vec2 import vec2
 from cycle import DfsRemoval, RevEdges
@@ -17,8 +19,8 @@ class SugiyamaLayout:
     def __init__(self, g: Graph, attrs: GraphAttr = None):
         self.g = g
         self.original_vertex_count = self.g.size()
-        self.boxes = vertex_map(self.g, 'boxes', lambda: BoundingBox())
-        self.nodes = vertex_map(self.g, 'nodes', lambda: NodeAttr())
+        self.boxes = vertex_map(self.g, "boxes", lambda: BoundingBox())
+        self.nodes = vertex_map(self.g, "nodes", lambda: NodeAttr())
         self.paths = []
         self.size = vec2()
         if attrs is None:
@@ -29,10 +31,11 @@ class SugiyamaLayout:
         self.layering_module = NetworkSimpleLayering()
         self.crossing_module = BarycentricHeuristic()
         self.positioning_module = FastAndSimplePositioning(
-            self.attrs, self.nodes, self.boxes)
+            self.attrs, self.nodes, self.boxes
+        )
         self.routing_module = Router(self.attrs, self.nodes, self.paths)
         c = self.build()
-        print('将虚拟节点去掉的交叉边', c)
+        print("将虚拟节点去掉的交叉边", c)
 
         # B = {}
         # A = []
@@ -90,7 +93,9 @@ class SugiyamaLayout:
         long_edges, t_nodes = h.add_dummy_nodes()
         self.update_reversed_edges(reversed_edges, long_edges)
         self.update_dummy_nodes()
-        print('+++++++++++++++++++++++++++++++(有虚拟)未进行节点排序之前的分层', h.layers)
+        print(
+            "+++++++++++++++++++++++++++++++(有虚拟)未进行节点排序之前的分层", h.layers
+        )
         total_elements = sum(len(sublist) for sublist in h.layers)
         print(total_elements)
         self.crossing_module.run(h)
@@ -126,7 +131,9 @@ class SugiyamaLayout:
             self.boxes[u].center.x = self.nodes[u].size
             self.boxes[u].center.y = self.nodes[u].size
 
-    def update_reversed_edges(self, reversed_edges: RevEdges, long_edges: Sequence[LongEdge]):
+    def update_reversed_edges(
+        self, reversed_edges: RevEdges, long_edges: Sequence[LongEdge]
+    ):
         for elem in long_edges:
             if reversed_edges.reversed.remove(elem.orig.u, elem.orig.v):
                 reversed_edges.reversed.insert(elem.path[0], elem.path[1])

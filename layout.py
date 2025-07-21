@@ -34,14 +34,13 @@ class SugiyamaLayout:
         c = self.build()
         print('将虚拟节点去掉的交叉边', c)
 
-        B = {}
-        A = []
-        for i in g.get_all_nodes():
-
-            for j in g.out_neighbours(i):
-                A.append((i, j))
-                # B[i] = A
-        print('所有的节点', A)
+        # B = {}
+        # A = []
+        # for i in g.get_all_nodes():
+        #     for j in g.out_neighbours(i):
+        #         A.append((i, j))
+        #         # B[i] = A
+        # print('所有的节点', A)
 
         # for i in g.get_all_nodes():
         #     print('qqqqqqqqqqqqqqqqqqqqqqqqqqqq',i)

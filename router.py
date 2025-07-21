@@ -304,8 +304,9 @@ class Router(EdgeRouter):
         g = h.graph()
         path: EdgeAttr = EdgeAttr(u, v)
         orig = UVEdge(u, v)
-        path.points.append(self.calculate_port_shifted(
-            u, self.nodes[v].pos - self.nodes[u].pos))
+        ps = self.calculate_port_shifted(u, self.nodes[v].pos - self.nodes[u].pos)
+        if ps is not None:
+            path.points.append(ps)
 
         while g.is_dummy_node(v):
             s = self.shifts[v][self.angle_idx(
@@ -321,15 +322,17 @@ class Router(EdgeRouter):
             u = v
             v = n
 
-        path.points.append(self.calculate_port_shifted(
-            v, self.nodes[u].pos - self.nodes[v].pos))
+        ps = self.calculate_port_shifted(v, self.nodes[u].pos - self.nodes[v].pos)
+        if ps is not None:
+            path.points.append(ps)
         path.v = v
+        # print('分支', u, v, self.nodes[u].pos, self.nodes[v].pos, "make path:", path.points,self.calculate_port_shifted(
+        #     v, self.nodes[u].pos - self.nodes[v].pos))
+
         # TODO
         if rev.reversed.contains(orig.u, orig.v):
-
             self.reverse(path)
         elif rev.collapsed.contains(orig.u, orig.v):
-
             path.bidirectional = True
         # TODO
         self.links.append(path)
@@ -341,7 +344,6 @@ class Router(EdgeRouter):
                 path.points) - i - 1] = path.points[len(path.points) - i - 1], path.points[i]
 
     # https://stackoverflow.com/questions/1073336/circle-line-segment-collision-detection-algorithm
-
     def edge_intersects(self, v_from: vec2, v_to: vec2, center: vec2, r: float) -> Optional[vec2]:
         d = v_to - v_from
         f = v_from - center
@@ -350,6 +352,7 @@ class Router(EdgeRouter):
         b = 2*dot(f, d)
         c = dot(f, f) - r*r
         discriminant: float = b*b - 4*a*c
+        print(discriminant)
         if discriminant < 0:
             return None
         discriminant = math.sqrt(discriminant)
@@ -359,6 +362,7 @@ class Router(EdgeRouter):
         # else:
         t1: float = (-b - discriminant)/(2*a)
         t2: float = (-b + discriminant)/(2*a)
+        print(t1, t2)
 
         if t1 >= 0 and t1 <= 1:
             return v_from + t1*d
@@ -412,7 +416,13 @@ class Router(EdgeRouter):
         if s == self.attr.node_size:
             return self.get_center(u, dirs)
         center = self.get_center(u, dirs)
-        return self.edge_intersects(center, center + dir, self.pos(u), self.nodes[u].size)
+        if u == 1:print('yyy:', dir, dirs, s, self.attr.node_size, self.pos(u), center)
+
+        ret = self.edge_intersects(center, center + dir, self.pos(u), self.nodes[u].size)
+        # HACK 测试用
+        # if u == 1:
+        #     print('xxxx:', u, center,center + dir, self.pos(u), ret)
+        return ret
 
     def calculate_port_centered(self, u: vertex_t, dir: vec2) -> vec2:
         return self.nodes[u].pos + self.nodes[u].size * dir.normalized()

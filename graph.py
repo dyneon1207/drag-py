@@ -43,12 +43,6 @@ class EdgeAttr:
         self.points = []
         self.bidirectional = False
 
-    # u: vertex_t
-    # v: vertex_t          # the vertex identifiers of endpoints of the corresponding edge
-    # # control points of the poly-line representing the edge
-    # points: Sequence[vec2]
-    # bidirectional: bool = False  # is the edge bidirectional?
-
 
 # Contains the parameters of the desired graph layout.
 class GraphAttr:
@@ -86,8 +80,6 @@ def reversed(e: UVEdge) -> UVEdge:
 '''
   Basic clas for representing a directed graph.
 '''
-
-
 class Graph:
     g: Digraph
     _max_node_index: int = -1

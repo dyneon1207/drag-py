@@ -121,3 +121,6 @@ cycles.txt
 *-output.json
 
 logs/
+
+*.svg
+*.dxf

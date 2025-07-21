@@ -1,10 +1,8 @@
 from layering import Hierarchy
 from vec2 import vec2
 from typing import Sequence, Optional
-# from igraph import Graph
 from subgraph import edge_set, vertex_map
 from graph import vertex_t, GraphAttr, NodeAttr
-# from collections import defaultdict
 from stl4py import nth_element
 
 
@@ -12,10 +10,10 @@ from stl4py import nth_element
 # sys.setrecursionlimit(3000)  # 将默认的递归深度修改为3000
 
 
-'''
+"""
  * Interface for a positioning algorithm that determines the final positions of nodes.
  * The y coordinates of nodes on the same layer have to be the same.
-'''
+"""
 
 
 class Positioning_GraphAttr:
@@ -24,8 +22,11 @@ class Positioning_GraphAttr:
 
 
 class Positioning:
-    def run(h: Hierarchy, origin: vec2) -> vec2: pass
-    def __del__(self): pass
+    def run(h: Hierarchy, origin: vec2) -> vec2:
+        pass
+
+    def __del__(self):
+        pass
 
 
 class Test_Positioning(Positioning):
@@ -76,9 +77,13 @@ class FastAndSimplePositioning(Positioning):
     nodes: vertex_map[NodeAttr]
     boxes: vertex_map[BoundingBox]
 
-    def __init__(self, attr: GraphAttr, nodes: vertex_map[NodeAttr], boxes: vertex_map):
+    def __init__(
+        self,
+        attr: GraphAttr,
+        nodes: vertex_map[NodeAttr] = None,
+        boxes: vertex_map = None,
+    ):
         self.attr = attr
-
         self.nodes = nodes
         self.boxes = boxes
         # TODO
@@ -86,14 +91,13 @@ class FastAndSimplePositioning(Positioning):
     def init(self, h: Hierarchy):
         # TODO 初始值如何定的呢
         g = h.graph()
-        self.conflicting = edge_set(g, 'conflicting', lambda: [])
-        self.medians = vertex_map(g, 'medians', lambda: [-1, -1, -1, -1])
-        self.root = vertex_map(g, 'root', lambda: [-1, -1, -1, -1])
-        self.align = vertex_map(g, 'align', lambda: [-1, -1, -1, -1])
-        self.sink = vertex_map(g, 'sink', lambda: [-1, -1, -1, -1])
-        self.shift = vertex_map(g, 'shift', lambda: [0.0, 0.0, 0.0, 0.0])
-        self.x_ = vertex_map[Optional[float]](
-            g, 'x_', lambda: [None, None, None, None])
+        self.conflicting = edge_set(g, "conflicting", lambda: [])
+        self.medians = vertex_map(g, "medians", lambda: [-1, -1, -1, -1])
+        self.root = vertex_map(g, "root", lambda: [-1, -1, -1, -1])
+        self.align = vertex_map(g, "align", lambda: [-1, -1, -1, -1])
+        self.sink = vertex_map(g, "sink", lambda: [-1, -1, -1, -1])
+        self.shift = vertex_map(g, "shift", lambda: [0.0, 0.0, 0.0, 0.0])
+        self.x_ = vertex_map[Optional[float]](g, "x_", lambda: [None, None, None, None])
         # self.boxes = vertex_map(g, 'boxes', lambda: BoundingBox())
         self.max = [-1000000.0, -1000000.0, -1000000.0, -1000000.0]
         self.min = [1000000.0, 1000000.0, 1000000.0, 1000000.0]
@@ -117,7 +121,10 @@ class FastAndSimplePositioning(Positioning):
         # print('---------------------', self.nodes)
         min_width_layout = 0  # 相当于 min_width_layout = Orient.upper_left
         for i in range(4):
-            if (self.max[min_width_layout] - self.min[min_width_layout] > self.max[i] - self.min[i]):
+            if (
+                self.max[min_width_layout] - self.min[min_width_layout]
+                > self.max[i] - self.min[i]
+            ):
                 min_width_layout = i
 
         shift = [0.0, 0.0, 0.0, 0.0]
@@ -140,10 +147,12 @@ class FastAndSimplePositioning(Positioning):
                 #     # self.nodes[u].pos = vec2(x_[produce_layout][u] + self.shift[produce_layout], y)
                 # else:
                 # TODO
-                vals = [self.x_[u][0] + shift[0],
-                        self.x_[u][1] + shift[1],
-                        self.x_[u][2] + shift[2],
-                        self.x_[u][3] + shift[3]]
+                vals = [
+                    self.x_[u][0] + shift[0],
+                    self.x_[u][1] + shift[1],
+                    self.x_[u][2] + shift[2],
+                    self.x_[u][3] + shift[3],
+                ]
                 vals.sort()
                 # vals[1] = 5
                 # print(vals[1])
@@ -195,7 +204,7 @@ class FastAndSimplePositioning(Positioning):
 
     def cross_edge_earn(self, h: Hierarchy):
         cross_edge = []
-        for i in range(len(h.layers)-1):
+        for i in range(len(h.layers) - 1):
             upper = h.layers[i]
             # lower = h.layers[layer]
             for i in range(len(upper) - 1):
@@ -211,8 +220,8 @@ class FastAndSimplePositioning(Positioning):
                                 cross_edge.append(v)
                                 # print('=========================',
                                 #       upper[i], u, upper[s], v)
-        print('存在虚拟节点时的交叉边', cross_edge)
-# ---------------------------------------------------------
+        print("存在虚拟节点时的交叉边", cross_edge)
+        # ---------------------------------------------------------
         # DOTO
         real_nodes = list(range(187))  # 真实节点的范围是0到99
         # real_nodes = list(range(28))
@@ -249,8 +258,10 @@ class FastAndSimplePositioning(Positioning):
         for i in self.idx_range(h.size(), self.up(dir)):
             layer = h.layers[i]
             for u in layer:
-                self.x_[u][dir] = self.x_[self.root[u][dir]][dir] + \
-                    self.shift[self.sink[self.root[u][dir]][dir]][dir]
+                self.x_[u][dir] = (
+                    self.x_[self.root[u][dir]][dir]
+                    + self.shift[self.sink[self.root[u][dir]][dir]][dir]
+                )
 
                 if self.x_[u][dir] > self.max[dir]:
                     self.max[dir] = self.x_[u][dir]
@@ -262,9 +273,13 @@ class FastAndSimplePositioning(Positioning):
         maximum = -1000000
         g = h.graph()
         for u in g.get_all_nodes():
-            if self.nodes[u].pos.x + self.boxes[u].size.x - self.boxes[u].center.x > maximum:
-                maximum = self.nodes[u].pos.x + \
-                    self.boxes[u].size.x - self.boxes[u].center.x
+            if (
+                self.nodes[u].pos.x + self.boxes[u].size.x - self.boxes[u].center.x
+                > maximum
+            ):
+                maximum = (
+                    self.nodes[u].pos.x + self.boxes[u].size.x - self.boxes[u].center.x
+                )
 
             if self.nodes[u].pos.x - self.boxes[u].center.x < minimum:
                 minimum = self.nodes[u].pos.x - self.boxes[u].center.x
@@ -303,15 +318,13 @@ class FastAndSimplePositioning(Positioning):
         m = count // 2
         if count == 0:
             return u, u
-        nth_element(neigh, m, first=0, last=count,
-                    key=lambda v: h.get_pos(v))
+        nth_element(neigh, m, first=0, last=count, key=lambda v: h.get_pos(v))
         right = neigh[m]
         if count % 2 == 1:
             return right, right
-        nth_element(neigh, m-1, first=0, last=count, key=lambda v:
-                    h.get_pos(v))
+        nth_element(neigh, m - 1, first=0, last=count, key=lambda v: h.get_pos(v))
 
-        return neigh[m-1], right
+        return neigh[m - 1], right
 
     def is_inner(self, h: Hierarchy, u: vertex_t) -> bool:
         g = h.graph()
@@ -370,9 +383,17 @@ class FastAndSimplePositioning(Positioning):
                 u: vertex_t = layer[k]
 
                 # for m in [g.get_node_array_attr(u,"medians", dir), self.medians[self.invert_horizontal(dir)][u]]:
-                for m in [self.medians[u][dir], self.medians[u][self.invert_horizontal(dir)]]:
+                for m in [
+                    self.medians[u][dir],
+                    self.medians[u][self.invert_horizontal(dir)],
+                ]:
 
-                    if m != u and self.align[u][dir] == u and not self.is_conflicting(u, m, dir) and d*h.get_pos(m) >= d*m_pos:
+                    if (
+                        m != u
+                        and self.align[u][dir] == u
+                        and not self.is_conflicting(u, m, dir)
+                        and d * h.get_pos(m) >= d * m_pos
+                    ):
                         self.align[m][dir] = u
                         self.root[u][dir] = self.root[m][dir]
                         self.align[u][dir] = self.root[m][dir]
@@ -390,7 +411,9 @@ class FastAndSimplePositioning(Positioning):
         w: vertex_t = u
         # TODO
         while True:
-            if not self.is_last_idx(h.get_pos(w), len(h.get_layer(w)), not self.left(type)):
+            if not self.is_last_idx(
+                h.get_pos(w), len(h.get_layer(w)), not self.left(type)
+            ):
                 v: vertex_t = h.get_layer(w)[h.get_pos(w) + d]
                 rv: vertex_t = self.root[v][type]
                 # TODO
@@ -398,16 +421,34 @@ class FastAndSimplePositioning(Positioning):
                 if self.sink[u][type] == u:
                     self.sink[u][type] = self.sink[rv][type]
                 if self.sink[u][type] != self.sink[rv][type]:
-                    new_shift: float = self.shift[self.sink[rv][type]][type] + self.x_[rv][type] - self.x_[
-                        u][type] - d*(self.node_dist(v, w) if self.left(type) else self.node_dist(w, v))
+                    new_shift: float = (
+                        self.shift[self.sink[rv][type]][type]
+                        + self.x_[rv][type]
+                        - self.x_[u][type]
+                        - d
+                        * (
+                            self.node_dist(v, w)
+                            if self.left(type)
+                            else self.node_dist(w, v)
+                        )
+                    )
                     # new_shift: float = shift[sink[rv]] + x[rv] - x[u] - d * (self.node_dist(v, w) if self.left(type) else self.node_dist(w, v))
-                    self.shift[self.sink[u][type]][type] = max(self.shift[self.sink[u][type]][type], new_shift) if not self.left(
-                        type) else min(self.shift[self.sink[u][type]][type], new_shift)
+                    self.shift[self.sink[u][type]][type] = (
+                        max(self.shift[self.sink[u][type]][type], new_shift)
+                        if not self.left(type)
+                        else min(self.shift[self.sink[u][type]][type], new_shift)
+                    )
                 else:
-                    new_x: float = self.x_[
-                        rv][type] - d * (self.node_dist(v, w) if self.left(type) else self.node_dist(w, v))
-                    self.x_[u][type] = min(self.x_[u][type], new_x) if not self.left(
-                        type) else max(self.x_[u][type], new_x)
+                    new_x: float = self.x_[rv][type] - d * (
+                        self.node_dist(v, w)
+                        if self.left(type)
+                        else self.node_dist(w, v)
+                    )
+                    self.x_[u][type] = (
+                        min(self.x_[u][type], new_x)
+                        if not self.left(type)
+                        else max(self.x_[u][type], new_x)
+                    )
 
             w = self.align[w][type]
             # print(w)
@@ -421,10 +462,17 @@ class FastAndSimplePositioning(Positioning):
         return dir == Orient.upper_left or dir == Orient.upper_right
 
     def is_conflicting(self, u: vertex_t, med: vertex_t, dir: int) -> bool:
-        return (self.up(dir) and self.conflicting.contains(med, u)) or (not self.up(dir) and self.conflicting.contains(u, med))
+        return (self.up(dir) and self.conflicting.contains(med, u)) or (
+            not self.up(dir) and self.conflicting.contains(u, med)
+        )
 
     def node_dist(self, u: vertex_t, v: vertex_t) -> float:
-        return self.boxes[u].size.x - self.boxes[u].center.x + self.boxes[v].center.x + self.attr.node_dist
+        return (
+            self.boxes[u].size.x
+            - self.boxes[u].center.x
+            + self.boxes[v].center.x
+            + self.attr.node_dist
+        )
         # return self.boxes[u].size.x - self.boxes[u].center.x + self.boxes[v].center.x + self.attr.node_dist
 
     def idx_range(self, size: int, desc: bool) -> range:

@@ -30,7 +30,7 @@ from test_utils import make_subgraph
 
 #     layering = NetworkSimpleLayering()
 #     h = layering.run(g)  # 输出的是 Hierarchy
-#     crossing = BarycentricHeuristic(h)
+#     crossing = BarycentricHeuristic()
 #     # print(crossing)
 #     c = BarycentricHeuristic.run(crossing)
 #     # print(c)
@@ -49,13 +49,13 @@ def check_cross():
     # source.add_edge(0, 1).add_edge(0, 2).add_edge(0, 6).add_edge(
     #     1, 6).add_edge(1, 3).add_edge(6, 4).add_edge(6, 3).add_edge(5, 4)
     g = make_subgraph(source)
-    dfsremoval = DfsRemoval(g)
+    dfsremoval = DfsRemoval()
     r = dfsremoval.run(g)
     print(r)
     layering = NetworkSimpleLayering()
     h = layering.run(g)  # 输出的是 Hierarchy
     print(h)
-    crossing = BarycentricHeuristic(h)
+    crossing = BarycentricHeuristic()
     c = crossing.run(h)
     return c
 
@@ -81,7 +81,7 @@ d = check_cross()
 #     layering = NetworkSimpleLayering()
 #     h = layering.run(g)  # 输出的是 Hierarchy
 #     print(h)
-#     crossing = BarycentricHeuristic(h)
+#     crossing = BarycentricHeuristic()
 #     c = crossing.run(h)
 #     return c
 

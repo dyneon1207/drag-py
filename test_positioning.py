@@ -18,7 +18,7 @@ from vec2 import vec2
 #     # source.add_edge(0, 7).add_edge(0, 6).add_edge(0, 1).add_edge(
 #     #     4, 1).add_edge(2, 3).add_edge(1, 2).add_edge(5, 4).add_edge(5, 2).add_edge(3, 1).add_edge(8, 3)
 #     g = make_subgraph(source)
-#     dfsremoval = DfsRemoval(g)
+#     dfsremoval = DfsRemoval()
 #     r = dfsremoval.run(g)
 #     print(r)
 #     layering = NetworkSimpleLayering()
@@ -26,12 +26,12 @@ from vec2 import vec2
 #     print(h)
 #     for u in h.layers:
 #         print('--------------------', u, h.get_pos(u))
-#     crossing = BarycentricHeuristic(h)
+#     crossing = BarycentricHeuristic()
 #     crossing.run(h)
 #     for u in h.layers:
 #         print('===================', u, h.get_pos(u))
 #     # positioning_module = FastAndSimplePositioning(
-#     #     GraphAttr, h)
+#     #     GraphAttr)
 #     # positioning_module.run(h, vec2())
 #     # return h
 
@@ -52,15 +52,15 @@ from vec2 import vec2
 #     # source.add_edge(0, 1).add_edge(0, 2).add_edge(0, 6).add_edge(
 #     #     1, 6).add_edge(1, 3).add_edge(6, 4).add_edge(6, 3).add_edge(5, 4)
 #     g = make_subgraph(source)
-#     dfsremoval = DfsRemoval(g)
+#     dfsremoval = DfsRemoval()
 #     r = dfsremoval.run(g)
 #     print(r)
 #     layering = NetworkSimpleLayering()
 #     h = layering.run(g)  # 输出的是 Hierarchy
 #     print(h)
-#     crossing = BarycentricHeuristic(h)
+#     crossing = BarycentricHeuristic()
 #     crossing.run(h)
-#     positioning_module = FastAndSimplePositioning(GraphAttr, h)
+#     positioning_module = FastAndSimplePositioning(GraphAttr)
 #     positioning_module.run(h, vec2())
 
 
@@ -68,23 +68,20 @@ from vec2 import vec2
 # print(d)
 
 
-def check_positioning():
+# TODO test positioning有待完善
+def test_positioning():
     source = Graph(Digraph(directed=True))
-    source.add_edge(0, 1).add_edge(1, 2).add_edge(2, 0).add_edge(
-        2, 4).add_edge(4, 3).add_edge(0, 3).add_edge(1, 5)
+    source.add_edge(0, 1).add_edge(1, 2).add_edge(2, 0).add_edge(2, 4).add_edge(
+        4, 3
+    ).add_edge(0, 3).add_edge(1, 5)
     g = make_subgraph(source)
-    dfsremoval = DfsRemoval(g)
+    dfsremoval = DfsRemoval()
     r = dfsremoval.run(g)
     print(r)
     layering = NetworkSimpleLayering()
     h = layering.run(g)  # 输出的是 Hierarchy
     print(h)
-    crossing = BarycentricHeuristic(h)
+    crossing = BarycentricHeuristic()
     crossing.run(h)
-    positioning_module = FastAndSimplePositioning(
-        h, GraphAttr, nodes=None, boxes=None)
+    positioning_module = FastAndSimplePositioning(GraphAttr, nodes=None, boxes=None)
     positioning_module.run(h, vec2())
-
-
-d = check_positioning()
-print(d)

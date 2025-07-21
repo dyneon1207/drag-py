@@ -9,8 +9,11 @@ import math
 
 
 class EdgeRouter:
-    def run(h: Hierarchy, rev: RevEdges): pass
-    def __del__(self): pass
+    def run(h: Hierarchy, rev: RevEdges):
+        pass
+
+    def __del__(self):
+        pass
 
 
 class Router(EdgeRouter):
@@ -21,12 +24,16 @@ class Router(EdgeRouter):
     attr: GraphAttr
     nodes: vertex_map[NodeAttr]  # node -> NodeAttr  path -> EdgeAttr
     links: Sequence[EdgeAttr]
-    h: Hierarchy
 
     # vertex_map< std::array< float, 4 > > angles;
     # vertex_map< std::array< float, 4 > > bound;
     # vertex_map< std::array< float, 4> > shifts;
-    def __init__(self, attr: GraphAttr, nodes: vertex_map[NodeAttr], paths: Sequence[EdgeAttr]):
+    def __init__(
+        self,
+        attr: GraphAttr,
+        nodes: vertex_map[NodeAttr] = None,
+        paths: Sequence[EdgeAttr] = None,
+    ):
         self.min_sep: float = 5
         self.loop_angle_sep: float = 5
         self.attr = attr
@@ -36,10 +43,10 @@ class Router(EdgeRouter):
     def run(self, h: Hierarchy, rev: RevEdges):
 
         g = h.graph()
-        self.angles = vertex_map(g, 'angles', lambda: [90.0, 90.0, 90.0, 90.0])
-        self.bound = vertex_map(g, 'bound', lambda: [0.0, 0.0, 0.0, 0.0])
-        self.shifts = vertex_map(g, 'shifts', lambda: [0.0, 0.0, 0.0, 0.0])
-        self.loop = vertex_map(g, 'loop', False)
+        self.angles = vertex_map(g, "angles", lambda: [90.0, 90.0, 90.0, 90.0])
+        self.bound = vertex_map(g, "bound", lambda: [0.0, 0.0, 0.0, 0.0])
+        self.shifts = vertex_map(g, "shifts", lambda: [0.0, 0.0, 0.0, 0.0])
+        self.loop = vertex_map(g, "loop", False)
         # min_shift = self.attr.node_size/2
         # loop_height = self.attr.node_size/2
 
@@ -53,13 +60,13 @@ class Router(EdgeRouter):
                 for u in l_layers:
                     for v in g.out_neighbours(u):
                         if not g.is_dummy_node(u) or not g.is_dummy_node(v):
-                            self.set_regular_shifts2(h,  UVEdge(u, v))
+                            self.set_regular_shifts2(h, UVEdge(u, v))
 
-        '''for (auto u : h.g.get_all_nodes()()):
+        """for (auto u : h.g.get_all_nodes()()):
             for (auto v : h.g.out_neighbours(u)):
                 if (!h.g.is_dummy_node(u) || !h.g.is_dummy_node(v)) set_regular_shifts2(h,:u, v});
             }
-        '''
+        """
         self.unify_dummy_shifts(h)
 
         for u in g.get_all_nodes():
@@ -91,7 +98,14 @@ class Router(EdgeRouter):
         self.set_shift2(h, e, up_d, down, dirs)
         self.set_shift2(h, e, up_d, down_d, dirs)
 
-    def set_shift2(self, h: Hierarchy, e: UVEdge, up: Optional[vertex_t], down: Optional[vertex_t], dirs: vec2):
+    def set_shift2(
+        self,
+        h: Hierarchy,
+        e: UVEdge,
+        up: Optional[vertex_t],
+        down: Optional[vertex_t],
+        dirs: vec2,
+    ):
         g = h.graph()
         v_from = self.get_center(e.u, dirs)
         v_to = self.get_center(e.v, -dirs)
@@ -100,16 +114,22 @@ class Router(EdgeRouter):
         r_up: float = 0.0
         if up is not None:
             c_up = self.pos(up)
-            r_up = self.shifts[up][self.angle_idx(dirs)] if g.is_dummy_node(
-                up) else self.attr.node_size
+            r_up = (
+                self.shifts[up][self.angle_idx(dirs)]
+                if g.is_dummy_node(up)
+                else self.attr.node_size
+            )
             # r_up = self.shifts[up][self.angle_idx(dirs)] if g.is_dummy_node(up) else self.attr.node_size
         c_down: vec2 = self.pos(e.u) - dirs.x * 10
         r_down: float = 0.0
         if down is not None:
             c_down = self.pos(down)
 
-            r_down = self.shifts[down][self.angle_idx(-dirs)] if g.is_dummy_node(
-                down) else self.attr.node_size
+            r_down = (
+                self.shifts[down][self.angle_idx(-dirs)]
+                if g.is_dummy_node(down)
+                else self.attr.node_size
+            )
         can_inter_up = sgn(c_up.x - v_from.x) != sgn(c_up.x - v_to.x)
         can_inter_down = sgn(c_down.x - v_from.x) != sgn(c_down.x - v_to.x)
         node_size = self.attr.node_size
@@ -121,14 +141,23 @@ class Router(EdgeRouter):
             up_done: bool = True
             down_done: bool = True
             while True:
-                if can_inter_up and s <= node_size and self.line_point_dist(v_from, v_to, c_up) <= r_up + self.min_sep:
+                if (
+                    can_inter_up
+                    and s <= node_size
+                    and self.line_point_dist(v_from, v_to, c_up) <= r_up + self.min_sep
+                ):
                     s += 5
                     v_from = self.pos(e.u) + vec2(0, dirs.y * s)
                     up_done = False
                 else:
                     up_done = True
 
-                if can_inter_down and t <= node_size and self.line_point_dist(v_to, v_from, c_down) <= r_down + self.min_sep:
+                if (
+                    can_inter_down
+                    and t <= node_size
+                    and self.line_point_dist(v_to, v_from, c_down)
+                    <= r_down + self.min_sep
+                ):
                     t += 5
                     v_to = self.pos(e.v) + vec2(0, -dirs.y * t)
                     down_done = False
@@ -153,9 +182,11 @@ class Router(EdgeRouter):
             # g.set_node_array_attr(
             #     e.v, 'shifts', self.angle_idx(-dirs), shifts_v_value)
             self.shifts[e.u][self.angle_idx(dirs)] = max(
-                self.shifts[e.u][self.angle_idx(dirs)], s)
-            self.shifts[e.v][self.angle_idx(-dirs)] = max(self.shifts[e.v]
-                                                          [self.angle_idx(-dirs)], t)
+                self.shifts[e.u][self.angle_idx(dirs)], s
+            )
+            self.shifts[e.v][self.angle_idx(-dirs)] = max(
+                self.shifts[e.v][self.angle_idx(-dirs)], t
+            )
 
     def get_shift_by_edge(self, e: UVEdge) -> float:
         return self.get_shift_by_vertex(e.u, self.get_directions_UVEdge(e))
@@ -174,11 +205,9 @@ class Router(EdgeRouter):
             j = -1
             for i in range(len(l_layer_idx)):
                 if not g.is_dummy_node(l_layer_idx[i]):
-                    self.calculate_block_shifts(
-                        h, layer_idx, j + 1, i - 1)
+                    self.calculate_block_shifts(h, layer_idx, j + 1, i - 1)
                     j = i
-            self.calculate_block_shifts(
-                h, layer_idx, j + 1, len(l_layer_idx) - 1)
+            self.calculate_block_shifts(h, layer_idx, j + 1, len(l_layer_idx) - 1)
 
     def calculate_block_shifts(self, h: Hierarchy, layer: int, start: int, end: int):
         g = h.graph()
@@ -187,14 +216,14 @@ class Router(EdgeRouter):
         l_layer = h.layers[layer]
         s = [0.0, 0.0, 0.0, 0.0]
 
-        for i in range(start, end+1):
+        for i in range(start, end + 1):
             u: vertex_t = l_layer[i]
-            assert (g.is_dummy_node(u))
+            assert g.is_dummy_node(u)
             s[0] = max(s[0], self.shifts[u][0])
             s[1] = max(s[1], self.shifts[u][1])
             s[2] = max(s[2], self.shifts[u][2])
             s[3] = max(s[3], self.shifts[u][3])
-        for i in range(start, end+1):
+        for i in range(start, end + 1):
             # g.set_node_array_attr(l_layer[i], 'shifts', 0, s[0])
             # g.set_node_array_attr(l_layer[i], 'shifts', 0, s[1])
             # g.set_node_array_attr(l_layer[i], 'shifts', 0, s[2])
@@ -223,47 +252,52 @@ class Router(EdgeRouter):
 
     def check_loop(self, e: UVEdge):
         dirs = self.get_directions_UVEdge(e)  # loop是属性
-        if not self.loop.at(e.u) or self.angle_idx(dirs) == 2 or self.angle_idx(dirs) == 3:
+        if (
+            not self.loop.at(e.u)
+            or self.angle_idx(dirs) == 2
+            or self.angle_idx(dirs) == 3
+        ):
             return
 
         s: float = self.get_shift_by_vertex(e.u, dirs)
         v_from = self.get_center(e.u, dirs)
         v_to = self.get_center(e.v, -dirs)
         intersection = self.edge_intersects(
-            v_from, v_to, self.nodes[e.u].pos, self.nodes[e.u].size)
+            v_from, v_to, self.nodes[e.u].pos, self.nodes[e.u].size
+        )
         a: float = self.angle(self.pos(e.u), intersection)
 
         if a > self.attr.loop_angle - self.loop_angle_sep:
             a = self.attr.loop_angle - self.loop_angle_sep
             p = self.angle_point(a, e.u, dirs)
 
-            t: float = (self.pos(e.u).x - p.x)/(p.x - v_to.x)
-            s = abs(self.pos(e.u).y - (p.y + t*(p.y - v_to.y)))
-            assert (s >= 0 and s <= self.nodes[e.u].size)
+            t: float = (self.pos(e.u).x - p.x) / (p.x - v_to.x)
+            s = abs(self.pos(e.u).y - (p.y + t * (p.y - v_to.y)))
+            assert s >= 0 and s <= self.nodes[e.u].size
             self.shifts[e.u][self.angle_idx(dirs)] = s
 
     def get_center(self, u: vertex_t, dirs: vec2) -> vec2:
-        return self.nodes[u].pos + vec2(0, dirs.y*self.get_shift_by_vertex(u, dirs))
+        return self.nodes[u].pos + vec2(0, dirs.y * self.get_shift_by_vertex(u, dirs))
 
     def centered_angle(self, e: UVEdge) -> float:
         dir_ = self.pos(e.v) - self.pos(e.u)
-        return to_degrees(math.atan(abs(dir_.x)/abs(dir_.y)))
+        return to_degrees(math.atan(abs(dir_.x) / abs(dir_.y)))
 
     def angle(self, v_from: vec2, v_to: vec2) -> float:
         dir_ = v_to - v_from
-        return to_degrees(math.atan(abs(dir_.x)/abs(dir_.y)))
+        return to_degrees(math.atan(abs(dir_.x) / abs(dir_.y)))
 
     def shift_idx(dirs: vec2) -> int:
         return dirs.y == 1
 
-    '''
+    """
      * Get the index of the quadrant <dirs> points to.
      * The indexes are as follows:
      *    2 | 1
      *   ---+--->
      *    3 | 0
      *      v
-    '''
+    """
 
     def angle_idx(self, dirs: vec2) -> int:
         if dirs.x == 1:
@@ -309,14 +343,12 @@ class Router(EdgeRouter):
             path.points.append(ps)
 
         while g.is_dummy_node(v):
-            s = self.shifts[v][self.angle_idx(
-                self.get_directions_UVEdge(UVEdge(v, u)))]
+            s = self.shifts[v][self.angle_idx(self.get_directions_UVEdge(UVEdge(v, u)))]
             if s > 0:
                 path.points.append(self.nodes[v].pos + vec2(0, -s))
             path.points.append(self.nodes[v].pos)
             n = self.next(g, v)
-            s = self.shifts[v][self.angle_idx(
-                self.get_directions_UVEdge(UVEdge(v, n)))]
+            s = self.shifts[v][self.angle_idx(self.get_directions_UVEdge(UVEdge(v, n)))]
             if s > 0:
                 path.points.append(self.nodes[v].pos + vec2(0, s))
             u = v
@@ -339,19 +371,23 @@ class Router(EdgeRouter):
 
     def reverse(self, path: EdgeAttr):
         path.u, path.v = path.v, path.u
-        for i in range(len(path.points)//2):
-            path.points[i], path.points[len(
-                path.points) - i - 1] = path.points[len(path.points) - i - 1], path.points[i]
+        for i in range(len(path.points) // 2):
+            path.points[i], path.points[len(path.points) - i - 1] = (
+                path.points[len(path.points) - i - 1],
+                path.points[i],
+            )
 
     # https://stackoverflow.com/questions/1073336/circle-line-segment-collision-detection-algorithm
-    def edge_intersects(self, v_from: vec2, v_to: vec2, center: vec2, r: float) -> Optional[vec2]:
+    def edge_intersects(
+        self, v_from: vec2, v_to: vec2, center: vec2, r: float
+    ) -> Optional[vec2]:
         d = v_to - v_from
         f = v_from - center
 
         a = dot(d, d)
-        b = 2*dot(f, d)
-        c = dot(f, f) - r*r
-        discriminant: float = b*b - 4*a*c
+        b = 2 * dot(f, d)
+        c = dot(f, f) - r * r
+        discriminant: float = b * b - 4 * a * c
         print(discriminant)
         if discriminant < 0:
             return None
@@ -360,15 +396,15 @@ class Router(EdgeRouter):
         # if 2*a == 0:
         #     return None
         # else:
-        t1: float = (-b - discriminant)/(2*a)
-        t2: float = (-b + discriminant)/(2*a)
+        t1: float = (-b - discriminant) / (2 * a)
+        t2: float = (-b + discriminant) / (2 * a)
         print(t1, t2)
 
         if t1 >= 0 and t1 <= 1:
-            return v_from + t1*d
+            return v_from + t1 * d
 
         if t2 >= 0 and t2 <= 1:
-            return v_from + t2*d
+            return v_from + t2 * d
         return None
 
     # http://geomalgorithms.com/a02-_lines.html
@@ -380,28 +416,31 @@ class Router(EdgeRouter):
         c2: float = dot(v, v)
         t: float = c1 / c2
 
-        x = v_from + t*v
+        x = v_from + t * v
         return distance(p, x)
 
     def make_loop_square(self, g: Subgraph, u: vertex_t):
         path = EdgeAttr(u, u)
         # TODO
         path.points = [vec2()] * 4
-        path.points[0] = self.angle_point(
-            self.attr.loop_angle, u, vec2(1, -1))
-        path.points[3] = self.angle_point(
-            self.attr.loop_angle, u, vec2(1, 1))
+        path.points[0] = self.angle_point(self.attr.loop_angle, u, vec2(1, -1))
+        path.points[3] = self.angle_point(self.attr.loop_angle, u, vec2(1, 1))
 
-        path.points[1] = vec2(self.pos(u).x + self.attr.node_size +
-                              self.attr.loop_size/2, path.points[0].y)
-        path.points[2] = vec2(self.pos(u).x + self.attr.node_size +
-                              self.attr.loop_size/2, path.points[3].y)
+        path.points[1] = vec2(
+            self.pos(u).x + self.attr.node_size + self.attr.loop_size / 2,
+            path.points[0].y,
+        )
+        path.points[2] = vec2(
+            self.pos(u).x + self.attr.node_size + self.attr.loop_size / 2,
+            path.points[3].y,
+        )
         self.links.append(path)
 
     def angle_point(self, angle: float, u: vertex_t, dirs: vec2) -> vec2:
         x = dirs.x * self.attr.node_size * math.sin(to_radians(angle))
         y = dirs.y * self.attr.node_size * math.cos(to_radians(angle))
         return self.pos(u) + vec2(x, y)
+
     # TODO 找出哪里用到了 next
 
     def next(self, g: Subgraph, u: vertex_t) -> vertex_t:
@@ -416,9 +455,12 @@ class Router(EdgeRouter):
         if s == self.attr.node_size:
             return self.get_center(u, dirs)
         center = self.get_center(u, dirs)
-        if u == 1:print('yyy:', dir, dirs, s, self.attr.node_size, self.pos(u), center)
+        if u == 1:
+            print("yyy:", dir, dirs, s, self.attr.node_size, self.pos(u), center)
 
-        ret = self.edge_intersects(center, center + dir, self.pos(u), self.nodes[u].size)
+        ret = self.edge_intersects(
+            center, center + dir, self.pos(u), self.nodes[u].size
+        )
         # HACK 测试用
         # if u == 1:
         #     print('xxxx:', u, center,center + dir, self.pos(u), ret)
@@ -431,7 +473,7 @@ class Router(EdgeRouter):
         return self.nodes[u].pos + vec2(0, sgn(dir.y) * self.nodes[u].size)
 
     def calculate_port_arctan(self, u: vertex_t, dir: vec2) -> vec2:
-        angle: float = (1/2) * math.atan(dir.x/256)
+        angle: float = (1 / 2) * math.atan(dir.x / 256)
         x: float = self.nodes[u].size * math.sin(angle)
         y: float = self.nodes[u].size * math.cos(angle)
-        return self.nodes[u].pos + vec2(x, sgn(dir.y)*y)
+        return self.nodes[u].pos + vec2(x, sgn(dir.y) * y)

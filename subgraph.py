@@ -63,7 +63,6 @@ class Subgraph:
     def set_all_edges_attr(self, name: str, value: Any):
         self.g.es[name] = value
 
-    # TODO 获取所有节点的某个属性值
     def get_all_nodes_attr(self, name: str):
         return self.g.vs[name]
 
@@ -121,8 +120,6 @@ class Subgraph:
 
     def get_node(self, i: int):
         return self.m_vertices[i]
-
-    # TODO
 
     def delete_nodes(self, nodes):
         self.g.delete_nodes(nodes)

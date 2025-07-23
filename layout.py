@@ -3,14 +3,23 @@
 from graph import Graph, EdgeAttr, NodeAttr, GraphAttr
 from vec2 import vec2
 from cycle import DfsRemoval, RevEdges
-from layering import NetworkSimpleLayering, Hierarchy, LongEdge
-from crossing import BarycentricHeuristic
-from positioning import FastAndSimplePositioning, BoundingBox
-from router import Router
+from layering import Layering, NetworkSimpleLayering, Hierarchy, LongEdge
+from crossing import BarycentricHeuristic, CrossingReduction
+from positioning import FastAndSimplePositioning, BoundingBox, Positioning
+from router import EdgeRouter, Router
 from subgraph import vertex_map, split_graph, Subgraph
-from typing import Sequence
+from typing import Sequence, Union
 
 
+# 定义布局模块枚举
+class LayoutModuleType:
+    LAYERING = 0
+    CROSSING = 1
+    POSITIONING = 2
+    ROUTER = 3
+
+
+# Sugiyama布局算法
 class SugiyamaLayout:
     nodes: vertex_map[NodeAttr]
     paths: Sequence[EdgeAttr]
@@ -35,15 +44,17 @@ class SugiyamaLayout:
         )
         self.routing_module = Router(self.attrs, self.nodes, self.paths)
 
-        # for i in g.get_all_nodes():
-        #     print('qqqqqqqqqqqqqqqqqqqqqqqqqqqq',i)
-        #     print('ooooooooooooooooooooooooooooo',i,g.out_neighbours(i))
-        # print('-==-===============================', self.paths[5].points)
-        # for i in range(len(self.routing_module.links)):
-        #     if self.routing_module.links[i].points[0] is None:
-        #         self.routing_module.links[i].points[0] = vec2()
-        #     elif self.routing_module.links[i].points[1] is None:
-        #         self.routing_module.links[i].points[1] = vec2()
+    def reg_module(
+        self,
+        type: LayoutModuleType,
+        module: Union[Layering, CrossingReduction, Positioning, EdgeRouter],
+    ):
+        if isinstance(module, Layering):
+            self.layering_module = module
+        elif isinstance(module, CrossingReduction):
+            self.crossing_module = module
+        else:
+            pass
 
     def attribs(self):
         return self.attrs

@@ -83,7 +83,6 @@ def reversed(e: UVEdge) -> UVEdge:
 
 class Graph:
     g: Digraph
-    _max_node_index: int = -1
 
     def __init__(self, g: Digraph):
         self.g = g

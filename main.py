@@ -597,7 +597,7 @@ def main():
     # opts.colors[0] = "blue"
     # opts.colors[1] = "green"
     # opts.edge_colors[(0, 1)] = "red"
-    image = draw_svg_image_layout(layout, opts)  # 这里面还有一次  SugiyamaLayout()
+    image = draw_svg_image_layout(layout, opts)
     image.save("cross_ggggg.svg")
 
 

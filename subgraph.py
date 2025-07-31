@@ -1,6 +1,6 @@
 # coding: utf-8
 
-from typing import Sequence, Any, TypeVar, Union, Generic
+from typing import Optional, Sequence, Any, Tuple, TypeVar, Union, Generic
 from io import StringIO
 from graph import Graph, vertex_t, edge_t, INVALID_EDGE
 from utils import find_list
@@ -19,6 +19,7 @@ class Subgraph:
     m_vertices: Sequence[vertex_t]
     m_dummy_border: vertex_t
 
+    # 用户可以自定义要传入的节点集合
     def __init__(self, g: Graph, vertices: Sequence[vertex_t] = []):
         self.g = g
 
@@ -27,7 +28,7 @@ class Subgraph:
             self.m_dummy_border = 1 + max(vertices)
         else:
             self.m_vertices = g.get_all_nodes()
-            self.m_dummy_border = g.size()
+            self.m_dummy_border = g.node_count()
 
     def get_node_attr(self, u: vertex_t, name: str):
         return self.g.get_node_attr(u, name)
@@ -35,9 +36,15 @@ class Subgraph:
     def get_edge_attr(self, e: edge_t, name: str):
         return self.g.es[e][name]
 
+    def get_uv_edge_attr(self, u: vertex_t, v: vertex_t, name: str, directed=True):
+        return self.g.get_uv_edge_attr(u, v, name, directed)
+
     def get_edge(self, u: vertex_t, v: vertex_t, directed=True) -> edge_t:
         e = self.g.get_eid(u, v, directed=directed, error=False)
         return e if e >= 0 else INVALID_EDGE
+
+    def get_edge_uv_tuple(self, e: edge_t) -> Optional[Tuple[vertex_t, vertex_t]]:
+        return self.g.get_edge_uv_tuple(e)
 
     def set_node_attr(self, u: vertex_t, name: str, value: Any):
         self.g.set_node_attr(u, name, value)
@@ -54,23 +61,29 @@ class Subgraph:
             return attr[i]
         return None
 
-    def set_edge_attr(self, u: vertex_t, v: vertex_t, name: str, value: Any):
-        self.g.set_edge_attr(u, v, name, value)
+    def set_edge_attr(self, e: edge_t, name: str, value: Any):
+        self.g.set_edge_attr(e, name, value)
 
-    def set_all_nodes_attr(self, name: str, value: Any, deep_copy=True):
-        self.g.set_all_nodes_attr(name, value, deep_copy)
+    def set_uv_edge_attr(self, u: vertex_t, v: vertex_t, name: str, value: Any):
+        self.g.set_uv_edge_attr(u, v, name, value)
+
+    def set_all_nodes_attr(self, name: str, value: Any):
+        self.g.set_all_nodes_attr(name, value)
 
     def set_all_edges_attr(self, name: str, value: Any):
         self.g.es[name] = value
 
-    def get_all_nodes_attr(self, name: str):
-        return self.g.vs[name]
+    def remove_all_nodes_attr(self, name: str):
+        self.g.remove_all_nodes_attr(name)
 
-    def remove_node_attr(self, name: str):
-        self.g.remove_node_attr(name)
+    def remove_all_edges_attr(self, name: str):
+        self.g.remove_all_edges_attr(name)
 
-    def size(self):
+    def node_count(self):
         return len(self.m_vertices)
+
+    def edge_count(self):
+        return self.g.edge_count()
 
     def add_edge(self, u: vertex_t, v: vertex_t):
         self.g.add_edge(u, v)
@@ -117,6 +130,9 @@ class Subgraph:
 
     def get_all_nodes(self):
         return self.m_vertices
+
+    def get_all_edges(self):
+        return self.g.get_all_edges()
 
     def get_node(self, i: int):
         return self.m_vertices[i]
@@ -174,7 +190,6 @@ T = TypeVar("T")
 
 
 class vertex_map(Generic[T]):
-    data: Sequence[T]
     g: Union[Graph, Subgraph]
     name: str
     val: T = None
@@ -213,18 +228,19 @@ class vertex_map(Generic[T]):
     def __setitem__(self, u: vertex_t, val: T):
         self.set(u, val)
 
-    def add_vertex(self, u: vertex_t):
-        # u = self.g.add_node()
-        # if self.g.is_dummy_no
-        self.set(u, self.val)
+    # def add_vertex(self, u: vertex_t):
+    # # u = self.g.add_node()
+    # # if self.g.is_dummy_no
+    # self.set(u, self.val)
 
     def contains(self, u: vertex_t):
         return self.g.has_node(u)
 
     def clear(self):
-        self.g.remove_node_attr(self.name)
+        self.g.remove_all_nodes_attr(self.name)
 
     def update(self, val: T = None):  # 新增节点属性是none 的话再给它加属性
+        self.g.set_node_array_attr(self.name, val, update_node=True)
         for u in self.g.get_all_nodes():
             if self.at(u) is None:
                 self.set(u, val)
@@ -233,6 +249,61 @@ class vertex_map(Generic[T]):
 
     def size(self) -> int:
         return len(self.g.get_all_nodes())
+
+    # def delete_nodes(self, nodes):
+    #     return self.g.delete_nodes(nodes)
+
+
+class edge_map(Generic[T]):
+    g: Union[Graph, Subgraph]
+    name: str
+    val: T = None
+
+    def __init__(self, g: Union[Graph, Subgraph], name: str, val: T = None) -> None:
+        self.g = g
+        self.name = name
+
+        if val is not None:
+            self.g.set_all_edges_attr(name, val)
+            # for u in self.g.get_all_nodes():
+            #     print(name, u, self.g.get_node_attr(u, name),
+            #           id(self.g.get_node_attr(u, name)))
+            # print('-----\n')
+            self.val = val
+
+    # TODO print 为什么能输出，就是因为有这个 __str__ 魔法函数
+
+    # def __str__(self) -> str:
+    #     out = StringIO()
+    #     out.write(f"name: {self.name} ")
+    #     for u in self.g.get_all_nodes():
+    #         out.write(f"{u}: {self.at(u)}, ")
+    #     out.write("\n")
+    #     return out.getvalue()
+
+    def at(self, e: edge_t):
+        return self.g.get_edge_attr(e, self.name)
+
+    def set(self, e: edge_t, val: T):
+        self.g.set_edge_attr(e, self.name, val)
+
+    def __getitem__(self, e: edge_t):
+        return self.at(e)
+
+    def __setitem__(self, e: edge_t, val: T):
+        self.set(e, val)
+
+    def contains(self, e: edge_t):
+        return self.g.get_edge_uv_tuple(e) is not None
+
+    def clear(self):
+        self.g.remove_all_edges_attr(self.name)
+
+    def update(self, val: T = None):  # 新增节点属性是none 的话再给它加属性
+        self.g.set_all_edges_attr(self.name, val, update_mode=True)
+
+    def size(self) -> int:
+        return len(self.g.get_all_edges())
 
     # def delete_nodes(self, nodes):
     #     return self.g.delete_nodes(nodes)

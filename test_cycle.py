@@ -23,9 +23,8 @@ def check_acyclic_(g: Subgraph, marks: Sequence[int], u: vertex_t):
 
 def check_acyclic(g: Subgraph):
     # TODO
-    # std::vector<int> marks(g.size(), 0)
-    marks = [0] * g.size()
-    for u in range(g.size()):
+    marks = [0] * g.node_count()
+    for u in range(g.node_count()):
         if marks[u] == 0 and not check_acyclic_(g, marks, u):
             return False
 
@@ -34,7 +33,7 @@ def check_acyclic(g: Subgraph):
 
 def check_edge_count(g: Subgraph, count: int):
 
-    for u in range(g.size()):
+    for u in range(g.node_count()):
         for v in g.out_neighbours(u):
             count -= 1
 
@@ -43,7 +42,7 @@ def check_edge_count(g: Subgraph, count: int):
 
 def make_subgraph(g: Graph):
     vec: Sequence[vertex_t] = []
-    for i in range(g.size()):
+    for i in range(g.node_count()):
         vec.append(i)
     return Subgraph(g, vec)
 

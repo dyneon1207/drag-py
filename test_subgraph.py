@@ -35,8 +35,7 @@ def test_creating_subgraph():
     source.add_edge(0, 2)
     g = Subgraph(source, [0, 1, 2])
 
-    assert g.size() == 3
-    assert g.size() == 3
+    assert g.node_count() == 3
     assert_has_edge(g, 0, 1)
     assert_has_edge(g, 0, 2)
 
@@ -58,7 +57,7 @@ def test_graph_access():
     ).add_edge(2, 4).add_edge(4, 6).add_edge(6, 2)
     g = Subgraph(source, [1, 4, 2, 6])
 
-    assert g.size() == 4
+    assert g.node_count() == 4
     assert contains([1, 2, 4, 6], g.get_all_nodes())
     assert contains([1, 2], g.in_neighbours(4))
     assert contains([6], g.out_neighbours(4))
@@ -77,7 +76,7 @@ def test_graph_modification():
 
     u = g.add_dummy_node()
     assert u == 5
-    assert g.size() == 4
+    assert g.node_count() == 4
     assert g.is_dummy_node(u)
     assert contains([], g.neighbours(u))
 

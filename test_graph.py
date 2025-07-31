@@ -23,7 +23,7 @@ def assert_neighbours_equal(given: Sequence[vertex_t], expected: Sequence[vertex
 
 def test_empty_graph():
     g = Graph(Digraph(directed=True))
-    assert g.size() == 0
+    assert g.node_count() == 0
     assert_vertices_equal(g, [])
 
 
@@ -34,7 +34,7 @@ def test_adding_nodes():
     b = g.add_node()
     c = g.add_node()
 
-    assert g.size() == 3
+    assert g.node_count() == 3
 
     assert_vertices_equal(g, [a, b, c])
 

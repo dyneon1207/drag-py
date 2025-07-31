@@ -419,7 +419,7 @@ class NetworkSimpleLayering(Layering):
     tree: TightTree
 
     def run(self, g: Subgraph):
-        if g.size() == 0:
+        if g.node_count() == 0:
             return Hierarchy(g)
 
         h = self.init_Hierarchy(g)
@@ -514,7 +514,7 @@ class NetworkSimpleLayering(Layering):
         processed: int = 0
 
         to_rank: Sequence[vertex_t] = []
-        while processed < g.size():
+        while processed < g.node_count():
             to_rank = []
             for u in g.get_all_nodes():
                 if h.get_rank(u) == -1:
@@ -573,7 +573,7 @@ class NetworkSimpleLayering(Layering):
         #     print(v['nodes'])
         # print('init_tree:', self.tree)
         # print('====================')
-        while finished < g.size():
+        while finished < g.node_count():
             # in the underlying undirected graph find edge (u, v) with the smallest span
             # such that u is already in the tree and v is not in the tree
             e = UVEdge(-1, -1)
@@ -587,7 +587,7 @@ class NetworkSimpleLayering(Layering):
                         ):
                             e = UVEdge(u, v)
                             min_span = span
-            # print('=======================--=-=-=-=', finished, g.size())
+            # print('=======================--=-=-=-=', finished, g.node_count())
 
             # make the edge tight by moving all the vertices in the tree
             dir = sgn(min_span)

@@ -7,7 +7,7 @@ from layering import Hierarchy
 
 
 def make_subgraph(g: Graph) -> Subgraph:
-    vec: Sequence[vertex_t] = [i for i in range(g.size())]
+    vec: Sequence[vertex_t] = [i for i in range(g.node_count())]
     return Subgraph(g, vec)
 
 

@@ -29,7 +29,7 @@ def check_hierarchy(h: Hierarchy):
 
 
 def _bruteforce_layering(g: Subgraph, vertex_idx: int) -> int:
-    if vertex_idx == g.size():
+    if vertex_idx == g.node_count():
         total_length: int = 0
         for u in g.get_all_nodes():
             for v in g.out_neighbours(u):
@@ -46,7 +46,7 @@ def _bruteforce_layering(g: Subgraph, vertex_idx: int) -> int:
     for v in g.in_neighbours(u):
         start_rank = max(start_rank, g.get_node_attr(v, "rank") + 1)
 
-    end_rank: int = g.size()
+    end_rank: int = g.node_count()
     for v in g.out_neighbours(u):
         if g.get_node_attr(v, "rank") != -1:
             end_rank = min(end_rank, g.get_node_attr(v, "rank"))
@@ -64,7 +64,7 @@ def _bruteforce_layering(g: Subgraph, vertex_idx: int) -> int:
 
 
 def bruteforce_layering(g: Subgraph) -> int:
-    if g.size() == 0:
+    if g.node_count() == 0:
         return 0
 
     g.set_all_nodes_attr("rank", -1)

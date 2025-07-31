@@ -27,7 +27,7 @@ class SugiyamaLayout:
 
     def __init__(self, g: Graph, attrs: GraphAttr = None):
         self.g = g
-        self.original_vertex_count = self.g.size()
+        self.original_vertex_count = self.g.node_count()
         self.boxes = vertex_map(self.g, "boxes", lambda: BoundingBox())
         self.nodes = vertex_map(self.g, "nodes", lambda: NodeAttr())
         self.paths = []

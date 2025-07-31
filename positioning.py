@@ -368,7 +368,7 @@ class FastAndSimplePositioning(Positioning):
 
         for l in self.idx_range(h.size(), not self.up(dir)):
             layer = h.layers[l]
-            m_pos: int = 0 if self.left(dir) else g.size()
+            m_pos: int = 0 if self.left(dir) else g.node_count()
             d: int = 1 if self.left(dir) else -1
 
             for k in self.idx_range(len(layer), not self.left(dir)):

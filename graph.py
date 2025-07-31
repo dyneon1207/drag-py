@@ -1,6 +1,6 @@
 # coding: utf-8
 
-from typing import Sequence, Any
+from typing import Optional, Sequence, Any, Tuple
 from types import FunctionType, LambdaType
 from io import StringIO
 from igraph import Graph as Digraph, OUT, IN
@@ -94,46 +94,45 @@ class Graph:
     def get_edge_attr(self, e: edge_t, name: str):
         return self.g.es[e][name]
 
-    def remove_node_attr(self, name: str):
-        del self.g.vs[name]
+    def get_uv_edge_attr(self, u: vertex_t, v: vertex_t, name: str, directed=True):
+        e = self.get_edge(u, v, directed)
+        if e == INVALID_EDGE:
+            return None
+        else:
+            return self.g.es[e][name]
 
     def get_edge(self, u: vertex_t, v: vertex_t, directed=True) -> edge_t:
         e = self.g.get_eid(u, v, directed=directed, error=False)
         return e if e >= 0 else INVALID_EDGE
 
-    def set_node_attr(self, u: vertex_t, name: str, value: Any):
-        self.g.vs[u][name] = get_value(value)
+    def get_edge_uv_tuple(self, e: edge_t) -> Optional[Tuple[vertex_t, vertex_t]]:
+        try:
+            return self.g.es[e].tuple
+        except:
+            return None
 
-    def set_edge_attr(self, u: vertex_t, v: vertex_t, name: str, value: Any):
+    def set_node_attr(self, u: vertex_t, name: str, value: Any):
+        if u is not INVALID_VERTEX:
+            self.g.vs[u][name] = get_value(value)
+
+    def set_edge_attr(self, e: edge_t, name: str, value: Any):
+        if e is not INVALID_EDGE:
+            self.g.es[e][name] = get_value(value)
+
+    def set_uv_edge_attr(self, u: vertex_t, v: vertex_t, name: str, value: Any):
         e: edge_t = self.get_edge(u, v)
         if e != INVALID_EDGE:
             self.g.es[e][name] = value
 
-    def set_all_nodes_attr(self, name: str, value: Any, deep_copy=True):
-        # self.g.vs[name] = get_value(value)
-        # TODO  value什么类型
-        t = type(value)
-        if t is FunctionType or t is LambdaType:
-            for v in self.g.vs:
-                v[name] = value()
-        # if value is None or t is str or t is int or t is float or t is bool:
-        #     self.g.vs[name] = value
-        # elif deep_copy:
-        #     # self.g.vs[name] = deepcopy(value)
-        #     for v in self.g.vs:
-        #         v[name] = deepcopy(value)
-        else:
-            self.g.vs[name] = value
+    def set_all_nodes_attr(self, name: str, value: Any, update_mode=False):
+        for v in self.g.vs:
+            if not update_mode or (update_mode and v[name] is None):
+                v[name] = get_value(value)
 
-    # def set_all_edges_attr(self, name: str, value: Any):
-    #     self.g.es[name] = value
-    # TODO 自己加的获取所有点的属性
-
-    def get_all_nodes_attr(self, name: str):
-        return self.g.vs[name]
-
-    def has_node(self, u: vertex_t):
-        return u > -1 and u < len(self.g.vs)
+    def set_all_edges_attr(self, name: str, value: Any, update_mode=False):
+        for e in self.es:
+            if not update_mode or (update_mode and e[name] is None):
+                e[name] = get_value(value)
 
     def remove_all_nodes_attr(self, name: str):
         del self.g.vs[name]
@@ -176,8 +175,14 @@ class Graph:
       @return the number of vertices
     """
 
-    def size(self) -> int:
+    def node_count(self) -> int:
         return len(self.g.vs)
+
+    def edge_count(self) -> int:
+        return len(self.es)
+
+    def has_node(self, u: vertex_t):
+        return u > -1 and u < len(self.g.vs)
 
     """
       Get an immutable list of all successors.
@@ -223,6 +228,9 @@ class Graph:
 
     def get_all_nodes(self) -> Sequence[vertex_t]:
         return [u.index for u in self.g.vs]
+
+    def get_all_edges(self) -> Sequence[edge_t]:
+        return [e.index for e in self.g.es]
 
     """
       Remove the given edge.

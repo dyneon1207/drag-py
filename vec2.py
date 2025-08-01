@@ -21,7 +21,7 @@ class vec2:
         self.y = y
 
     def __str__(self) -> str:
-        return f"[{self.x},{self.y}]"
+        return f"({self.x},{self.y})"
 
     def __eq__(self, other: object) -> bool:
         return operator.eq(self.x, other.x) and operator.eq(self.y, other.y)

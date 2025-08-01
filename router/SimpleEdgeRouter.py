@@ -390,7 +390,7 @@ class SimpleEdgeRouter(EdgeRouter):
         b = 2 * dot(f, d)
         c = dot(f, f) - r * r
         discriminant: float = b * b - 4 * a * c
-        print(discriminant)
+        # print(discriminant)
         if discriminant < 0:
             return None
         discriminant = math.sqrt(discriminant)
@@ -400,7 +400,7 @@ class SimpleEdgeRouter(EdgeRouter):
         # else:
         t1: float = (-b - discriminant) / (2 * a)
         t2: float = (-b + discriminant) / (2 * a)
-        print(t1, t2)
+        # print(t1, t2)
 
         if t1 >= 0 and t1 <= 1:
             return v_from + t1 * d
@@ -457,8 +457,8 @@ class SimpleEdgeRouter(EdgeRouter):
         if s == self.attr.node_size:
             return self.get_center(u, dirs)
         center = self.get_center(u, dirs)
-        if u == 1:
-            print("yyy:", dir, dirs, s, self.attr.node_size, self.pos(u), center)
+        # if u == 1:
+        # print("yyy:", dir, dirs, s, self.attr.node_size, self.pos(u), center)
 
         ret = self.edge_intersects(
             center, center + dir, self.pos(u), self.nodes[u].size

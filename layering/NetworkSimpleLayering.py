@@ -272,9 +272,9 @@ class NetworkSimpleLayering(Layering):
 
         # std::cout << "done\n"
 
-        print("----------------------未进行节点排序之前的分层", h.layers)
+        # print("----------------------未进行节点排序之前的分层", h.layers)
         total_elements = sum(len(sublist) for sublist in h.layers)
-        print(total_elements)
+        # print(total_elements)
         # 计算时间消耗，特别是对程序运行时间消耗
         start = time.time()
 
@@ -305,7 +305,7 @@ class NetworkSimpleLayering(Layering):
 
         # print(new_layers)
         end = time.time()
-        print("循环运行时间:%.10f秒" % (end - start))
+        # print("循环运行时间:%.10f秒" % (end - start))
 
         return h
 

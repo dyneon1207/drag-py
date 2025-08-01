@@ -42,7 +42,7 @@ def adjust_points_for_circles(points: Sequence[vec2], radius: float):
 def draw_edge(img: SvgImage, p: EdgeAttr, opts: DrawingOptions, arrow_size: float):
     # get the color
     color = opts.edge_colors.get((p.u, p.v), "black")
-    print("绘制分支:", p.u, p.v, p.points)
+    print("绘制分支:", p.u, p.v, " ".join([str(p) for p in p.points]))
 
     # draw the lines
     img.draw_polyline(p.points, color)

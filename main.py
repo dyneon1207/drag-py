@@ -45,7 +45,7 @@ def main():
     g = create_graph_from_file("data/test.txt")
     layout = SugiyamaLayout(g, attrs=None)
     c = layout.run()
-    print("将虚拟节点去掉的交叉边", c)
+    # print("将虚拟节点去掉的交叉边", c)
     # print('===========', c.edges())
     # 打印节点坐标
     # for p in c.edges():

@@ -115,8 +115,6 @@ class Hierarchy:
             for v in self.g.out_neighbours(u):
                 span = self.span(u, v)
                 if span > 1:
-                    print(LongEdge)
-                    print(UVEdge)
                     split_edges.append(LongEdge(UVEdge(u, v), []))
 
         # split the found edges

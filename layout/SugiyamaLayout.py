@@ -122,16 +122,13 @@ class SugiyamaLayout:
         self.update_reversed_edges(reversed_edges, long_edges)
         # 所有节点添加boxes和nodes属性
         self.update_dummy_nodes()
-        print(
-            "+++++++++++++++++++++++++++++++(有虚拟)未进行节点排序之前的分层", h.layers
-        )
-        total_elements = sum(len(sublist) for sublist in h.layers)
+        # total_elements = sum(len(sublist) for sublist in h.layers)
         # 3-交叉最小化
         self.crossing_module.run(h)
         self.enlarge_loop_boxes(reversed_edges)
         # 4-节点定位
         dimensions, cross = self.positioning_module.run(h, start)
-        # 5-分支路由(也可叫做: "绘制")
+        # 5-分支路由(也叫做: "绘制")
         self.routing_module.run(h, reversed_edges)
         return dimensions, cross
 

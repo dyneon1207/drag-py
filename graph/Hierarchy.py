@@ -149,7 +149,47 @@ class Hierarchy:
 
         return split_edges, t_nodes
 
-    # TODO 这里将u.index 改为 u
+    """
+    * Counts the number of crossings between edges indident on <u> and <v>
+    * if <u> would be to the left of <v>.
+    * Takes into account both the ingoing and outgoing edges.
+    * <u> and <v> need to be on the same layer
+    """
+
+    def crossing_number(self, u: vertex_t, v: vertex_t) -> int:
+        count: int = 0
+        for out_u in self.g.out_neighbours(u):
+            for out_v in self.g.out_neighbours(v):
+                if self.get_pos(out_v) < self.get_pos(out_u):
+                    count += 1
+        for in_u in self.g.in_neighbours(u):
+            for in_v in self.g.in_neighbours(v):
+                if self.get_pos(in_v) < self.get_pos(in_u):
+                    count += 1
+
+        return count
+
+    # counts the number of crossings between layers with index 'layer' and 'layer - 1'
+    def count_layer_crossings(self, layer: int) -> int:
+        upper = self.layers[layer - 1]
+        # lower = h.layers[layer]
+        count: int = 0
+        for i in range(len(upper) - 1):
+            for u in self.g.out_neighbours(upper[i]):
+                j = self.get_pos(u)
+                for s in range(i + 1, len(upper)):
+                    for v in self.g.out_neighbours(upper[s]):
+                        t = self.get_pos(v)
+                        if (s > i and t < j) or (s < i and t > j):
+                            count += 1
+        return count
+
+    # counts the total number of crossings in the hierarchy
+    def count_crossings(self) -> int:
+        count: int = 0
+        for i in range(1, self.size()):
+            count += self.count_layer_crossings(i)
+        return count
 
     def __str__(self):
         out = StringIO()

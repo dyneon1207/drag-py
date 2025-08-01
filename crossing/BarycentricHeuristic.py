@@ -5,55 +5,6 @@ from graph import Hierarchy, vertex_t, vertex_map, T
 from .CrossingReduction import CrossingReduction
 
 """
- * Counts the number of crossings between edges indident on <u> and <v>
- * if <u> would be to the left of <v>.
- * Takes into account both the ingoing and outgoing edges.
- * <u> and <v> need to be on the same layer
-"""
-
-
-def crossing_number(h: Hierarchy, u: vertex_t, v: vertex_t) -> int:
-    count: int = 0
-    for out_u in h.g.out_neighbours(u):
-        for out_v in h.g.out_neighbours(v):
-            if h.get_pos(out_v) < h.get_pos(out_u):
-                count += 1
-    for in_u in h.g.in_neighbours(u):
-        for in_v in h.g.in_neighbours(v):
-            if h.get_pos(in_v) < h.get_pos(in_u):
-                count += 1
-
-    return count
-
-
-# counts the number of crossings between layers with index 'layer' and 'layer - 1'
-def count_layer_crossings(h: Hierarchy, layer: int) -> int:
-    upper = h.layers[layer - 1]
-    # lower = h.layers[layer]
-    count: int = 0
-    for i in range(len(upper) - 1):
-        for u in h.g.out_neighbours(upper[i]):
-            j = h.get_pos(u)
-            for s in range(i + 1, len(upper)):
-                for v in h.g.out_neighbours(upper[s]):
-                    t = h.get_pos(v)
-                    if (s > i and t < j) or (s < i and t > j):
-
-                        count += 1
-
-    return count
-
-
-# counts the total number of crossings in the hierarchy
-def count_crossings(h: Hierarchy) -> int:
-    count: int = 0
-    for i in range(1, h.size()):
-        count += count_layer_crossings(h, i)
-
-    return count
-
-
-"""
  * Barycentric heurictic for crossing reduction.
  * Vertices on each layer are order based on their barycenters - the average position of their neighbours.
 """
@@ -114,7 +65,7 @@ class BarycentricHeuristic(CrossingReduction):
 
     def init_order(self, h: Hierarchy):
         self.barycenter(h, 0)
-        return count_crossings(h)
+        return h.count_crossings()
 
     # attempts to reduce the number of crossings
 
@@ -136,7 +87,7 @@ class BarycentricHeuristic(CrossingReduction):
                 #   else
                 self.greedy_switch_heuristic(h)
             #   endif
-            cross = count_crossings(h)
+            cross = h.count_crossings()
             #   std::cout << cross << "\n";
             if cross < local_min:
                 fails = 0
@@ -207,9 +158,9 @@ class BarycentricHeuristic(CrossingReduction):
             improved = False
             for layer in h.layers:
                 for i in range(len(layer) - 1):
-                    old = crossing_number(h, layer[i], layer[i + 1])
+                    old = h.crossing_number(layer[i], layer[i + 1])
                     # print('old', old)
-                    next = crossing_number(h, layer[i + 1], layer[i])
+                    next = h.crossing_number(layer[i + 1], layer[i])
                     # print('next', next)
                     # diff = old - next
                     if old > next:
@@ -230,16 +181,16 @@ class BarycentricHeuristic(CrossingReduction):
                 assert len(layer) >= 1
                 for i in range(len(layer) - 1):
                     if self.eligible.at(layer[i]):
-                        old: int = crossing_number(h, layer[i], layer[i + 1])
-                        next: int = crossing_number(h, layer[i + 1], layer[i])
+                        old: int = h.crossing_number(layer[i], layer[i + 1])
+                        next: int = h.crossing_number(layer[i + 1], layer[i])
                         diff: int = old - next
                         if diff > 0:
                             # print(layer[i], 'x', layer[i + 1], ' ', end='')
                             # print('old:', old, 'next:', next_)
                             improved = True
-                            # before = count_crossings(h)
+                            # before = h.count_crossings()
                             h.swap_node(layer[i], layer[i + 1])
-                            # assert before - diff == count_crossings(h)
+                            # assert before - diff == h.count_crossings()
                             # min_cross -= diff
                             if i > 0:
                                 self.eligible.set(layer[i - 1], True)

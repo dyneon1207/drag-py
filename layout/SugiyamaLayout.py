@@ -1,13 +1,23 @@
 # coding: utf-8
 
-from graph import Graph, EdgeAttr, NodeAttr, GraphAttr
+from graph import (
+    Graph,
+    EdgeAttr,
+    NodeAttr,
+    GraphAttr,
+    vertex_map,
+    split_graph,
+    Subgraph,
+    Hierarchy,
+    LongEdge,
+)
+from router.SimpleEdgeRouter import SimpleEdgeRouter
 from vec2 import vec2
-from cycle import DfsRemoval, RevEdges
-from layering import Layering, NetworkSimpleLayering, Hierarchy, LongEdge
+from cycle import DfsCycleRemoval, RevEdges
+from layering import Layering, NetworkSimpleLayering
 from crossing import BarycentricHeuristic, CrossingReduction
-from positioning import FastAndSimplePositioning, BoundingBox, Positioning
-from router import EdgeRouter, Router
-from subgraph import vertex_map, split_graph, Subgraph
+from positioning import FastAndSimplePositioning, Positioning, BoundingBox
+from router import SimpleEdgeRouter, EdgeRouter
 from typing import Sequence, Union
 
 
@@ -36,13 +46,13 @@ class SugiyamaLayout:
             self.attrs = GraphAttr()
         else:
             self.attrs = attrs
-        self.cycle_module = DfsRemoval()
+        self.cycle_module = DfsCycleRemoval()
         self.layering_module = NetworkSimpleLayering()
         self.crossing_module = BarycentricHeuristic()
         self.positioning_module = FastAndSimplePositioning(
             self.attrs, self.nodes, self.boxes
         )
-        self.routing_module = Router(self.attrs, self.nodes, self.paths)
+        self.routing_module = SimpleEdgeRouter(self.attrs, self.nodes, self.paths)
 
     def reg_module(
         self,

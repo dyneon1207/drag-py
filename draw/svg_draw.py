@@ -1,27 +1,12 @@
 # coding: utf-8
 
-from svg_f import svg_image
-from graph import Graph, EdgeAttr, NodeAttr, vertex_t
-from layout import SugiyamaLayout
 from vec2 import vec2
-from typing import Dict, Tuple, Sequence, cast
+from typing import Sequence, cast
+from graph import EdgeAttr, NodeAttr
+from layout import SugiyamaLayout
 import math
-
-
-class DrawingOptions:
-    def __init__(self):
-        self.labels: Dict[vertex_t, str] = {}
-        self.colors: Dict[vertex_t, str] = {}
-        self.edge_colors: Dict[Tuple[vertex_t, vertex_t], str] = {}
-        self.font_size = 24  # 里面编号的大小
-        self.margin = 10
-        self.use_labels = True
-
-    @staticmethod
-    def from_colors(colors: Dict[vertex_t, str]):
-        opts = DrawingOptions()
-        opts.colors = colors
-        return opts
+from .DrawingOptions import DrawingOptions
+from .svg_f import svg_image
 
 
 def adjust_points_for_circles(points: Sequence[vec2], radius: float):
@@ -78,7 +63,7 @@ def draw_edge(img: svg_image, p: EdgeAttr, opts: DrawingOptions, arrow_size: flo
         img.draw_arrow(p.points[1], p.points[0], arrow_size, color)
 
 
-def draw_svg_image_layout(layout: SugiyamaLayout, opts: DrawingOptions) -> svg_image:
+def draw_svg_image(layout: SugiyamaLayout, opts: DrawingOptions, filename: str):
     img = svg_image(layout.dimensions(), opts.margin)
 
     for o in layout.vertices():
@@ -99,16 +84,5 @@ def draw_svg_image_layout(layout: SugiyamaLayout, opts: DrawingOptions) -> svg_i
     for path in layout.edges():
         # print('ccccccccccccccccccc', path)
         draw_edge(img, path, opts, arrow_size)
-
-    return img
-
-
-def draw_svg_image(g: Graph, opts: DrawingOptions) -> svg_image:
-    layout = SugiyamaLayout(g, attrs=None)
-
-    return draw_svg_image_layout(layout, opts)
-
-
-def draw_svg_file(filename, g: Graph, opts: DrawingOptions):
-    img = draw_svg_image(g, opts)
+    # 保存svg文件
     img.save(filename)

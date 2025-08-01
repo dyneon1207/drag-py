@@ -1,59 +1,8 @@
 # coding: utf-8
 
-from subgraph import Subgraph, edge_set, vertex_map
-from typing import Sequence, Union
-from graph import vertex_t, Graph
-from io import StringIO
-
-"""
- * Holds the edges that were reversed to remove cycles.
- * This struct contains the edges in their reversed form
- * i.e. if edge (u, v) cuased a cycle, it is saved as (v, u)
-"""
-
-
-class RevEdges:
-    reversed: edge_set
-    collapsed: edge_set
-    loops: Sequence[vertex_t]
-
-    def __init__(self, g: Union[Graph, Subgraph]):
-
-        self.reversed = edge_set(g, "reversed", lambda: [])
-        self.collapsed = edge_set(g, "collapsed", lambda: [])
-        self.loops = []
-
-    def __str__(self) -> str:
-        out = StringIO()
-        out.write(f"reversed: {self.reversed}\n")
-        out.write(f"collapsed: {self.collapsed}\n")
-        out.write(f'loops:[{",".join(map(str,self.loops))}]\n')
-        return out.getvalue()
-
-
-"""
- * Interface for a cycle removal algorithm.
-"""
-
-
-class CycleRemoval:
-    """
-    Modifies the input graph by reversing certain edges to remove cycles.
-    @return the reversed edges
-    """
-
-    def run(self, g: Subgraph) -> RevEdges:
-        pass
-
-    def __del__(
-        self,
-    ) -> None:
-        pass
-
-
-"""
- * Algorithm for removing cycles in a graph using a depth first search.
-"""
+from graph import Subgraph, vertex_t, vertex_map
+from .RevEdges import RevEdges
+from .CycleRemoval import CycleRemoval
 
 
 class State:
@@ -62,7 +11,12 @@ class State:
     unvisited = 2
 
 
-class DfsRemoval(CycleRemoval):
+"""
+ * Algorithm for removing cycles in a graph using a depth first search.
+"""
+
+
+class DfsCycleRemoval(CycleRemoval):
 
     # def __init__(self, g: Subgraph):
     #     g = g

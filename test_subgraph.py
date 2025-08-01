@@ -2,8 +2,7 @@
 
 from typing import Sequence, Iterable
 from igraph import Graph as Digraph
-from graph import Graph, vertex_t
-from subgraph import Subgraph, split_graph, vertex_map
+from graph import Graph, vertex_t, Subgraph, split_graph, vertex_map
 
 
 def assert_vertices_equal(g: Graph, expected: Sequence[vertex_t]):

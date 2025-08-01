@@ -1,60 +1,11 @@
 # coding: utf-8
 
-from layering import Hierarchy
-from vec2 import vec2
-from typing import Sequence, Optional
-from subgraph import edge_set, vertex_map
-from graph import vertex_t, GraphAttr, NodeAttr
+from typing import Optional, Sequence
 from stl4py import nth_element
-
-"""
- * Interface for a positioning algorithm that determines the final positions of nodes.
- * The y coordinates of nodes on the same layer have to be the same.
-"""
-
-
-class Positioning:
-    def run(h: Hierarchy, origin: vec2) -> vec2:
-        pass
-
-    def __del__(self):
-        pass
-
-
-# demo: Positioning使用方法
-class Test_Positioning(Positioning):
-    nodes: Sequence[NodeAttr]
-
-    def __init__(self, attr: GraphAttr, h: Hierarchy):
-        self.nodes = []
-        self.attr = attr
-        h = h
-
-    def run(self, h: Hierarchy, origin: vec2) -> vec2:
-        y: float = origin.y + self.attr.layer_dist
-        width: float = 0
-        for layer in h.layers:
-            x: float = origin.x
-            for u in layer:
-                x += self.attr.node_dist + self.attr.node_size
-                # TODO class Bounding_Box 里的size
-
-                self.nodes[u].pos = vec2(x, y)
-                self.nodes[u].size = self.attr.node_size
-                x += self.attr.node_size
-
-            if (x - origin.x) > width:
-                width = x
-
-            y += self.attr.layer_dist
-
-        return vec2(width, y - origin.y)
-
-
-class BoundingBox:
-    def __init__(self):
-        self.size = vec2()
-        self.center = vec2()
+from vec2 import vec2
+from graph import Hierarchy, vertex_t, vertex_map, edge_set, NodeAttr, GraphAttr
+from .Positioning import Positioning
+from .BoundingBox import BoundingBox
 
 
 class Orient:

@@ -1,24 +1,24 @@
 # coding: utf-8
 
-from layering import Hierarchy
+import math
 from typing import Sequence, Optional
-from graph import UVEdge, vertex_t, NodeAttr, EdgeAttr, GraphAttr, reversed
+from graph import (
+    UVEdge,
+    vertex_t,
+    NodeAttr,
+    EdgeAttr,
+    GraphAttr,
+    vertex_map,
+    Subgraph,
+    Hierarchy,
+)
 from cycle import RevEdges
-from subgraph import vertex_map, Subgraph
+from .EdgeRouter import EdgeRouter
 from vec2 import vec2, to_degrees, dot, distance, to_radians
 from utils import sgn
-import math
 
 
-class EdgeRouter:
-    def run(h: Hierarchy, rev: RevEdges):
-        pass
-
-    def __del__(self):
-        pass
-
-
-class Router(EdgeRouter):
+class SimpleEdgeRouter(EdgeRouter):
 
     loop_height: float
     min_shift: float
@@ -86,7 +86,7 @@ class Router(EdgeRouter):
         self.check_loop(e)
         # print('=========', e)
         # print('-----------', reversed(e))
-        self.check_loop(reversed(e))
+        self.check_loop(e.reversed())
 
         up = self.next_non_dummy(h, e.u, dirs.x)
         down = self.next_non_dummy(h, e.v, -dirs.x)

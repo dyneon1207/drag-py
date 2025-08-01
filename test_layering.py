@@ -2,9 +2,8 @@
 
 import math
 from igraph import Graph as Digraph
-from graph import Graph, vertex_t
-from subgraph import Subgraph
-from layering import Hierarchy, NetworkSimpleLayering
+from graph import Graph, Subgraph, Hierarchy, vertex_t
+from layering import NetworkSimpleLayering
 from test_utils import make_subgraph, get_total_edge_length
 import pytest
 

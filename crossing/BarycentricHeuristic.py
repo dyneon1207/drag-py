@@ -1,9 +1,8 @@
 # coding: utf-8
 
-from layering import Hierarchy
-from graph import vertex_t
 import random
-from subgraph import vertex_map, T
+from graph import Hierarchy, vertex_t, vertex_map, T
+from .CrossingReduction import CrossingReduction
 
 """
  * Counts the number of crossings between edges indident on <u> and <v>
@@ -28,8 +27,6 @@ def crossing_number(h: Hierarchy, u: vertex_t, v: vertex_t) -> int:
 
 
 # counts the number of crossings between layers with index 'layer' and 'layer - 1'
-
-
 def count_layer_crossings(h: Hierarchy, layer: int) -> int:
     upper = h.layers[layer - 1]
     # lower = h.layers[layer]
@@ -54,29 +51,6 @@ def count_crossings(h: Hierarchy) -> int:
         count += count_layer_crossings(h, i)
 
     return count
-
-
-# ----------------------------------------------------------------------------------------------
-# -------------------------------  CROSSING REDUCTION  -----------------------------------------
-# ----------------------------------------------------------------------------------------------
-
-"""
-Interface for a crossing reduction algorithm.
-It reorders each layer of the hierarchy to avoid crossings.
-"""
-
-
-class CrossingReduction:
-    """
-    * Executes the algorithm.
-    * It should leave h in a consistent state - ranking, layers and pos all agree with each other.
-    """
-
-    def run(self, h: Hierarchy) -> None:
-        pass
-
-    def __del__(self):
-        pass
 
 
 """

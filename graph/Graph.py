@@ -1,10 +1,9 @@
 # coding: utf-8
 
 from typing import Optional, Sequence, Any, Tuple
-from types import FunctionType, LambdaType
 from io import StringIO
 from igraph import Graph as Digraph, OUT, IN
-from utils import reverse_graph, get_value
+from utils import reverse_graph, try_get_value
 from vec2 import vec2
 
 
@@ -54,28 +53,6 @@ class GraphAttr:
     loop_size: float = node_size  # distance which the loop extends from the node
 
 
-class UVEdge:
-    u: vertex_t
-    v: vertex_t
-
-    def __init__(self, u: vertex_t, v: vertex_t) -> None:
-        self.u = u
-        self.v = v
-
-    def __eq__(self, other: object) -> bool:
-        return self.v == other.v and self.u == other.u
-
-    def __ne__(self, other: object) -> bool:
-        return self.v != other.v or self.u != other.u
-
-    def __str__(self):
-        return f"({self.u},{self.v})"
-
-
-def reversed(e: UVEdge) -> UVEdge:
-    return UVEdge(e.v, e.u)
-
-
 """
   Basic clas for representing a directed graph.
 """
@@ -113,7 +90,7 @@ class Graph:
 
     def set_node_attr(self, u: vertex_t, name: str, value: Any):
         try:
-            self.g.vs[u][name] = get_value(value, u)
+            self.g.vs[u][name] = try_get_value(value, u)
             return True
         except Exception as err:
             print(f"[set_node_attr]出现错误:{err}")
@@ -121,7 +98,7 @@ class Graph:
 
     def set_edge_attr(self, e: edge_t, name: str, value: Any) -> bool:
         try:
-            self.g.es[e][name] = get_value(value, e)
+            self.g.es[e][name] = try_get_value(value, e)
             return True
         except Exception as err:
             print(f"[set_edge_attr]出现错误:{err}")
@@ -131,7 +108,7 @@ class Graph:
         try:
             e = self.get_edge(u, v)
             if e != INVALID_EDGE:
-                self.g.es[e][name] = get_value(value, e)
+                self.g.es[e][name] = try_get_value(value, e)
                 return True
         except Exception as err:
             print(f"[set_uv_edge_attr]出现错误:{err}")
@@ -140,12 +117,12 @@ class Graph:
     def set_all_nodes_attr(self, name: str, value: Any, update_mode=False):
         for v in self.g.vs:
             if not update_mode or (update_mode and v[name] is None):
-                v[name] = get_value(value, v.index)
+                v[name] = try_get_value(value, v.index)
 
     def set_all_edges_attr(self, name: str, value: Any, update_mode=False):
         for e in self.es:
             if not update_mode or (update_mode and e[name] is None):
-                e[name] = get_value(value, e.index)
+                e[name] = try_get_value(value, e.index)
 
     def remove_all_nodes_attr(self, name: str):
         del self.g.vs[name]

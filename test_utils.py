@@ -1,9 +1,7 @@
 # coding: utf-8
 
 from typing import Sequence
-from subgraph import Subgraph
-from graph import Graph, vertex_t, UVEdge
-from layering import Hierarchy
+from graph import Graph, Subgraph, vertex_t, UVEdge, Hierarchy
 
 
 def make_subgraph(g: Graph) -> Subgraph:

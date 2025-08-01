@@ -6,7 +6,7 @@ from crossing import BarycentricHeuristic
 
 from igraph import Graph as Digraph
 from graph import Graph
-from cycle import DfsRemoval
+from cycle import DfsCycleRemoval
 from test_utils import make_subgraph
 
 # 编写测试用例
@@ -53,7 +53,7 @@ def check_cross():
     # source.add_edge(0, 1).add_edge(0, 2).add_edge(0, 6).add_edge(
     #     1, 6).add_edge(1, 3).add_edge(6, 4).add_edge(6, 3).add_edge(5, 4)
     g = make_subgraph(source)
-    dfsremoval = DfsRemoval()
+    dfsremoval = DfsCycleRemoval()
     r = dfsremoval.run(g)
     print(r)
     layering = NetworkSimpleLayering()
@@ -79,7 +79,7 @@ d = check_cross()
 #     # source.add_edge(0, 1).add_edge(0, 2).add_edge(0, 6).add_edge(
 #     #     1, 6).add_edge(1, 3).add_edge(6, 4).add_edge(6, 3).add_edge(5, 4)
 #     g = make_subgraph(source)
-#     dfsremoval = DfsRemoval(g)
+#     dfsremoval = DfsCycleRemoval(g)
 #     r = dfsremoval.run(g)
 #     print(r)
 #     layering = NetworkSimpleLayering()

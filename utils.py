@@ -112,17 +112,23 @@ def reverse_graph(dg, reverse_func=None, copy_graph=True):
 # judgment_value_is_Function_or_int
 
 
-def get_value(value, args=None):
-    t = type(value)
-    if t is FunctionType or t is LambdaType:
+def is_callable(obj):
+    return isinstance(obj, (FunctionType, LambdaType))
+
+
+def try_run_func(f, args=None):
+    if args is not None:
         try:
-            if args is not None:
-                return value(args)  # 有参
-            else:
-                return value()  # 无参
-        except Exception as err:
-            print(f"[get_value]出现错误:{err}")
-            return None
+            return f(args)  # 先尝试有参
+        except:
+            return f()  # 再尝试无参
+    else:
+        return f()  # 无参
+
+
+def try_get_value(value, args=None):
+    if is_callable(value):
+        return try_run_func(value, args)
     else:
         return value
 
@@ -133,8 +139,8 @@ def resize_list(arr, newsize, value=None):
         # print(newsize)
         # for x in range(4, newsize):
         #     # print(x)
-        #     arr.set(x, get_value(value))
-        arr.extend([get_value(value) for x in range(len(arr), newsize)])
+        #     arr.set(x, try_get_value(value))
+        arr.extend([try_get_value(value) for x in range(len(arr), newsize)])
         # # for x in range(len(arr), newsize):
         #     arr.add_vertex
     # else:

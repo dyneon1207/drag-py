@@ -1,7 +1,13 @@
 # coding: utf-8
 from layering import Hierarchy
-from subgraph import Subgraph, edge_map, vertex_map
-from graph import INVALID_EDGE, INVALID_VERTEX, vertex_t, edge_t
+from graph import (
+    Subgraph,
+    edge_map,
+    vertex_map,
+    INVALID_EDGE,
+    INVALID_VERTEX,
+    vertex_t,
+)
 from collections import deque
 from typing import Iterator, Iterable, Sequence, Union
 from functools import cmp_to_key

@@ -1,10 +1,9 @@
 # coding: utf-8
 
 from typing import Sequence
-from subgraph import Subgraph
 from igraph import Graph as Digraph
-from graph import Graph, vertex_t
-from cycle import DfsRemoval
+from graph import Graph, Subgraph, vertex_t
+from cycle import DfsCycleRemoval
 
 
 def check_acyclic_(g: Subgraph, marks: Sequence[int], u: vertex_t):
@@ -52,7 +51,7 @@ def test_one_cycle():
     source.add_edge(0, 1).add_edge(1, 0)
     g = make_subgraph(source)
 
-    dfsremoval = DfsRemoval()
+    dfsremoval = DfsCycleRemoval()
     r = dfsremoval.run(g)
     print(r)
     assert check_acyclic(g)
@@ -62,7 +61,7 @@ def test_long_cycle():
     source = Graph(Digraph(directed=True))
     source.add_edge(0, 1).add_edge(1, 2).add_edge(2, 3).add_edge(3, 4).add_edge(4, 0)
     g = make_subgraph(source)
-    dfsremoval = DfsRemoval()
+    dfsremoval = DfsCycleRemoval()
     dfsremoval.run(g)
     assert check_acyclic(g)
 
@@ -72,7 +71,7 @@ def test_two_cycles_with_shared_edge():
     source.add_edge(0, 1).add_edge(1, 2).add_edge(2, 0).add_edge(1, 3).add_edge(3, 0)
     g = make_subgraph(source)
 
-    dfsremoval = DfsRemoval()
+    dfsremoval = DfsCycleRemoval()
     r = dfsremoval.run(g)
     print(r)
 
@@ -86,7 +85,7 @@ def test_two_cycles_without_shared_edge():
     ).add_edge(4, 0)
     g = make_subgraph(source)
 
-    dfsremoval = DfsRemoval()
+    dfsremoval = DfsCycleRemoval()
     dfsremoval.run(g)
 
     assert check_acyclic(g)

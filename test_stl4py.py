@@ -2,8 +2,6 @@
 
 import random
 import numpy as np
-
-
 from stl4py import (
     count_if,
     partition,

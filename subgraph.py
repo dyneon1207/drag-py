@@ -225,6 +225,9 @@ class vertex_map(Generic[T]):
     def __setitem__(self, u: vertex_t, val: T):
         self.set(u, val)
 
+    def values(self) -> Sequence[T]:
+        return [self.at(u) for u in self.g.get_all_nodes()]
+
     # def add_vertex(self, u: vertex_t):
     # # u = self.g.add_node()
     # # if self.g.is_dummy_no
@@ -280,6 +283,9 @@ class edge_map(Generic[T]):
 
     def __setitem__(self, e: edge_t, val: T):
         self.set(e, val)
+
+    def values(self) -> Sequence[T]:
+        return [self.at(e) for e in self.g.get_all_edges()]
 
     def contains(self, e: edge_t):
         return self.g.get_edge_uv_tuple(e) is not None

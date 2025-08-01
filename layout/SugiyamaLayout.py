@@ -13,20 +13,12 @@ from graph import (
 )
 from router.SimpleEdgeRouter import SimpleEdgeRouter
 from vec2 import vec2
-from cycle import DfsCycleRemoval, RevEdges
+from cycle import CycleRemoval, DfsCycleRemoval, RevEdges
 from layering import Layering, NetworkSimpleLayering
 from crossing import BarycentricHeuristic, CrossingReduction
 from positioning import FastAndSimplePositioning, Positioning, BoundingBox
 from router import SimpleEdgeRouter, EdgeRouter
 from typing import Sequence, Union
-
-
-# 定义布局模块枚举
-class LayoutModuleType:
-    LAYERING = 0
-    CROSSING = 1
-    POSITIONING = 2
-    ROUTER = 3
 
 
 # Sugiyama布局算法
@@ -56,15 +48,20 @@ class SugiyamaLayout:
 
     def reg_module(
         self,
-        type: LayoutModuleType,
-        module: Union[Layering, CrossingReduction, Positioning, EdgeRouter],
+        module: Union[
+            CycleRemoval, Layering, CrossingReduction, Positioning, EdgeRouter
+        ],
     ):
-        if isinstance(module, Layering):
+        if isinstance(module, CycleRemoval):
+            self.cycle_module = module
+        elif isinstance(module, Layering):
             self.layering_module = module
         elif isinstance(module, CrossingReduction):
             self.crossing_module = module
-        else:
-            pass
+        elif isinstance(module, Positioning):
+            self.positioning_module = module
+        elif isinstance(module, EdgeRouter):
+            self.routing_module = module
 
     def attribs(self):
         return self.attrs
@@ -84,7 +81,24 @@ class SugiyamaLayout:
     def dimensions(self):
         return self.size
 
+    def __init_module_before_run__(self):
+        if self.cycle_module is None:
+            self.cycle_module = DfsCycleRemoval()
+        if self.layering_module is None:
+            self.layering_module = NetworkSimpleLayering()
+        if self.crossing_module is None:
+            self.crossing_module = BarycentricHeuristic()
+        if self.positioning_module is None:
+            self.positioning_module = FastAndSimplePositioning(
+                self.attrs, self.nodes, self.boxes
+            )
+        if self.routing_module is None:
+            self.routing_module = SimpleEdgeRouter(self.attrs, self.nodes, self.paths)
+
     def run(self):
+        # 执行前初始化module,确保module可以正常执行
+        self.__init_module_before_run__()
+
         subgraphs = split_graph(self.g)
         self.init_nodes()
 

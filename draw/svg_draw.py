@@ -6,7 +6,7 @@ from graph import EdgeAttr, NodeAttr
 from layout import SugiyamaLayout
 import math
 from .DrawingOptions import DrawingOptions
-from .svg_f import svg_image
+from .SvgImage import SvgImage
 
 
 def adjust_points_for_circles(points: Sequence[vec2], radius: float):
@@ -39,7 +39,7 @@ def adjust_points_for_circles(points: Sequence[vec2], radius: float):
 # -------------------------------------------------------------------------------------------------
 
 
-def draw_edge(img: svg_image, p: EdgeAttr, opts: DrawingOptions, arrow_size: float):
+def draw_edge(img: SvgImage, p: EdgeAttr, opts: DrawingOptions, arrow_size: float):
     # get the color
     color = opts.edge_colors.get((p.u, p.v), "black")
     print("绘制分支:", p.u, p.v, p.points)
@@ -64,7 +64,7 @@ def draw_edge(img: svg_image, p: EdgeAttr, opts: DrawingOptions, arrow_size: flo
 
 
 def draw_svg_image(layout: SugiyamaLayout, opts: DrawingOptions, filename: str):
-    img = svg_image(layout.dimensions(), opts.margin)
+    img = SvgImage(layout.dimensions(), opts.margin)
 
     for o in layout.vertices():
         node = cast(NodeAttr, o)

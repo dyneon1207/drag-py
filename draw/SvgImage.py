@@ -4,7 +4,7 @@ from vec2 import vec2
 from typing import Sequence
 
 
-class svg_image:
+class SvgImage:
     def __init__(self, size: vec2, margin: float = 0):
         self.m_size = size
         self.m_margin = margin
@@ -62,7 +62,7 @@ class svg_image:
         #                   to + size * dir.rotate(-20)], color)
         self.draw_polygon([a1, a2, a3], color)
 
-    def add_image(self, img: "svg_image"):
+    def add_image(self, img: "SvgImage"):
         self.m_data.append(
             f"<g transform='translate({self.m_size[0] + img.m_margin}, {img.m_margin})'>"
         )
@@ -104,7 +104,7 @@ class svg_file:
         self.m_file.write("</svg>\n")
         self.m_file.close()
 
-    def add_image(self, img: svg_image):
+    def add_image(self, img: SvgImage):
         self.m_file.write(
             f"<g transform='translate({self.m_size.x + img.m_margin}, {img.m_margin})'>\n"
         )

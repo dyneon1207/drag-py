@@ -18,18 +18,27 @@ from layering import Layering, NetworkSimpleLayering
 from crossing import BarycentricHeuristic, CrossingReduction
 from positioning import FastAndSimplePositioning, Positioning, BoundingBox
 from router import SimpleEdgeRouter, EdgeRouter
-from typing import Sequence, Union
+from typing import Optional, Sequence, Union
 
 
 # Sugiyama布局算法
 class SugiyamaLayout:
+    g: Graph
+    attrs: GraphAttr
+    boxes: vertex_map[BoundingBox]
+    # original_vertex_count: int
     nodes: vertex_map[NodeAttr]
     paths: Sequence[EdgeAttr]
     size: vec2
+    cycle_module: Optional[CycleRemoval]
+    layering_module: Optional[Layering]
+    crossing_module: Optional[CrossingReduction]
+    positioning_module: Optional[Positioning]
+    routing_module: Optional[EdgeRouter]
 
     def __init__(self, g: Graph, attrs: GraphAttr = None):
         self.g = g
-        self.original_vertex_count = self.g.node_count()
+        # self.original_vertex_count = self.g.node_count()
         self.boxes = vertex_map(self.g, "boxes", lambda: BoundingBox())
         self.nodes = vertex_map(self.g, "nodes", lambda: NodeAttr())
         self.paths = []
@@ -38,13 +47,13 @@ class SugiyamaLayout:
             self.attrs = GraphAttr()
         else:
             self.attrs = attrs
-        self.cycle_module = DfsCycleRemoval()
-        self.layering_module = NetworkSimpleLayering()
-        self.crossing_module = BarycentricHeuristic()
-        self.positioning_module = FastAndSimplePositioning(
-            self.attrs, self.nodes, self.boxes
-        )
-        self.routing_module = SimpleEdgeRouter(self.attrs, self.nodes, self.paths)
+        # 所有module默认为None
+        # 在run()中会初始化
+        self.cycle_module = None
+        self.layering_module = None
+        self.crossing_module = None
+        self.positioning_module = None
+        self.routing_module = None
 
     def reg_module(
         self,
@@ -147,12 +156,9 @@ class SugiyamaLayout:
             self.boxes[u].size.x += self.attrs.loop_size
 
     def init_nodes(self):
-        # self.nodes.update(lambda: NodeAttr())
-        # self.boxes.update()
         for u in self.g.get_all_nodes():
             self.nodes[u].u = u
             self.nodes[u].size = self.attrs.node_size
-
             self.boxes[u].size.x = 2 * self.nodes[u].size
             self.boxes[u].size.y = 2 * self.nodes[u].size
             self.boxes[u].center.x = self.nodes[u].size

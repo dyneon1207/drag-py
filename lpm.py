@@ -149,12 +149,6 @@ class Lpm:
         self.outdeg = vertex_map(g, "outdeg", lambda v: g.out_degree(v))
         self.is_drawed = edge_map(g, "is_drawed", False)
 
-    def resetIsVisitedPropertyMap(self):
-        self.is_visited.init()
-
-    def resetPredecessorPropertyMap(self):
-        self.pred.init()
-
     # 原最长路径法有错误，需要做如下修正：
     # 当从节点v从队列出队的时候，将isVisited属性还原为false
     def assignLayerNumToVertex(
@@ -162,8 +156,8 @@ class Lpm:
         source: vertex_t,
         iterator: Union[OutNeighboursIterator, DoubleOutNeighboursIterator],
     ):
-        self.resetIsVisitedPropertyMap()
-        self.resetPredecessorPropertyMap()
+        self.is_visited.init()
+        self.pred.init()
 
         q = deque()
         q.append(source)  # 入队

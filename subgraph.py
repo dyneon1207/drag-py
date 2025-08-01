@@ -67,11 +67,11 @@ class Subgraph:
     def set_uv_edge_attr(self, u: vertex_t, v: vertex_t, name: str, value: Any):
         self.g.set_uv_edge_attr(u, v, name, value)
 
-    def set_all_nodes_attr(self, name: str, value: Any):
-        self.g.set_all_nodes_attr(name, value)
+    def set_all_nodes_attr(self, name: str, value: Any, update_mode=False):
+        self.g.set_all_nodes_attr(name, value, update_mode)
 
-    def set_all_edges_attr(self, name: str, value: Any):
-        self.g.es[name] = value
+    def set_all_edges_attr(self, name: str, value: Any, update_mode=False):
+        self.g.set_all_edges_attr(name, value, update_mode)
 
     def remove_all_nodes_attr(self, name: str):
         self.g.remove_all_nodes_attr(name)
@@ -197,14 +197,11 @@ class vertex_map(Generic[T]):
     def __init__(self, g: Union[Graph, Subgraph], name: str, val: T = None) -> None:
         self.g = g
         self.name = name
+        self.init(val)
+        # self.val = val
 
-        if val is not None:
-            self.g.set_all_nodes_attr(name, val)
-            # for u in self.g.get_all_nodes():
-            #     print(name, u, self.g.get_node_attr(u, name),
-            #           id(self.g.get_node_attr(u, name)))
-            # print('-----\n')
-            self.val = val
+    def init(self, val: T = None):
+        self.g.set_all_nodes_attr(self.name, val)
 
     # TODO print 为什么能输出，就是因为有这个 __str__ 魔法函数
 
@@ -239,13 +236,8 @@ class vertex_map(Generic[T]):
     def clear(self):
         self.g.remove_all_nodes_attr(self.name)
 
-    def update(self, val: T = None):  # 新增节点属性是none 的话再给它加属性
+    def update(self, val: T = None):
         self.g.set_node_array_attr(self.name, val, update_node=True)
-        for u in self.g.get_all_nodes():
-            if self.at(u) is None:
-                self.set(u, val)
-
-    # TODO  新增的
 
     def size(self) -> int:
         return len(self.g.get_all_nodes())
@@ -262,17 +254,13 @@ class edge_map(Generic[T]):
     def __init__(self, g: Union[Graph, Subgraph], name: str, val: T = None) -> None:
         self.g = g
         self.name = name
+        self.init(val)
+        # self.val = val
 
-        if val is not None:
-            self.g.set_all_edges_attr(name, val)
-            # for u in self.g.get_all_nodes():
-            #     print(name, u, self.g.get_node_attr(u, name),
-            #           id(self.g.get_node_attr(u, name)))
-            # print('-----\n')
-            self.val = val
+    def init(self, val: T = None):
+        self.g.set_all_edges_attr(self.name, val)
 
     # TODO print 为什么能输出，就是因为有这个 __str__ 魔法函数
-
     # def __str__(self) -> str:
     #     out = StringIO()
     #     out.write(f"name: {self.name} ")

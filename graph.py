@@ -112,27 +112,40 @@ class Graph:
             return None
 
     def set_node_attr(self, u: vertex_t, name: str, value: Any):
-        if u is not INVALID_VERTEX:
-            self.g.vs[u][name] = get_value(value)
+        try:
+            self.g.vs[u][name] = get_value(value, u)
+            return True
+        except Exception as err:
+            print(f"[set_node_attr]出现错误:{err}")
+            return False
 
-    def set_edge_attr(self, e: edge_t, name: str, value: Any):
-        if e is not INVALID_EDGE:
-            self.g.es[e][name] = get_value(value)
+    def set_edge_attr(self, e: edge_t, name: str, value: Any) -> bool:
+        try:
+            self.g.es[e][name] = get_value(value, e)
+            return True
+        except Exception as err:
+            print(f"[set_edge_attr]出现错误:{err}")
+            return False
 
     def set_uv_edge_attr(self, u: vertex_t, v: vertex_t, name: str, value: Any):
-        e: edge_t = self.get_edge(u, v)
-        if e != INVALID_EDGE:
-            self.g.es[e][name] = value
+        try:
+            e = self.get_edge(u, v)
+            if e != INVALID_EDGE:
+                self.g.es[e][name] = get_value(value, e)
+                return True
+        except Exception as err:
+            print(f"[set_uv_edge_attr]出现错误:{err}")
+            return False
 
     def set_all_nodes_attr(self, name: str, value: Any, update_mode=False):
         for v in self.g.vs:
             if not update_mode or (update_mode and v[name] is None):
-                v[name] = get_value(value)
+                v[name] = get_value(value, v.index)
 
     def set_all_edges_attr(self, name: str, value: Any, update_mode=False):
         for e in self.es:
             if not update_mode or (update_mode and e[name] is None):
-                e[name] = get_value(value)
+                e[name] = get_value(value, e.index)
 
     def remove_all_nodes_attr(self, name: str):
         del self.g.vs[name]

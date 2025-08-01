@@ -112,10 +112,17 @@ def reverse_graph(dg, reverse_func=None, copy_graph=True):
 # judgment_value_is_Function_or_int
 
 
-def get_value(value):
+def get_value(value, args=None):
     t = type(value)
     if t is FunctionType or t is LambdaType:
-        return value()
+        try:
+            if args is not None:
+                return value(args)  # 有参
+            else:
+                return value()  # 无参
+        except Exception as err:
+            print(f"[get_value]出现错误:{err}")
+            return None
     else:
         return value
 

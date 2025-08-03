@@ -1,5 +1,5 @@
 # coding: utf-8
-from layering import Hierarchy
+
 from graph import (
     Subgraph,
     edge_map,
@@ -7,6 +7,7 @@ from graph import (
     INVALID_EDGE,
     INVALID_VERTEX,
     vertex_t,
+    Hierarchy,
 )
 from collections import deque
 from typing import Iterator, Iterable, Sequence, Union
@@ -163,7 +164,7 @@ class Lpm:
         iterator: Union[OutNeighboursIterator, DoubleOutNeighboursIterator],
     ):
         self.is_visited.init()
-        self.pred.init()
+        self.pred.init(val = INVALID_VERTEX)
 
         q = deque()
         q.append(source)  # 入队

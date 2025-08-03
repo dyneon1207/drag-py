@@ -120,7 +120,7 @@ class Graph:
                 v[name] = try_get_value(value, v.index)
 
     def set_all_edges_attr(self, name: str, value: Any, update_mode=False):
-        for e in self.es:
+        for e in self.g.es:
             if not update_mode or (update_mode and e[name] is None):
                 e[name] = try_get_value(value, e.index)
 
@@ -208,7 +208,7 @@ class Graph:
         return self.g.vs[u].outdegree()
 
     def in_degree(self, u: vertex_t) -> int:
-        return self.g.vs[u].indgree()
+        return self.g.vs[u].indegree()
 
     """
       Get an implementation defined object which can be used for iterating through the vertices.

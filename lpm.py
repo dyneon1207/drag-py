@@ -69,7 +69,7 @@ class DoubleOutNeighboursIterator:
     def clone(self) -> "DoubleOutNeighboursIterator":
         """克隆当前迭代器"""
         other = DoubleOutNeighboursIterator(self.g, self.h)
-        other.v = self.v
+        # other.v = self.v
         other.isLeftOrRight = self.isLeftOrRight
         return other
 
@@ -102,10 +102,20 @@ class DoubleOutNeighboursIterator:
 
     def __cmp_vertex_pos(self, v1: vertex_t, v2: vertex_t) -> int:
         # 根据层次结构中的位置比较两个顶点
-        if self.isLeftOrRight:
-            return self.h.get_pos(v1) < self.h.get_pos(v2)
+        # if self.isLeftOrRight:
+        #     return self.h.get_pos(v1) < self.h.get_pos(v2)
+        # else:
+        #     return self.h.get_pos(v1) > self.h.get_pos(v2)
+        p1 = self.h.get_pos(v1)
+        p2 = self.h.get_pos(v2)
+        if p1 < p2:
+            # 正序里 p1<p2 => v1 更靠前，返回 -1；逆序则返回 +1
+            return -1 if self.isLeftOrRight else 1
+        elif p1 > p2:
+            # 正序里 p1>p2 => v1 更靠后，返回 +1；逆序则返回 -1
+            return 1 if self.isLeftOrRight else -1
         else:
-            return self.h.get_pos(v1) > self.h.get_pos(v2)
+            return 0
 
 
 def add_vertex_to_list(v: vertex_t, lst: Sequence[vertex_t]):

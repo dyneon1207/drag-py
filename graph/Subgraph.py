@@ -33,13 +33,13 @@ class Subgraph:
         return self.g.get_node_attr(u, name)
 
     def get_edge_attr(self, e: edge_t, name: str):
-        return self.g.es[e][name]
+        return self.g.get_edge_attr(e, name)
 
     def get_uv_edge_attr(self, u: vertex_t, v: vertex_t, name: str, directed=True):
         return self.g.get_uv_edge_attr(u, v, name, directed)
 
     def get_edge(self, u: vertex_t, v: vertex_t, directed=True) -> edge_t:
-        e = self.g.get_eid(u, v, directed=directed, error=False)
+        e = self.g.get_edge(u, v, directed=directed)
         return e if e >= 0 else INVALID_EDGE
 
     def get_edge_uv_tuple(self, e: edge_t) -> Optional[Tuple[vertex_t, vertex_t]]:
@@ -125,7 +125,7 @@ class Subgraph:
         return self.g.out_degree(u)
 
     def in_degree(self, u: vertex_t) -> int:
-        return self.in_degree(u)
+        return self.g.in_degree(u)
 
     def get_all_nodes(self):
         return self.m_vertices

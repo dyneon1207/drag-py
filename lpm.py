@@ -1,5 +1,5 @@
 # coding: utf-8
-from layering import Hierarchy
+
 from graph import (
     Subgraph,
     edge_map,
@@ -7,6 +7,7 @@ from graph import (
     INVALID_EDGE,
     INVALID_VERTEX,
     vertex_t,
+    Hierarchy,
 )
 from collections import deque
 from typing import Iterator, Iterable, Sequence, Union
@@ -68,7 +69,7 @@ class DoubleOutNeighboursIterator:
     def clone(self) -> "DoubleOutNeighboursIterator":
         """克隆当前迭代器"""
         other = DoubleOutNeighboursIterator(self.g, self.h)
-        other.v = self.v
+        # other.v = self.v
         other.isLeftOrRight = self.isLeftOrRight
         return other
 
@@ -101,10 +102,20 @@ class DoubleOutNeighboursIterator:
 
     def __cmp_vertex_pos(self, v1: vertex_t, v2: vertex_t) -> int:
         # 根据层次结构中的位置比较两个顶点
-        if self.isLeftOrRight:
-            return self.h.get_pos(v1) < self.h.get_pos(v2)
+        # if self.isLeftOrRight:
+        #     return self.h.get_pos(v1) < self.h.get_pos(v2)
+        # else:
+        #     return self.h.get_pos(v1) > self.h.get_pos(v2)
+        p1 = self.h.get_pos(v1)
+        p2 = self.h.get_pos(v2)
+        if p1 < p2:
+            # 正序里 p1<p2 => v1 更靠前，返回 -1；逆序则返回 +1
+            return -1 if self.isLeftOrRight else 1
+        elif p1 > p2:
+            # 正序里 p1>p2 => v1 更靠后，返回 +1；逆序则返回 -1
+            return 1 if self.isLeftOrRight else -1
         else:
-            return self.h.get_pos(v1) > self.h.get_pos(v2)
+            return 0
 
 
 def add_vertex_to_list(v: vertex_t, lst: Sequence[vertex_t]):
@@ -163,7 +174,7 @@ class Lpm:
         iterator: Union[OutNeighboursIterator, DoubleOutNeighboursIterator],
     ):
         self.is_visited.init()
-        self.pred.init()
+        self.pred.init(val = INVALID_VERTEX)
 
         q = deque()
         q.append(source)  # 入队
@@ -199,11 +210,7 @@ class Lpm:
     def global_seach_longest_path(self):
         # 查找源点
         # TODO: 当前未处理多源多汇, 可能存在多个源点汇点
-        source = INVALID_VERTEX
-        for v in self.g.get_all_nodes():
-            if self.indeg[v] == 0:
-                source = v
-                break
+        source = self.g.get_source()
         if source == INVALID_VERTEX:
             raise ValueError("No source vertex found in the graph.")
         # 执行最长路径法分层

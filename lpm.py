@@ -210,11 +210,7 @@ class Lpm:
     def global_seach_longest_path(self):
         # 查找源点
         # TODO: 当前未处理多源多汇, 可能存在多个源点汇点
-        source = INVALID_VERTEX
-        for v in self.g.get_all_nodes():
-            if self.indeg[v] == 0:
-                source = v
-                break
+        source = self.g.get_source()
         if source == INVALID_VERTEX:
             raise ValueError("No source vertex found in the graph.")
         # 执行最长路径法分层

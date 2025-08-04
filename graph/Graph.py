@@ -64,6 +64,23 @@ class Graph:
     def __init__(self, g: Digraph):
         self.g = g
 
+    # TODO: 当前未处理多源多汇, 可能存在多个源点汇点
+    def get_source(self):
+        source = INVALID_VERTEX
+        for v in self.g.get_all_nodes():
+            if self.indeg[v] == 0:
+                source = v
+                break
+        return source
+    
+    def get_target(self):
+        target = INVALID_VERTEX
+        for v in self.g.get_all_nodes():
+            if self.outdeg[v] == 0:
+                target = v
+                break
+        return target
+
     def get_node_attr(self, u: vertex_t, name: str):
         # print('get_node_attr:', u, name)
         return self.g.vs[u][name]

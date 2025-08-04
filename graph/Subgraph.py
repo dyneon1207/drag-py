@@ -2,7 +2,7 @@
 
 from typing import Optional, Sequence, Any, Tuple
 from io import StringIO
-from graph import Graph, vertex_t, edge_t, INVALID_EDGE
+from .Graph import Graph, vertex_t, edge_t, INVALID_EDGE, INVALID_VERTEX
 
 """
 Subgraph of a given graph - subset of its vertices + all edges between those vertices.
@@ -28,6 +28,23 @@ class Subgraph:
         else:
             self.m_vertices = g.get_all_nodes()
             self.m_dummy_border = g.node_count()
+
+    # TODO: 当前未处理多源多汇, 可能存在多个源点汇点
+    def get_source(self):
+        source = INVALID_VERTEX
+        for v in self.g.get_all_nodes():
+            if self.indeg[v] == 0:
+                source = v
+                break
+        return source
+    
+    def get_target(self):
+        target = INVALID_VERTEX
+        for v in self.g.get_all_nodes():
+            if self.outdeg[v] == 0:
+                target = v
+                break
+        return target
 
     def get_node_attr(self, u: vertex_t, name: str):
         return self.g.get_node_attr(u, name)

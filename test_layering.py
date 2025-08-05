@@ -4,6 +4,7 @@ import math
 from igraph import Graph as Digraph
 from graph import Graph, Subgraph, Hierarchy, vertex_t
 from layering import NetworkSimpleLayering
+from lpm_rank import rank
 from test_utils import make_subgraph, get_total_edge_length
 import pytest
 
@@ -126,4 +127,60 @@ def test_layering_stuff():
 
     layering = NetworkSimpleLayering()
     h = layering.run(g)
+    check_hierarchy(h)
+
+@pytest.mark.skip(reason="公用函数, 无需测试")
+def test_layering_lpm(source: Graph, optimal_length: int = -1):
+    g = make_subgraph(source)
+    h = rank(g)
+    check_hierarchy(h)
+
+    if optimal_length != -1:
+        length = get_total_edge_length(h)
+        assert length == optimal_length
+
+
+# def test_layering_empty_graph_lpm():
+#     source = Graph(Digraph(directed=True))
+#     test_layering_lpm(source, 0)
+
+
+def test_basic_layering_original_lpm():
+    source = Graph(Digraph(directed=True))
+    source.add_edge(0, 1).add_edge(1, 2).add_edge(0, 3).add_edge(3, 2)
+    test_layering_lpm(source, 4)
+
+
+def test_basic_layering_reversed_lpm():
+    source = Graph(Digraph(directed=True))
+    source.add_edge(0, 1).add_edge(1, 2).add_edge(0, 3).add_edge(3, 2)
+    rev = source.reverse()
+    test_layering_lpm(rev, 4)
+
+
+def test_layering_lpm_original():
+    source = Graph(Digraph(directed=True))
+    source.add_edge(0, 1).add_edge(0, 5).add_edge(0, 6).add_edge(1, 2).add_edge(
+        2, 3
+    ).add_edge(3, 4).add_edge(5, 7).add_edge(6, 7).add_edge(7, 4)
+    test_layering_lpm(source, 10)
+
+
+# def test_layering_lpm_reversed():
+#     source = Graph(Digraph(directed=True))
+#     source.add_edge(0, 1).add_edge(0, 5).add_edge(0, 6).add_edge(1, 2).add_edge(
+#         2, 3
+#     ).add_edge(3, 4).add_edge(5, 7).add_edge(6, 7).add_edge(7, 4)
+#     rev = source.reverse()
+#     test_layering_lpm(rev, 10)
+
+
+def test_layering_stuff_lpm():
+    source = Graph(Digraph(directed=True))
+    source.add_edge(0, 1).add_edge(0, 2).add_edge(0, 6).add_edge(1, 6).add_edge(
+        1, 3
+    ).add_edge(6, 4).add_edge(6, 3).add_edge(5, 4).add_edge(3, 4).add_edge(2, 4).add_edge(0,5)
+    g = make_subgraph(source)
+
+    h = rank(g)
     check_hierarchy(h)

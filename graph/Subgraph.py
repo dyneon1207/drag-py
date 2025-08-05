@@ -33,7 +33,7 @@ class Subgraph:
     def get_source(self):
         source = INVALID_VERTEX
         for v in self.g.get_all_nodes():
-            if self.indeg[v] == 0:
+            if self.g.in_degree(v) == 0:
                 source = v
                 break
         return source
@@ -41,7 +41,7 @@ class Subgraph:
     def get_target(self):
         target = INVALID_VERTEX
         for v in self.g.get_all_nodes():
-            if self.outdeg[v] == 0:
+            if self.g.out_degree(v) == 0:
                 target = v
                 break
         return target

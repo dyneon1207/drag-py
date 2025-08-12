@@ -46,6 +46,12 @@ class Subgraph:
                 break
         return target
 
+    def out_neighbours_edge(self, u: vertex_t):
+        return self.g.out_neighbours_edge(u)
+    
+    def in_neighbours_edge(self, u: vertex_t):
+        return self.g.in_neighbours_edge(u)
+
     def get_node_attr(self, u: vertex_t, name: str):
         return self.g.get_node_attr(u, name)
 

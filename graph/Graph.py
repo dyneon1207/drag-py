@@ -154,6 +154,9 @@ class Graph:
 
     def out_neighbours(self, u: vertex_t) -> Sequence[vertex_t]:
         return [self.g.es[i].target for i in self.g.incident(u, mode=OUT)]
+    
+    def out_neighbours_edge(self, u: vertex_t) -> Sequence[edge_t]:
+        return [self.g.es[i].index for i in self.g.incident(u, mode=OUT)]
 
     """
       Get an immutable list of all predecessors.
@@ -161,6 +164,9 @@ class Graph:
 
     def in_neighbours(self, u: vertex_t) -> Sequence[vertex_t]:
         return [self.g.es[i].source for i in self.g.incident(u, mode=IN)]
+    
+    def in_neighbours_edge(self, u: vertex_t) -> Sequence[edge_t]:
+        return [self.g.es[i].index for i in self.g.incident(u, mode=IN)]
 
     def out_neighbour(self, u: vertex_t, i: int) -> vertex_t:
         try:

@@ -313,6 +313,33 @@ def test_lexicographic_optimize_preserves_hard_constraints():
             assert gap >= demand["g_min"] - 1e-6
 
 
+def test_lexicographic_optimize_reorders_virtual_nodes_only():
+    from graph import GraphAttr, Subgraph
+    from crossing import BarycentricHeuristic
+    from positioning import FastAndSimplePositioning
+
+    graph = make_graph(
+        [(0, 1), (1, 2), (1, 5), (2, 3), (3, 4), (3, 6), (4, 5), (5, 6)]
+    )
+    h = ShapeAwareLayering().run(Subgraph(graph))
+    h.add_dummy_nodes()
+    BarycentricHeuristic().run(h)
+    original = [list(layer) for layer in h.layers]
+    positioning = FastAndSimplePositioning(
+        GraphAttr, target_aspect_ratio=1.5, max_width_scale=3.0
+    )
+    dimensions, _ = positioning.run(h, vec2())
+    positioning.apply_target_layer_widths(
+        h, positioning.target_widths, dimensions.x / 2
+    )
+
+    assert any(before != after for before, after in zip(original, h.layers))
+    for before, after in zip(original, h.layers):
+        assert [u for u in before if not h.graph().is_dummy_node(u)] == [
+            u for u in after if not h.graph().is_dummy_node(u)
+        ]
+
+
 def test_dummy_chain_arc_smoothness():
     layout = SugiyamaLayout(
         make_graph([(i, i + 1) for i in range(10)] + [(0, 10)])

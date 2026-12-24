@@ -320,22 +320,25 @@ class FastAndSimplePositioning(Positioning):
         target_widths: Sequence[float],
         center: float,
     ) -> None:
-        """9.7: lexicographic joint optimization of x coordinates."""
+        """9.7: hard-constrained projection plus virtual-node layer order search."""
 
         g = h.graph()
         radius = self.attr.node_size
         min_gap = self.attr.node_dist
+        real_nodes = {u for u in g.get_all_nodes() if not g.is_dummy_node(u)}
         real_by_layer = [
             [u for u in layer if not g.is_dummy_node(u)] for layer in h.layers
         ]
+        q_by_node = {
+            u: q
+            for demand in demands
+            for u, q in zip(demand["objects"], demand["q"])
+        }
         chains = []
-        adj_edges_by_rank = [[] for _ in range(h.size())]
         for u in g.get_all_nodes():
             if g.is_dummy_node(u):
                 continue
             for v in g.out_neighbours(u):
-                if h.get_rank(v) == h.get_rank(u) + 1:
-                    adj_edges_by_rank[h.get_rank(u)].append((u, v))
                 chain = [u]
                 cur = u
                 while g.is_dummy_node(v):
@@ -360,38 +363,10 @@ class FastAndSimplePositioning(Positioning):
                     if r not in (start, end)
                 ]
                 segments.append((chain[i], chain[i + 1], centers))
-            t_values = [(h.get_rank(d) - h.get_rank(start)) / span for d in chain[1:-1]]
+            t_values = [
+                (h.get_rank(d) - h.get_rank(start)) / span for d in chain[1:-1]
+            ]
             chain_segments.append((chain, span, segments, t_values))
-        q_by_node = {
-            u: q
-            for demand in demands
-            for u, q in zip(demand["objects"], demand["q"])
-        }
-        neighbor_by_node = {
-            u: (ordered[idx - 1] if idx > 0 else None, ordered[idx + 1] if idx < len(ordered) - 1 else None)
-            for demand in demands
-            for ordered in [demand["objects"]]
-            for idx, u in enumerate(ordered)
-        }
-
-        def bounds(u):
-            prev_u, next_u = neighbor_by_node[u]
-            lo = (
-                self.nodes[prev_u].pos.x + (q_by_node[prev_u] + q_by_node[u]) / 2 + min_gap
-                if prev_u is not None
-                else float("-inf")
-            )
-            hi = (
-                self.nodes[next_u].pos.x - (q_by_node[next_u] + q_by_node[u]) / 2 - min_gap
-                if next_u is not None
-                else float("inf")
-            )
-            return lo, hi
-
-        def arc_x(u_x, v_x, t, bulge):
-            mid = (u_x + v_x) / 2
-            ctrl = mid + bulge
-            return (1 - t) ** 2 * u_x + 2 * t * (1 - t) * ctrl + t ** 2 * v_x
 
         bulges = []
         for chain, span, segments, t_values in chain_segments:
@@ -399,50 +374,118 @@ class FastAndSimplePositioning(Positioning):
             v_x = self.nodes[chain[-1]].pos.x
             outward = 1.0 if (u_x + v_x) / 2 >= center else -1.0
             bulges.append(outward * 0.15 * abs(v_x - u_x))
-        a_k = [float(w) for w in target_widths]
-        g_pref = []
-        for demand, target in zip(demands, a_k):
-            count = len(demand["objects"])
-            s_k = max(0.0, target - demand["R"])
-            g_pref.append(demand["g_min"] + (s_k / (count - 1) if count > 1 else 0.0))
 
-        def score() -> tuple:
-            pos = {u: self.nodes[u].pos for u in g.get_all_nodes()}
-            hard_violation = 0.0
-            spacing_shortage = 0.0
-            utilization_shortfall = 0.0
-            boundary_continuity = 0.0
-            spacing_deviation = 0.0
-            for idx, demand in enumerate(demands):
-                ordered = demand["objects"]
-                if not ordered:
-                    continue
-                qs = demand["q"]
-                first = pos[ordered[0]].x
-                last = pos[ordered[-1]].x
-                left_edge = first - qs[0] / 2
-                right_edge = last + qs[-1] / 2
-                hard_violation += max(0.0, demand["b_left"] - (left_edge - (center - a_k[idx] / 2)))
-                hard_violation += max(0.0, (right_edge + demand["b_right"]) - (center + a_k[idx] / 2))
-                occupied = right_edge - left_edge + demand["b_left"] + demand["b_right"]
-                utilization_shortfall += max(0.0, a_k[idx] - occupied)
-                boundary_continuity += abs(left_edge - (center - a_k[idx] / 2))
-                boundary_continuity += abs(right_edge - (center + a_k[idx] / 2))
-                for i in range(len(ordered) - 1):
-                    gap = (
-                        pos[ordered[i + 1]].x
-                        - pos[ordered[i]].x
-                        - (qs[i] + qs[i + 1]) / 2
+        def arc_x(u_x, v_x, t, bulge):
+            mid = (u_x + v_x) / 2
+            ctrl = mid + bulge
+            return (1 - t) ** 2 * u_x + 2 * t * (1 - t) * ctrl + t**2 * v_x
+
+        def arc_targets():
+            targets = {}
+            for c_idx, (chain, span, segments, t_values) in enumerate(
+                chain_segments
+            ):
+                u_x = self.nodes[chain[0]].pos.x
+                v_x = self.nodes[chain[-1]].pos.x
+                for dummy, t in zip(chain[1:-1], t_values):
+                    targets[dummy] = arc_x(u_x, v_x, t, bulges[c_idx])
+            return targets
+
+        def project_layer(layer_idx: int, targets: dict):
+            layer = h.layers[layer_idx]
+            if not layer:
+                return
+            demand = demands[layer_idx]
+            qs = [q_by_node[u] for u in layer]
+            offsets = [0.0] * len(layer)
+            for i in range(1, len(layer)):
+                offsets[i] = (
+                    offsets[i - 1]
+                    + demand["g_min"]
+                    + (qs[i - 1] + qs[i]) / 2
+                )
+            a_k = float(target_widths[layer_idx])
+            lo = (
+                center
+                - a_k / 2
+                + demand["b_left"]
+                + qs[0] / 2
+            )
+            hi = (
+                center
+                + a_k / 2
+                - demand["b_right"]
+                - qs[-1] / 2
+                - offsets[-1]
+            )
+            if hi < lo - 1e-9:
+                # A_k < R_k: keep centered minimum spacing, report conflict upstream.
+                occupied = (
+                    demand["b_left"]
+                    + demand["b_right"]
+                    + sum(qs)
+                    + demand["g_min"] * (len(qs) - 1)
+                )
+                cursor = center - occupied / 2 + demand["b_left"]
+                for u, q in zip(layer, qs):
+                    self.nodes[u].pos.x = cursor + q / 2
+                    cursor += q + demand["g_min"]
+                return
+
+            ys = []
+            weights = []
+            for u, offset in zip(layer, offsets):
+                target = targets.get(u, self.nodes[u].pos.x)
+                y = target - offset
+                ys.append(min(hi, max(lo, y)))
+                weights.append(4.0 if u in real_nodes else 1.0)
+            if len(layer) > 1:
+                # 9.7 优先级3：两侧对象继续贴合目标椭圆宽度，弧线目标只作内侧修正
+                boundary_weight = 8.0
+                w0 = weights[0]
+                weights[0] = w0 + boundary_weight
+                ys[0] = (ys[0] * w0 + lo * boundary_weight) / weights[0]
+                wn = weights[-1]
+                weights[-1] = wn + boundary_weight
+                ys[-1] = (ys[-1] * wn + hi * boundary_weight) / weights[-1]
+            blocks = []
+            for y, w in zip(ys, weights):
+                blocks.append([y * w, w, 1])
+                while len(blocks) >= 2 and (
+                    blocks[-2][0] / blocks[-2][1]
+                    > blocks[-1][0] / blocks[-1][1]
+                ):
+                    right = blocks.pop()
+                    left = blocks.pop()
+                    blocks.append(
+                        [
+                            left[0] + right[0],
+                            left[1] + right[1],
+                            left[2] + right[2],
+                        ]
                     )
-                    required = min_gap + (qs[i] + qs[i + 1]) / 2
-                    hard_violation += max(0.0, required - (gap + (qs[i] + qs[i + 1]) / 2))
-                    spacing_shortage += max(0.0, min_gap - gap)
-                    spacing_deviation += abs(gap - g_pref[idx])
+            idx = 0
+            for weighted_sum, weight, count in blocks:
+                z = weighted_sum / weight
+                for _ in range(count):
+                    self.nodes[layer[idx]].pos.x = z + offsets[idx]
+                    idx += 1
 
+        def project_all():
+            targets = arc_targets()
+            for layer_idx in range(h.size()):
+                project_layer(layer_idx, targets)
+
+        crossing_weight = 16.0 * min_gap
+
+        def score() -> float:
             penetration = 0.0
             detour = 0.0
             curvature = 0.0
-            for c_idx, (chain, span, segments, t_values) in enumerate(chain_segments):
+            pos = {u: self.nodes[u].pos for u in g.get_all_nodes()}
+            for c_idx, (chain, span, segments, t_values) in enumerate(
+                chain_segments
+            ):
                 start, end = chain[0], chain[-1]
                 u_x = pos[start].x
                 v_x = pos[end].x
@@ -459,79 +502,52 @@ class FastAndSimplePositioning(Positioning):
                     detour += abs(xs[i + 1] - arc_x(u_x, v_x, t, bulge))
                 for i in range(1, len(xs) - 1):
                     curvature += abs(xs[i + 1] - 2 * xs[i] + xs[i - 1])
-
-            crossings = 0
-            for edges in adj_edges_by_rank[:-1]:
-                if len(edges) < 2:
-                    continue
-                ordered_edges = sorted(edges, key=lambda e: pos[e[0]].x)
-                for i, (_, v1) in enumerate(ordered_edges):
-                    for _, v2 in ordered_edges[i + 1 :]:
-                        if pos[v1].x > pos[v2].x:
-                            crossings += 1
-
-            edge_cost = 10.0 * penetration + detour + 2.0 * curvature + 0.2 * crossings
+            crossings = h.count_crossings()
             return (
-                hard_violation,
-                spacing_shortage,
-                utilization_shortfall,
-                edge_cost,
-                boundary_continuity,
-                spacing_deviation,
+                10.0 * penetration
+                + detour
+                + 2.0 * curvature
+                + crossing_weight * crossings
             )
 
-        def apply_chain_arc(c_idx, bulge):
-            chain, span, segments, t_values = chain_segments[c_idx]
-            u_x = self.nodes[chain[0]].pos.x
-            v_x = self.nodes[chain[-1]].pos.x
-            for dummy, t in zip(chain[1:-1], t_values):
-                lo, hi = bounds(dummy)
-                self.nodes[dummy].pos.x = max(lo, min(hi, arc_x(u_x, v_x, t, bulge)))
-            bulges[c_idx] = bulge
-
-        for c_idx in range(len(chain_segments)):
-            apply_chain_arc(c_idx, bulges[c_idx])
-
-        for c_idx, (chain, span, segments, t_values) in enumerate(chain_segments):
-            chord = abs(self.nodes[chain[-1]].pos.x - self.nodes[chain[0]].pos.x)
-            best_score = score()
-            best_bulge = bulges[c_idx]
-            best_positions = {d: self.nodes[d].pos.x for d in chain[1:-1]}
-            for frac in (-0.25, -0.15, 0.0, 0.15, 0.25):
-                bulge = frac * chord
-                if abs(bulge - best_bulge) < 1e-6:
-                    continue
-                apply_chain_arc(c_idx, bulge)
-                candidate_score = score()
-                if candidate_score < best_score:
-                    best_score = candidate_score
-                    best_bulge = bulge
-                    best_positions = {d: self.nodes[d].pos.x for d in chain[1:-1]}
-            for d, x in best_positions.items():
-                self.nodes[d].pos.x = x
-            bulges[c_idx] = best_bulge
+        for _ in range(4):
+            project_all()
 
         for _ in range(2):
-            improved = False
-            for demand in demands:
-                for u in demand["objects"]:
-                    lo, hi = bounds(u)
-                    current = self.nodes[u].pos.x
-                    best_x = current
-                    best_score = score()
-                    for frac in (-0.5, 0.5):
-                        cand = current + frac * min_gap
-                        if cand < lo or cand > hi:
-                            continue
-                        self.nodes[u].pos.x = cand
-                        candidate_score = score()
-                        if candidate_score < best_score:
-                            best_score, best_x = candidate_score, cand
-                    if best_x != current:
-                        self.nodes[u].pos.x = best_x
-                        improved = True
-            if not improved:
+            best_score = score()
+            accepted = False
+            for layer_idx in range(h.size()):
+                layer = h.layers[layer_idx]
+                i = 0
+                while i < len(layer) - 1:
+                    if layer[i] in real_nodes and layer[i + 1] in real_nodes:
+                        i += 1
+                        continue
+                    old_order = list(layer)
+                    old_x = {u: self.nodes[u].pos.x for u in layer}
+                    layer[i], layer[i + 1] = layer[i + 1], layer[i]
+                    h.update_all_nodes_pos()
+                    project_layer(layer_idx, arc_targets())
+                    candidate = score()
+                    if candidate < best_score - 1e-6:
+                        best_score = candidate
+                        accepted = True
+                    else:
+                        h.layers[layer_idx] = old_order
+                        layer = old_order
+                        for u, x in old_x.items():
+                            self.nodes[u].pos.x = x
+                        h.update_all_nodes_pos()
+                    i += 1
+            for _ in range(2):
+                project_all()
+            if not accepted:
                 break
+
+        for demand, layer in zip(demands, h.layers):
+            demand["objects"] = list(layer)
+            demand["q"] = [q_by_node[u] for u in layer]
+        h.update_all_nodes_pos()
 
     def apply_target_layer_widths(
         self,

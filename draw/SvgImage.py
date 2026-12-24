@@ -11,19 +11,8 @@ class SvgImage:
         self.m_data = []
 
     def draw_polyline(self, points: Sequence[vec2], color: str = "black"):
-
-        # points = [p if p is not None else vec2() for p in points]
-        # # if len(points) < 2:
-        # #     return  # 不绘制折线
-        # print('============', points)            ### 之前有
-        # print(points[0], points[1])
-        for i in range(len(points)):
-            if points[i] is None:
-                # points[i] = vec2(455.0, 2765.0)  ##22  缺少的111
-                # points[i] = vec2(1385.0, 4195.0)   ##18  缺少的94
-                print("在点列表中发现 None")
-            # else:
-            # print(f"点： {points[i].x}, {points[i].y},")
+        if any(p is None for p in points):
+            return
         points_str = " ".join([f"{p.x},{p.y}" for p in points])
         self.m_data.append(
             f'<polyline points="{points_str}" stroke="{color}" fill="none" />'
@@ -48,29 +37,25 @@ class SvgImage:
         )
 
     def draw_arrow(self, from_: vec2, to: vec2, size: float, color: str = "black"):
-        dir1 = dir = from_ - to
+        direction = to - from_
+        if direction.magnitude() == 0:
+            return
 
-        dir = dir.normalized()
-        # print('from_',from_,'to',to)
-        # print('to + size * dir.rotate(20)',to + size * dir.rotate(20))
-        # print('to + size * dir.rotate(-20)',to + size * dir.rotate(-20))
-        # print('size',size)
-        a1 = to + dir1 * 0.5
-        a2 = to + dir1 * 0.5 + size * dir.rotate(20)
-        a3 = to + dir1 * 0.5 + size * dir.rotate(-20)
-        # self.draw_polygon([to, to + size * dir.rotate(20),
-        #                   to + size * dir.rotate(-20)], color)
-        self.draw_polygon([a1, a2, a3], color)
+        direction = direction.normalized()
+        backward = -direction
+        base = to + size * backward
+        side = size * 0.5 * direction.rotate(90)
+        self.draw_polygon([to, base + side, base - side], color)
 
     def add_image(self, img: "SvgImage"):
         self.m_data.append(
-            f"<g transform='translate({self.m_size[0] + img.m_margin}, {img.m_margin})'>"
+            f"<g transform='translate({self.m_size.x + img.m_margin}, {img.m_margin})'>"
         )
         self.m_data.extend(img.m_data)
         self.m_data.append("</g>")
-        self.m_size = (
-            self.m_size[0] + img.m_size[0] + 2 * img.m_margin,
-            max(self.m_size[1], img.m_size[1] + 2 * img.m_margin),
+        self.m_size = vec2(
+            self.m_size.x + img.m_size.x + 2 * img.m_margin,
+            max(self.m_size.y, img.m_size.y + 2 * img.m_margin),
         )
 
     def save(self, filename: str):
@@ -110,7 +95,7 @@ class svg_file:
         )
         self.m_file.write("\n".join(img.m_data))
         self.m_file.write("</g>\n")
-        self.m_size = (
+        self.m_size = vec2(
             self.m_size.x + img.m_size.x + 2 * img.m_margin,
             max(self.m_size.y, img.m_size.y + 2 * img.m_margin),
         )

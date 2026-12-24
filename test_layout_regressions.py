@@ -1,0 +1,206 @@
+# coding: utf-8
+
+import math
+
+import pytest
+from igraph import Graph as Digraph
+
+from graph import Graph
+from layout import SugiyamaLayout
+from layering import ShapeAwareLayering, ShapeAwareLayeringOptions
+from draw import DrawingOptions, draw_svg_image
+from draw.SvgImage import SvgImage
+from draw.svg_draw import draw_edge
+from main import create_graph_from_file
+from vec2 import vec2
+
+
+def make_graph(edges):
+    graph = Graph(Digraph(directed=True))
+    for edge in edges:
+        graph.add_edge(*edge)
+    return graph
+
+
+def test_long_edge_path_keeps_original_endpoints():
+    layout = SugiyamaLayout(
+        make_graph([(0, 1), (1, 2), (0, 2)])
+    )
+    layout.run()
+
+    path = next(path for path in layout.edges() if (path.u, path.v) == (0, 2))
+    assert len(path.points) >= 3
+    assert path.points[0].y > path.points[-1].y
+
+
+def test_two_cycle_preserves_bidirectional_path_metadata():
+    layout = SugiyamaLayout(make_graph([(0, 1), (1, 0)]))
+    layout.run()
+
+    assert len(layout.edges()) == 1
+    path = layout.edges()[0]
+    assert path.bidirectional
+    assert {path.u, path.v} == {0, 1}
+
+
+def test_self_loop_emits_loop_path():
+    layout = SugiyamaLayout(make_graph([(0, 0)]))
+    layout.run()
+
+    assert len(layout.edges()) == 1
+    path = layout.edges()[0]
+    assert (path.u, path.v) == (0, 0)
+    assert len(path.points) == 4
+
+
+def test_arrow_tip_uses_path_endpoint():
+    layout = SugiyamaLayout(make_graph([(0, 1)]))
+    layout.run()
+    image = SvgImage(layout.dimensions())
+
+    draw_edge(image, layout.edges()[0], DrawingOptions(), 15)
+
+    endpoint = layout.edges()[0].points[-1]
+    assert f"{endpoint.x},{endpoint.y}" in image.m_data[-1]
+
+
+def test_shape_aware_layout_adapts_to_target_aspect_ratio():
+    layout = SugiyamaLayout(make_graph([(0, 1)]))
+    layout.reg_module(ShapeAwareLayering(ShapeAwareLayeringOptions(target_aspect_ratio=1.5)))
+    layout.run()
+
+    assert layout.width() > 30
+    assert layout.width() <= 30 * 4.0
+
+
+def test_draw_svg_image_draws_all_real_nodes_on_top(tmp_path):
+    graph = make_graph([(i, i + 1) for i in range(160)] + [(0, 160)])
+    real_nodes = graph.node_count()
+    layout = SugiyamaLayout(graph)
+    layout.run()
+    output = tmp_path / "out.svg"
+
+    draw_svg_image(layout, DrawingOptions(), str(output))
+
+    svg = output.read_text(encoding="utf-8")
+    assert svg.count("<circle") == real_nodes
+    assert layout.g.node_count() > real_nodes
+    assert svg.rfind("<circle") > svg.rfind("<polyline")
+
+
+def test_svg_image_handles_none_and_add_image():
+    image = SvgImage(vec2(100, 100))
+    image.draw_polyline([None, None])
+    assert image.m_data == []
+
+    image.add_image(SvgImage(vec2(50, 50)))
+    assert image.m_size.x == 150
+    assert image.m_size.y == 100
+
+
+def test_arrow_ports_rest_on_circle_after_shape_aware_scaling():
+    layout = SugiyamaLayout(make_graph([(0, 1), (1, 2), (0, 2)]))
+    layout.reg_module(ShapeAwareLayering())
+    layout.run()
+
+    radius = layout.attribs().node_size
+    positions = {node.u: node.pos for node in layout.vertices()}
+    for path in layout.edges():
+        for point, u, other in (
+            (path.points[0], path.u, path.points[1]),
+            (path.points[-1], path.v, path.points[-2]),
+        ):
+            center = positions[u]
+            assert abs(math.hypot(point.x - center.x, point.y - center.y) - radius) < 1e-6
+
+
+def test_dummy_nodes_use_side_lane_away_from_real_nodes():
+    layout = SugiyamaLayout(
+        make_graph([(i, i + 1) for i in range(10)] + [(0, 10)])
+    )
+    layout.reg_module(ShapeAwareLayering())
+    layout.run()
+
+    real = [n.pos.x for n in layout.vertices() if n.u < layout.original_vertex_count]
+    dummy = [n.pos.x for n in layout.vertices() if n.u >= layout.original_vertex_count]
+    assert dummy
+    assert min(dummy) - max(real) >= layout.attribs().node_size + layout.attribs().node_dist / 2 - 1e-6
+
+
+def test_isolated_nodes_stacked_compactly():
+    graph = make_graph([(0, 1)])
+    for _ in range(20):
+        graph.add_node()
+    layout = SugiyamaLayout(graph)
+    layout.reg_module(ShapeAwareLayering())
+    layout.run()
+
+    isolated = [n.pos for n in layout.vertices() if n.u >= 2]
+    assert len(isolated) == 20
+    assert len({round(pos.x, 6) for pos in isolated}) == 1
+    assert layout.width() < 20 * (2 * layout.attribs().node_size + layout.attribs().node_dist)
+
+    radius = layout.attribs().node_size
+    gap = layout.attribs().node_dist
+    ys = sorted(pos.y for pos in isolated)
+    assert all(ys[i + 1] - ys[i] - 2 * radius >= gap - 1e-6 for i in range(len(ys) - 1))
+    main_right = max(n.pos.x for n in layout.vertices() if n.u < 2)
+    assert isolated[0].x - main_right - 2 * radius >= gap - 1e-6
+
+
+def test_shape_aware_width_tracks_content_without_stale_margin():
+    layout = SugiyamaLayout(make_graph([(0, 1), (1, 2), (0, 2)]))
+    layout.reg_module(ShapeAwareLayering())
+    layout.run()
+
+    right = max(n.pos.x for n in layout.vertices()) + layout.attribs().node_size
+    assert right <= layout.width() <= right + 2 * layout.attribs().node_dist
+
+
+def test_shape_aware_default_target_aspect_ratio_suits_long_graphs():
+    assert ShapeAwareLayeringOptions().target_aspect_ratio == 0.2
+
+    layout = SugiyamaLayout(make_graph([(0, 1), (1, 2), (0, 2)]))
+    layout.reg_module(ShapeAwareLayering())
+    layout.run()
+    radius = layout.attribs().node_size
+    clearance = radius + layout.attribs().node_dist / 2
+    assert layout.width() <= 2 * clearance + radius + 2 * radius
+
+
+def test_shape_aware_max_width_scale_allows_wider_long_graphs():
+    options = ShapeAwareLayeringOptions()
+    assert options.max_width_scale == 4.0
+
+    layout = SugiyamaLayout(make_graph([(0, 1), (1, 2), (0, 2)]))
+    layout.reg_module(ShapeAwareLayering(ShapeAwareLayeringOptions(target_aspect_ratio=1.5)))
+    layout.run()
+    radius = layout.attribs().node_size
+    clearance = radius + layout.attribs().node_dist / 2
+    assert layout.width() > 2 * radius * 3.0
+    assert layout.width() <= (2 * radius + clearance) * options.max_width_scale + 2 * radius
+
+
+def test_create_graph_from_file_drops_isolated_nodes_and_keeps_labels(tmp_path):
+    path = tmp_path / "edges.txt"
+    path.write_text("1 5\n5 9\n", encoding="utf-8")
+
+    graph = create_graph_from_file(str(path))
+
+    assert graph.node_count() == 3
+    assert len(graph.get_all_edges()) == 2
+    assert [graph.get_node_attr(u, "label") for u in graph.get_all_nodes()] == [1, 5, 9]
+
+
+def test_create_graph_from_file_keeps_isolated_nodes_when_disabled(tmp_path):
+    path = tmp_path / "edges.txt"
+    path.write_text("1 5\n5 9\n", encoding="utf-8")
+
+    graph = create_graph_from_file(str(path), drop_isolated=False)
+
+    assert graph.node_count() == 10
+    assert len(graph.get_all_edges()) == 2
+    isolated = [u for u in graph.get_all_nodes() if graph.in_degree(u) + graph.out_degree(u) == 0]
+    assert isolated == [0, 2, 3, 4, 6, 7, 8]
+    with pytest.raises(KeyError):
+        graph.get_node_attr(1, "label")

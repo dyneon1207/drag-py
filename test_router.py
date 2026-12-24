@@ -31,5 +31,5 @@ def test_router():
     crossing.run(h)
     positioning_module = FastAndSimplePositioning(GraphAttr, nodes=None, boxes=None)
     positioning_module.run(h, vec2())
-    router_module = Router(GraphAttr, nodes=None, paths=None)
+    router_module = SimpleEdgeRouter(GraphAttr, positioning_module.nodes, [])
     router_module.run(h, RevEdges(g))

@@ -6,18 +6,29 @@ from layout import SugiyamaLayout
 from draw import DrawingOptions, draw_svg_image
 
 
-def create_graph_from_file(filename):
-    # Create an empty graph
-    g = Graph(Digraph(directed=True))
-
-    # Open the file and read line by line
+def create_graph_from_file(filename, drop_isolated=True):
+    edges = []
     with open(filename, "r") as file:
         for line in file:
-            # Split the line into components and take the first two as nodes
             parts = line.strip().split()
-            node1, node2 = int(parts[0]), int(parts[1])
-            # Add an edge between these nodes
-            g.add_edge(node1, node2)
+            if len(parts) < 2:
+                continue
+            edges.append((int(parts[0]), int(parts[1])))
+
+    if drop_isolated:
+        active = sorted({u for u, v in edges} | {v for u, v in edges})
+        index = {u: i for i, u in enumerate(active)}
+        g = Graph(Digraph(directed=True))
+        for _ in active:
+            g.add_node()
+        for i, u in enumerate(active):
+            g.set_node_attr(i, "label", u)
+        for u, v in edges:
+            g.add_edge(index[u], index[v], auto_create_nodes=False)
+    else:
+        g = Graph(Digraph(directed=True))
+        for u, v in edges:
+            g.add_edge(u, v)
     return g
 
 

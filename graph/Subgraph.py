@@ -199,6 +199,8 @@ def split_graph(g: Graph) -> Sequence[Subgraph]:
             components.append([])
             split_component(g, components[-1], u)
 
+    # 多节点连通分量在前，孤立节点在后，便于紧凑堆叠
+    components.sort(key=lambda component: len(component) == 1)
     subgraphs: Sequence[Subgraph] = []
     for component in components:
         subgraphs.append(Subgraph(g, component))

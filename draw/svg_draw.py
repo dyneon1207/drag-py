@@ -65,24 +65,28 @@ def draw_edge(img: SvgImage, p: EdgeAttr, opts: DrawingOptions, arrow_size: floa
 
 def draw_svg_image(layout: SugiyamaLayout, opts: DrawingOptions, filename: str):
     img = SvgImage(layout.dimensions(), opts.margin)
-
-    for o in layout.vertices():
-        node = cast(NodeAttr, o)
-        label = opts.labels.get(node.u, str(node.u))
-        color = opts.colors.get(node.u, "black")
-        try:
-            if int(label) > 155:
-                continue  # HACK 跳过特殊节点的当前循环迭代
-        except ValueError:
-            pass  # label 不是数字，继续绘制
-
-        # print('绘制节点:', node.u, node.pos)
-        img.draw_circle(node.pos, layout.attribs().node_size, color)
-        img.draw_text(node.pos, label, opts.font_size, color)
+    node_count = layout.original_vertex_count
 
     arrow_size = 1 * layout.attribs().node_size
     for path in layout.edges():
         # print('ccccccccccccccccccc', path)
         draw_edge(img, path, opts, arrow_size)
+
+    for o in layout.vertices():
+        node = cast(NodeAttr, o)
+        if node.u >= node_count:
+            continue  # 虚拟节点不绘制
+        try:
+            original_id = layout.g.get_node_attr(node.u, "label")
+        except KeyError:
+            original_id = None
+        default_label = str(original_id) if original_id is not None else str(node.u)
+        label = opts.labels.get(node.u, default_label)
+        color = opts.colors.get(node.u, "black")
+
+        # print('绘制节点:', node.u, node.pos)
+        img.draw_circle(node.pos, layout.attribs().node_size, color)
+        img.draw_text(node.pos, label, opts.font_size, color)
+
     # 保存svg文件
     img.save(filename)

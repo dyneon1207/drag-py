@@ -1,5 +1,8 @@
 # coding: utf-8
 
+from dataclasses import replace
+import math
+
 from graph import (
     Graph,
     EdgeAttr,
@@ -18,6 +21,7 @@ from layering import Layering, NetworkSimpleLayering
 from crossing import BarycentricHeuristic, CrossingReduction
 from positioning import FastAndSimplePositioning, Positioning, BoundingBox
 from router import SimpleEdgeRouter, EdgeRouter
+from layering import calculate_metrics
 from typing import Optional, Sequence, Union
 
 
@@ -26,7 +30,7 @@ class SugiyamaLayout:
     g: Graph
     attrs: GraphAttr
     boxes: vertex_map[BoundingBox]
-    # original_vertex_count: int
+    original_vertex_count: int
     nodes: vertex_map[NodeAttr]
     paths: Sequence[EdgeAttr]
     size: vec2
@@ -38,10 +42,11 @@ class SugiyamaLayout:
 
     def __init__(self, g: Graph, attrs: GraphAttr = None):
         self.g = g
-        # self.original_vertex_count = self.g.node_count()
+        self.original_vertex_count = self.g.node_count()
         self.boxes = vertex_map(self.g, "boxes", lambda: BoundingBox())
         self.nodes = vertex_map(self.g, "nodes", lambda: NodeAttr())
         self.paths = []
+        self.layout_metrics = []
         self.size = vec2()
         if attrs is None:
             self.attrs = GraphAttr()
@@ -110,21 +115,86 @@ class SugiyamaLayout:
 
         subgraphs = split_graph(self.g)
         self.init_nodes()
+        self.layout_metrics = []
 
         start: vec2 = vec2()
+        isolated_x = None
+        isolated_y = 0.0
+        cross = 0
         for g in subgraphs:
-            dim, cross = self.process_subgraph(g, start)
-            start.x += dim.x + self.attrs.node_dist
-            self.size.x += dim.x + self.attrs.node_dist
-            self.size.y = max(self.size.y, dim.y)
-        self.size.x -= self.attrs.node_dist
+            if g.node_count() == 1:
+                u = next(iter(g.get_all_nodes()))
+                if isolated_x is None:
+                    content_right = max(
+                        max((n.pos.x for n in self.nodes), default=0.0),
+                        max((p.x for e in self.paths for p in e.points), default=0.0),
+                    )
+                    isolated_x = content_right + 2 * self.attrs.node_size + self.attrs.node_dist
+                dim, cross = self.process_subgraph(g, vec2(isolated_x, 0))
+                self.nodes[u].pos.y += isolated_y
+                self.boxes[u].center.y += isolated_y
+                isolated_y += dim.y + self.attrs.node_dist
+                self.size.x = max(self.size.x, isolated_x + dim.x)
+                self.size.y = max(self.size.y, isolated_y)
+            else:
+                dim, cross = self.process_subgraph(g, start)
+                start.x += dim.x + self.attrs.node_dist
+                self.size.x += dim.x + self.attrs.node_dist
+                self.size.y = max(self.size.y, dim.y)
+        if isolated_x is None:
+            self.size.x -= self.attrs.node_dist
+        self._adapt_shape_aware_width()
         return cross
+
+    def _adapt_shape_aware_width(self):
+        options = getattr(self.layering_module, "options", None)
+        if options is None or options.width_scale is not None:
+            return
+        if self.size.x <= 0 or self.size.y <= 0:
+            return
+        coordinates = [node.pos.x for node in self.nodes]
+        coordinates.extend(
+            point.x for path in self.paths for point in path.points
+        )
+        if not coordinates:
+            return
+        minimum = min(coordinates)
+        maximum = max(coordinates)
+        content_width = maximum - minimum + 2 * self.attrs.node_size
+        factor = max(1.0, options.target_aspect_ratio * self.size.y / content_width)
+        # 长图允许横向间距放大到纵向层间距的 3 倍，仍受 max_width_scale 约束
+        spacing_cap = max(1.0, 3 * self.attrs.layer_dist / self.attrs.node_dist)
+        factor = min(factor, options.max_width_scale, spacing_cap)
+        if factor <= 1.0:
+            return
+        for node in self.nodes:
+            node.pos.x = (node.pos.x - minimum) * factor + self.attrs.node_size
+        for path in self.paths:
+            for point in path.points:
+                point.x = (point.x - minimum) * factor + self.attrs.node_size
+        # x scaling moves pre-routed ports off circle boundaries; re-anchor them
+        radius = self.attrs.node_size
+        for path in self.paths:
+            if len(path.points) < 2:
+                continue
+            for point, node_u, other in (
+                (path.points[0], path.u, path.points[1]),
+                (path.points[-1], path.v, path.points[-2]),
+            ):
+                center = self.nodes[node_u].pos
+                dx, dy = other.x - center.x, other.y - center.y
+                length = math.hypot(dx, dy)
+                if length > radius:
+                    point.x = center.x + radius * dx / length
+                    point.y = center.y + radius * dy / length
+        self.size.x = max(self.size.x, content_width * factor)
 
     def process_subgraph(self, g: Subgraph, start) -> vec2:
         # 1-去环
         reversed_edges = self.cycle_module.run(g)
         # 2-分层
         h: Hierarchy = self.layering_module.run(g)
+        structural_metrics = calculate_metrics(h)
         # 添加虚拟节点
         long_edges, t_nodes = h.add_dummy_nodes()
         # 同步更新反向边
@@ -137,6 +207,36 @@ class SugiyamaLayout:
         self.enlarge_loop_boxes(reversed_edges)
         # 4-节点定位
         dimensions, cross = self.positioning_module.run(h, start)
+        target_widths = getattr(self.layering_module, "target_layer_widths", None)
+        apply_widths = getattr(self.positioning_module, "apply_target_layer_widths", None)
+        if target_widths is not None and apply_widths is not None:
+            widths = target_widths(
+                h, self.attrs.node_size, self.attrs.node_dist
+            )
+            apply_widths(h, widths, start.x + dimensions.x / 2)
+            scale_x = getattr(self.positioning_module, "scale_x", None)
+            width_scale = getattr(getattr(self.layering_module, "options", None), "width_scale", None)
+            if scale_x is not None and width_scale is not None and width_scale > 1.0:
+                scale_x(h, width_scale, start.x + dimensions.x / 2)
+            right = max(
+                (self.nodes[u].pos.x for u in h.graph().get_all_nodes()),
+                default=start.x,
+            ) + self.attrs.node_size
+            dimensions = vec2(max(0.0, right - start.x), dimensions.y)
+        geometric_metrics = calculate_metrics(
+            h, nodes=self.nodes, boxes=self.boxes
+        )
+        structural_metrics = replace(
+            structural_metrics,
+            width=geometric_metrics.width,
+            aspect_ratio=(
+                geometric_metrics.width / structural_metrics.height
+                if structural_metrics.height
+                else 0.0
+            ),
+            crossing_count=geometric_metrics.crossing_count,
+        )
+        self.layout_metrics.append(structural_metrics)
         # 5-分支路由(也叫做: "绘制")
         self.routing_module.run(h, reversed_edges)
         return dimensions, cross

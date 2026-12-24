@@ -52,6 +52,7 @@ class FastAndSimplePositioning(Positioning):
                 self.shift[u][j] = 0.0
 
     def run(self, h: Hierarchy, origin: vec2) -> vec2:
+        self.init_layout_objects(h)
         self.init(h)
 
         self.init_medians(h)
@@ -107,6 +108,13 @@ class FastAndSimplePositioning(Positioning):
         height = y - self.attr.layer_dist
         width = self.normalize(h, origin.x)
 
+        # Rank zero is the bottom layer. SVG y coordinates grow downward.
+        bottom = origin.y + height
+        for u in h.graph().get_all_nodes():
+            self.nodes[u].pos.y = origin.y + bottom - self.nodes[u].pos.y
+            if self.boxes is not None:
+                self.boxes[u].center.y = origin.y + bottom - self.boxes[u].center.y
+
         cross_edge = self.cross_edge_earn(h)
         # for i in range(len(h.layers)-1):
         #     upper = h.layers[i]
@@ -144,6 +152,98 @@ class FastAndSimplePositioning(Positioning):
         # print(self.nodes[3].pos)
 
         return vec2(width, y - self.attr.layer_dist), cross_edge
+
+    def init_layout_objects(self, h: Hierarchy):
+        """Create default node and box maps for standalone use."""
+
+        g = h.graph()
+        if self.nodes is None:
+            self.nodes = vertex_map(g, "positioning_nodes", lambda: NodeAttr())
+        if self.boxes is None:
+            self.boxes = vertex_map(g, "positioning_boxes", lambda: BoundingBox())
+
+        for u in g.get_all_nodes():
+            node = self.nodes[u]
+            is_dummy = g.is_dummy_node(u)
+            if node.u < 0:
+                node.u = u
+            if node.size <= 0 and not is_dummy:
+                node.size = self.attr.node_size
+
+            box = self.boxes[u]
+            if box.size.x <= 0 and not is_dummy:
+                box.size.x = 2 * node.size
+            if box.size.y <= 0 and not is_dummy:
+                box.size.y = 2 * node.size
+            if not is_dummy and box.center.x == 0 and box.center.y == 0:
+                box.center.x = node.size
+                box.center.y = node.size
+
+    def apply_target_layer_widths(
+        self, h: Hierarchy, target_widths: Sequence[float], center: float
+    ) -> float:
+        """Re-space real nodes around ``center``; route dummy nodes in a side lane."""
+
+        g = h.graph()
+        for layer, target in zip(h.layers, target_widths):
+            ordered = sorted(layer, key=lambda u: self.nodes[u].pos.x)
+            real = [u for u in ordered if not g.is_dummy_node(u)]
+            if not real:
+                continue
+            minimum = sum(2 * self.nodes[u].size for u in real)
+            minimum += self.attr.node_dist * max(0, len(real) - 1)
+            width = max(float(target), minimum)
+            if len(real) == 1:
+                real_centers = {real[0]: center}
+            else:
+                gap = (width - sum(2 * self.nodes[u].size for u in real)) / (
+                    len(real) - 1
+                )
+                real_centers = {}
+                x = center - width / 2 + self.nodes[real[0]].size
+                for u in real:
+                    real_centers[u] = x
+                    x += 2 * self.nodes[u].size + gap
+            for u, x in real_centers.items():
+                self.nodes[u].pos.x = x
+
+        # 虚拟节点放在所有真实节点右侧的独立通道，避免长边穿过节点圆
+        real_xs = [
+            self.nodes[u].pos.x
+            for layer in h.layers
+            for u in layer
+            if not g.is_dummy_node(u)
+        ]
+        if real_xs:
+            bus = max(real_xs) + self.attr.node_size + self.attr.node_dist / 2
+            lane_step = self.attr.node_size + self.attr.node_dist / 4
+            for layer in h.layers:
+                dummies = [u for u in layer if g.is_dummy_node(u)]
+                for idx, u in enumerate(dummies):
+                    self.nodes[u].pos.x = bus + (idx % 3) * lane_step
+
+        bounds = []
+        for u in g.get_all_nodes():
+            box = self.boxes[u]
+            left = self.nodes[u].pos.x - box.center.x
+            bounds.append((left, left + box.size.x))
+        return max((right for _, right in bounds), default=center) - min(
+            (left for left, _ in bounds), default=center
+        )
+
+    def scale_x(self, h: Hierarchy, factor: float, center: float) -> float:
+        """Scale all x coordinates around a component center."""
+
+        for u in h.graph().get_all_nodes():
+            self.nodes[u].pos.x = center + (self.nodes[u].pos.x - center) * factor
+        bounds = []
+        for u in h.graph().get_all_nodes():
+            box = self.boxes[u]
+            left = self.nodes[u].pos.x - box.center.x
+            bounds.append((left, left + box.size.x))
+        return max((right for _, right in bounds), default=center) - min(
+            (left for left, _ in bounds), default=center
+        )
 
     def cross_edge_earn(self, h: Hierarchy):
         cross_edge = []

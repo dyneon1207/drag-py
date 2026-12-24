@@ -348,7 +348,8 @@ class SimpleEdgeRouter(EdgeRouter):
             s = self.shifts[v][self.angle_idx(self.get_directions_UVEdge(UVEdge(v, u)))]
             if s > 0:
                 path.points.append(self.nodes[v].pos + vec2(0, -s))
-            path.points.append(self.nodes[v].pos)
+            pos = self.nodes[v].pos
+            path.points.append(vec2(pos.x, pos.y))
             n = self.next(g, v)
             s = self.shifts[v][self.angle_idx(self.get_directions_UVEdge(UVEdge(v, n)))]
             if s > 0:

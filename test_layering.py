@@ -3,8 +3,7 @@
 import math
 from igraph import Graph as Digraph
 from graph import Graph, Subgraph, Hierarchy, vertex_t
-from layering import NetworkSimpleLayering
-from lpm_rank import rank
+from layering import LpmLayering, NetworkSimpleLayering, ScyllaLayering
 from test_utils import make_subgraph, get_total_edge_length
 import pytest
 
@@ -129,10 +128,22 @@ def test_layering_stuff():
     h = layering.run(g)
     check_hierarchy(h)
 
+
+def test_scylla_layering():
+    source = Graph(Digraph(directed=True))
+    source.add_edge(0, 1).add_edge(1, 2).add_edge(0, 2)
+
+    h = ScyllaLayering().run(make_subgraph(source))
+
+    check_hierarchy(h)
+    assert h.span(0, 1) == 1
+    assert h.span(1, 2) == 1
+    assert h.span(0, 2) == 2
+
 @pytest.mark.skip(reason="公用函数, 无需测试")
 def test_layering_lpm(source: Graph, optimal_length: int = -1):
     g = make_subgraph(source)
-    h = rank(g)
+    h = LpmLayering().run(g)
     check_hierarchy(h)
 
     if optimal_length != -1:
@@ -182,5 +193,5 @@ def test_layering_stuff_lpm():
     ).add_edge(6, 4).add_edge(6, 3).add_edge(5, 4).add_edge(3, 4).add_edge(2, 4).add_edge(0,5)
     g = make_subgraph(source)
 
-    h = rank(g)
+    h = LpmLayering().run(g)
     check_hierarchy(h)

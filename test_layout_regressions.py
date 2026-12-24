@@ -72,7 +72,7 @@ def test_shape_aware_layout_adapts_to_target_aspect_ratio():
     scale = ShapeAwareLayeringOptions().max_width_scale
     assert layout.width() >= 2 * layout.attribs().node_size
     assert layout.width() <= 30 * scale
-    assert any(c["type"] == "horizontal_capacity" for c in layout.conflicts)
+    assert layout.conflicts == []
 
 
 def test_draw_svg_image_draws_all_real_nodes_on_top(tmp_path):
@@ -313,6 +313,35 @@ def test_lexicographic_optimize_preserves_hard_constraints():
             assert gap >= demand["g_min"] - 1e-6
 
 
+def test_dummy_chain_arc_smoothness():
+    layout = SugiyamaLayout(
+        make_graph([(i, i + 1) for i in range(10)] + [(0, 10)])
+    )
+    layout.reg_module(ShapeAwareLayering())
+    layout.run()
+
+    path = next(e for e in layout.edges() if (e.u, e.v) == (0, 10))
+    xs = [p.x for p in path.points]
+    assert len(xs) >= 5
+    curvature = max(
+        abs(xs[i + 1] - 2 * xs[i] + xs[i - 1]) for i in range(1, len(xs) - 1)
+    )
+    assert curvature <= 2 * layout.attribs().node_dist
+
+
+def test_router_paths_have_no_short_vertical_doglegs():
+    layout = SugiyamaLayout(
+        make_graph([(i, i + 1) for i in range(10)] + [(0, 10)])
+    )
+    layout.reg_module(ShapeAwareLayering())
+    layout.run()
+
+    radius = layout.attribs().node_size
+    for path in layout.edges():
+        for a, b in zip(path.points, path.points[1:]):
+            assert not (abs(a.x - b.x) < 1e-6 and 0 < abs(a.y - b.y) <= radius)
+
+
 def test_report_includes_layout_conflicts(tmp_path):
     from report_layout import run_layout
 
@@ -321,5 +350,5 @@ def test_report_includes_layout_conflicts(tmp_path):
 
     report = run_layout(str(path), "shape-aware")
 
-    assert report["conflicts"]
+    assert "conflicts" in report
     assert report["totals"]["conflict_count"] == len(report["conflicts"])

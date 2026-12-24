@@ -95,16 +95,23 @@ class FastAndSimplePositioning(Positioning):
 
     @staticmethod
     def layer_target_widths(
-        y_positions: Sequence[float], width: float, height: float
+        y_positions: Sequence[float],
+        width: float,
+        height: float,
+        minimums: Sequence[float] = None,
     ) -> Sequence[float]:
-        """9.2: ellipse target width A_k at each layer y_k."""
+        """9.2: ellipse target width A_k at each layer y_k, clamped to R_k."""
 
         if height <= 0:
-            return [width] * len(y_positions)
-        return [
-            width * math.sqrt(max(0.0, 1.0 - (2.0 * y / height - 1.0) ** 2))
-            for y in y_positions
-        ]
+            values = [width] * len(y_positions)
+        else:
+            values = [
+                width * math.sqrt(max(0.0, 1.0 - (2.0 * y / height - 1.0) ** 2))
+                for y in y_positions
+            ]
+        if minimums is None:
+            return values
+        return [max(a_k, r_k) for a_k, r_k in zip(values, minimums)]
 
     def nonuniform_layer_y(
         self, h: Hierarchy, width: float, height: float, gap_min: float
@@ -128,8 +135,10 @@ class FastAndSimplePositioning(Positioning):
         equal_step = height / (count - 1)
         ys = [k * equal_step for k in range(count)]
 
+        minimums = [demand["R"] for demand in demands]
+
         def overflows(positions):
-            targets = self.layer_target_widths(positions, width, height)
+            targets = self.layer_target_widths(positions, width, height, minimums)
             return [max(0.0, demands[k]["R"] - targets[k]) for k in range(count)]
 
         for _ in range(count):
@@ -195,11 +204,12 @@ class FastAndSimplePositioning(Positioning):
             target_width = min(
                 self.target_aspect_ratio * span, scale * natural_width
             )
+            demands = self.layer_demand(h)
             self.layer_y = self.nonuniform_layer_y(
                 h, target_width, span, self.min_layer_gap
             )
             self.target_widths = self.layer_target_widths(
-                self.layer_y, target_width, span
+                self.layer_y, target_width, span, [d["R"] for d in demands]
             )
             layer_centers = [radius + y for y in self.layer_y]
 
@@ -350,12 +360,45 @@ class FastAndSimplePositioning(Positioning):
                     if r not in (start, end)
                 ]
                 segments.append((chain[i], chain[i + 1], centers))
-            chain_segments.append((chain, span, segments))
+            t_values = [(h.get_rank(d) - h.get_rank(start)) / span for d in chain[1:-1]]
+            chain_segments.append((chain, span, segments, t_values))
         q_by_node = {
             u: q
             for demand in demands
             for u, q in zip(demand["objects"], demand["q"])
         }
+        neighbor_by_node = {
+            u: (ordered[idx - 1] if idx > 0 else None, ordered[idx + 1] if idx < len(ordered) - 1 else None)
+            for demand in demands
+            for ordered in [demand["objects"]]
+            for idx, u in enumerate(ordered)
+        }
+
+        def bounds(u):
+            prev_u, next_u = neighbor_by_node[u]
+            lo = (
+                self.nodes[prev_u].pos.x + (q_by_node[prev_u] + q_by_node[u]) / 2 + min_gap
+                if prev_u is not None
+                else float("-inf")
+            )
+            hi = (
+                self.nodes[next_u].pos.x - (q_by_node[next_u] + q_by_node[u]) / 2 - min_gap
+                if next_u is not None
+                else float("inf")
+            )
+            return lo, hi
+
+        def arc_x(u_x, v_x, t, bulge):
+            mid = (u_x + v_x) / 2
+            ctrl = mid + bulge
+            return (1 - t) ** 2 * u_x + 2 * t * (1 - t) * ctrl + t ** 2 * v_x
+
+        bulges = []
+        for chain, span, segments, t_values in chain_segments:
+            u_x = self.nodes[chain[0]].pos.x
+            v_x = self.nodes[chain[-1]].pos.x
+            outward = 1.0 if (u_x + v_x) / 2 >= center else -1.0
+            bulges.append(outward * 0.15 * abs(v_x - u_x))
         a_k = [float(w) for w in target_widths]
         g_pref = []
         for demand, target in zip(demands, a_k):
@@ -398,10 +441,12 @@ class FastAndSimplePositioning(Positioning):
 
             penetration = 0.0
             detour = 0.0
-            for chain, span, segments in chain_segments:
+            curvature = 0.0
+            for c_idx, (chain, span, segments, t_values) in enumerate(chain_segments):
                 start, end = chain[0], chain[-1]
                 u_x = pos[start].x
                 v_x = pos[end].x
+                bulge = bulges[c_idx]
                 for a_id, b_id, centers in segments:
                     penetration += self._segment_node_penetration(
                         pos[a_id],
@@ -409,9 +454,11 @@ class FastAndSimplePositioning(Positioning):
                         [pos[r] for r in centers],
                         radius,
                     )
-                for dummy in chain[1:-1]:
-                    t = (h.get_rank(dummy) - h.get_rank(start)) / span
-                    detour += abs(pos[dummy].x - (u_x + (v_x - u_x) * t))
+                xs = [u_x] + [pos[d].x for d in chain[1:-1]] + [v_x]
+                for i, t in enumerate(t_values):
+                    detour += abs(xs[i + 1] - arc_x(u_x, v_x, t, bulge))
+                for i in range(1, len(xs) - 1):
+                    curvature += abs(xs[i + 1] - 2 * xs[i] + xs[i - 1])
 
             crossings = 0
             for edges in adj_edges_by_rank[:-1]:
@@ -423,7 +470,7 @@ class FastAndSimplePositioning(Positioning):
                         if pos[v1].x > pos[v2].x:
                             crossings += 1
 
-            edge_cost = 10.0 * penetration + detour + 0.2 * crossings
+            edge_cost = 10.0 * penetration + detour + 2.0 * curvature + 0.2 * crossings
             return (
                 hard_violation,
                 spacing_shortage,
@@ -433,25 +480,42 @@ class FastAndSimplePositioning(Positioning):
                 spacing_deviation,
             )
 
-        for _ in range(3):
+        def apply_chain_arc(c_idx, bulge):
+            chain, span, segments, t_values = chain_segments[c_idx]
+            u_x = self.nodes[chain[0]].pos.x
+            v_x = self.nodes[chain[-1]].pos.x
+            for dummy, t in zip(chain[1:-1], t_values):
+                lo, hi = bounds(dummy)
+                self.nodes[dummy].pos.x = max(lo, min(hi, arc_x(u_x, v_x, t, bulge)))
+            bulges[c_idx] = bulge
+
+        for c_idx in range(len(chain_segments)):
+            apply_chain_arc(c_idx, bulges[c_idx])
+
+        for c_idx, (chain, span, segments, t_values) in enumerate(chain_segments):
+            chord = abs(self.nodes[chain[-1]].pos.x - self.nodes[chain[0]].pos.x)
+            best_score = score()
+            best_bulge = bulges[c_idx]
+            best_positions = {d: self.nodes[d].pos.x for d in chain[1:-1]}
+            for frac in (-0.25, -0.15, 0.0, 0.15, 0.25):
+                bulge = frac * chord
+                if abs(bulge - best_bulge) < 1e-6:
+                    continue
+                apply_chain_arc(c_idx, bulge)
+                candidate_score = score()
+                if candidate_score < best_score:
+                    best_score = candidate_score
+                    best_bulge = bulge
+                    best_positions = {d: self.nodes[d].pos.x for d in chain[1:-1]}
+            for d, x in best_positions.items():
+                self.nodes[d].pos.x = x
+            bulges[c_idx] = best_bulge
+
+        for _ in range(2):
             improved = False
             for demand in demands:
-                ordered = demand["objects"]
-                for idx, u in enumerate(ordered):
-                    lo = (
-                        self.nodes[ordered[idx - 1]].pos.x
-                        + (q_by_node[ordered[idx - 1]] + q_by_node[u]) / 2
-                        + min_gap
-                        if idx > 0
-                        else float("-inf")
-                    )
-                    hi = (
-                        self.nodes[ordered[idx + 1]].pos.x
-                        - (q_by_node[ordered[idx + 1]] + q_by_node[u]) / 2
-                        - min_gap
-                        if idx < len(ordered) - 1
-                        else float("inf")
-                    )
+                for u in demand["objects"]:
+                    lo, hi = bounds(u)
                     current = self.nodes[u].pos.x
                     best_x = current
                     best_score = score()

@@ -124,3 +124,4 @@ logs/
 
 *.svg
 *.dxf
+out/

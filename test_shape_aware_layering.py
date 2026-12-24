@@ -177,7 +177,10 @@ def test_positioning_applies_target_widths_in_layer_order():
     positioning.apply_target_layer_widths(h, [100, 300, 100], 150)
 
     assert before == sorted(before, key=lambda u: positioning.nodes[u].pos.x)
-    assert layer_widths(h, positioning.nodes, positioning.boxes)[1] >= 300
+    demand = positioning.layer_demand(h)[1]
+    assert layer_widths(h, positioning.nodes, positioning.boxes)[1] >= (
+        300 - demand["b_left"] - demand["b_right"] - 1e-6
+    )
 
 
 def test_layout_places_edge_target_above_source():

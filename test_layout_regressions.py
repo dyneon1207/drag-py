@@ -70,8 +70,9 @@ def test_shape_aware_layout_adapts_to_target_aspect_ratio():
     layout.run()
 
     scale = ShapeAwareLayeringOptions().max_width_scale
-    assert layout.width() > 30
+    assert layout.width() >= 2 * layout.attribs().node_size
     assert layout.width() <= 30 * scale
+    assert any(c["type"] == "horizontal_capacity" for c in layout.conflicts)
 
 
 def test_draw_svg_image_draws_all_real_nodes_on_top(tmp_path):
@@ -115,17 +116,24 @@ def test_arrow_ports_rest_on_circle_after_shape_aware_scaling():
             assert abs(math.hypot(point.x - center.x, point.y - center.y) - radius) < 1e-6
 
 
-def test_dummy_nodes_use_side_lane_away_from_real_nodes():
+def test_dummy_nodes_share_layer_allocation():
     layout = SugiyamaLayout(
         make_graph([(i, i + 1) for i in range(10)] + [(0, 10)])
     )
     layout.reg_module(ShapeAwareLayering())
     layout.run()
 
-    real = [n.pos.x for n in layout.vertices() if n.u < layout.original_vertex_count]
     dummy = [n.pos.x for n in layout.vertices() if n.u >= layout.original_vertex_count]
     assert dummy
-    assert min(dummy) - max(real) >= layout.attribs().node_size + layout.attribs().node_dist / 2 - 1e-6
+    assert min(dummy) >= 0 and max(dummy) <= layout.width()
+    by_y = {}
+    for n in layout.vertices():
+        by_y.setdefault(round(n.pos.y, 6), []).append(n.pos.x)
+    min_gap = layout.attribs().node_dist
+    for xs in by_y.values():
+        xs.sort()
+        for a, b in zip(xs, xs[1:]):
+            assert b - a >= min_gap - 1e-6
 
 
 def test_isolated_nodes_stacked_compactly():
@@ -206,3 +214,112 @@ def test_create_graph_from_file_keeps_isolated_nodes_when_disabled(tmp_path):
     assert isolated == [0, 2, 3, 4, 6, 7, 8]
     with pytest.raises(KeyError):
         graph.get_node_attr(1, "label")
+
+
+def test_layer_demand_includes_reserves_and_min_gaps():
+    from graph import GraphAttr, Subgraph
+    from positioning import FastAndSimplePositioning
+
+    graph = make_graph([(0, 1), (1, 2), (0, 2)])
+    h = ShapeAwareLayering().run(Subgraph(graph))
+    positioning = FastAndSimplePositioning(GraphAttr, nodes=None, boxes=None)
+    positioning.run(h, vec2())
+
+    demands = positioning.layer_demand(h)
+    radius = GraphAttr.node_size
+    border = GraphAttr.node_dist / 2
+    for demand, layer in zip(demands, h.layers):
+        expected_q = [
+            2 * radius if not h.graph().is_dummy_node(u) else radius
+            for u in sorted(layer, key=lambda u: h.get_pos(u))
+        ]
+        assert demand["q"] == expected_q
+        assert demand["R"] == (
+            2 * border
+            + sum(expected_q)
+            + GraphAttr.node_dist * max(0, len(expected_q) - 1)
+        )
+
+
+def test_target_width_allocation_respects_min_gap_and_reports_conflicts():
+    from graph import GraphAttr, Subgraph
+    from positioning import FastAndSimplePositioning
+
+    graph = make_graph([(0, 1), (1, 3), (2, 3), (0, 2)])
+    h = ShapeAwareLayering().run(Subgraph(graph))
+    positioning = FastAndSimplePositioning(GraphAttr, nodes=None, boxes=None)
+    positioning.run(h, vec2())
+    demand = positioning.layer_demand(h)[1]
+
+    positioning.conflicts = []
+    positioning.apply_target_layer_widths(
+        h, [demand["R"], demand["R"] + 100, demand["R"]], 150
+    )
+    assert not [c for c in positioning.conflicts if c["type"] == "horizontal_capacity"]
+    xs = sorted(positioning.nodes[u].pos.x for u in h.layers[1] if not h.graph().is_dummy_node(u))
+    assert abs((xs[1] - xs[0]) - (demand["q"][0] + demand["g_min"] + 100)) < 1e-6
+
+    positioning.conflicts = []
+    positioning.apply_target_layer_widths(h, [100, 10, 100], 150)
+    assert any(
+        c["type"] == "horizontal_capacity" and c["layer"] == 1
+        for c in positioning.conflicts
+    )
+    xs = sorted(positioning.nodes[u].pos.x for u in h.layers[1] if not h.graph().is_dummy_node(u))
+    assert xs[1] - xs[0] >= demand["g_min"] - 1e-6
+
+
+def test_nonuniform_layer_y_bounds_and_infeasibility():
+    from graph import GraphAttr, Subgraph
+    from positioning import FastAndSimplePositioning
+
+    graph = make_graph([(i, i + 1) for i in range(6)])
+    h = ShapeAwareLayering().run(Subgraph(graph))
+    positioning = FastAndSimplePositioning(GraphAttr, nodes=None, boxes=None)
+
+    ys = positioning.nonuniform_layer_y(h, 400, 500, 80)
+    assert ys[0] == 0.0 and ys[-1] == 500.0
+    assert all(ys[i + 1] - ys[i] >= 80 - 1e-6 for i in range(len(ys) - 1))
+
+    positioning.conflicts = []
+    ys = positioning.nonuniform_layer_y(h, 400, 100, 80)
+    assert any(c["type"] == "height_infeasible" for c in positioning.conflicts)
+    assert all(ys[i + 1] - ys[i] >= 80 - 1e-6 for i in range(len(ys) - 1))
+
+
+def test_lexicographic_optimize_preserves_hard_constraints():
+    from graph import GraphAttr, Subgraph
+    from positioning import FastAndSimplePositioning
+
+    graph = make_graph([(i, i + 1) for i in range(8)] + [(0, 8)])
+    h = ShapeAwareLayering().run(Subgraph(graph))
+    positioning = FastAndSimplePositioning(GraphAttr, nodes=None, boxes=None)
+    positioning.run(h, vec2())
+    demands = positioning.layer_demand(h)
+
+    positioning.apply_target_layer_widths(
+        h, [demand["R"] for demand in demands], 100
+    )
+
+    for demand in demands:
+        ordered = demand["objects"]
+        qs = demand["q"]
+        for i in range(len(ordered) - 1):
+            gap = (
+                positioning.nodes[ordered[i + 1]].pos.x
+                - positioning.nodes[ordered[i]].pos.x
+                - (qs[i] + qs[i + 1]) / 2
+            )
+            assert gap >= demand["g_min"] - 1e-6
+
+
+def test_report_includes_layout_conflicts(tmp_path):
+    from report_layout import run_layout
+
+    path = tmp_path / "edges.txt"
+    path.write_text("1 5\n5 9\n", encoding="utf-8")
+
+    report = run_layout(str(path), "shape-aware")
+
+    assert report["conflicts"]
+    assert report["totals"]["conflict_count"] == len(report["conflicts"])

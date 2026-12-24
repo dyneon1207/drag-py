@@ -25,7 +25,9 @@ def run_layout(input_path: str, mode: str) -> dict:
         "dimensions": {"width": layout.width(), "height": layout.height()},
         "metrics": metrics,
         "iterations": len(history),
+        "conflicts": layout.conflicts,
         "totals": {
+            "conflict_count": len(layout.conflicts),
             "height": max((item["height"] for item in metrics), default=0),
             "total_layers": sum(item["height"] for item in metrics),
             "total_edge_span": sum(item["total_edge_span"] for item in metrics),

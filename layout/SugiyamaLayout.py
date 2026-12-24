@@ -47,6 +47,7 @@ class SugiyamaLayout:
         self.nodes = vertex_map(self.g, "nodes", lambda: NodeAttr())
         self.paths = []
         self.layout_metrics = []
+        self.conflicts = []
         self.size = vec2()
         if attrs is None:
             self.attrs = GraphAttr()
@@ -103,8 +104,13 @@ class SugiyamaLayout:
         if self.crossing_module is None:
             self.crossing_module = BarycentricHeuristic()
         if self.positioning_module is None:
+            options = getattr(self.layering_module, "options", None)
             self.positioning_module = FastAndSimplePositioning(
-                self.attrs, self.nodes, self.boxes
+                self.attrs,
+                self.nodes,
+                self.boxes,
+                target_aspect_ratio=getattr(options, "target_aspect_ratio", None),
+                max_width_scale=getattr(options, "max_width_scale", None),
             )
         if self.routing_module is None:
             self.routing_module = SimpleEdgeRouter(self.attrs, self.nodes, self.paths)
@@ -147,6 +153,8 @@ class SugiyamaLayout:
         return cross
 
     def _adapt_shape_aware_width(self):
+        if getattr(self.positioning_module, "target_widths", None):
+            return  # 9.3-9.5 已在定位阶段按目标椭圆宽度分配
         options = getattr(self.layering_module, "options", None)
         if options is None or options.width_scale is not None:
             return
@@ -207,13 +215,18 @@ class SugiyamaLayout:
         self.enlarge_loop_boxes(reversed_edges)
         # 4-节点定位
         dimensions, cross = self.positioning_module.run(h, start)
-        target_widths = getattr(self.layering_module, "target_layer_widths", None)
+        target_widths = getattr(self.positioning_module, "target_widths", None)
         apply_widths = getattr(self.positioning_module, "apply_target_layer_widths", None)
-        if target_widths is not None and apply_widths is not None:
-            widths = target_widths(
-                h, self.attrs.node_size, self.attrs.node_dist
+        if not target_widths:
+            layering_widths = getattr(self.layering_module, "target_layer_widths", None)
+            if layering_widths is not None:
+                target_widths = layering_widths(
+                    h, self.attrs.node_size, self.attrs.node_dist
+                )
+        if target_widths and apply_widths is not None:
+            apply_widths(
+                h, target_widths, start.x + dimensions.x / 2, origin_x=start.x
             )
-            apply_widths(h, widths, start.x + dimensions.x / 2)
             scale_x = getattr(self.positioning_module, "scale_x", None)
             width_scale = getattr(getattr(self.layering_module, "options", None), "width_scale", None)
             if scale_x is not None and width_scale is not None and width_scale > 1.0:
@@ -223,6 +236,7 @@ class SugiyamaLayout:
                 default=start.x,
             ) + self.attrs.node_size
             dimensions = vec2(max(0.0, right - start.x), dimensions.y)
+        self.conflicts.extend(getattr(self.positioning_module, "conflicts", []))
         geometric_metrics = calculate_metrics(
             h, nodes=self.nodes, boxes=self.boxes
         )

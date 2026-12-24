@@ -69,8 +69,9 @@ def test_shape_aware_layout_adapts_to_target_aspect_ratio():
     layout.reg_module(ShapeAwareLayering(ShapeAwareLayeringOptions(target_aspect_ratio=1.5)))
     layout.run()
 
+    scale = ShapeAwareLayeringOptions().max_width_scale
     assert layout.width() > 30
-    assert layout.width() <= 30 * 4.0
+    assert layout.width() <= 30 * scale
 
 
 def test_draw_svg_image_draws_all_real_nodes_on_top(tmp_path):
@@ -157,27 +158,28 @@ def test_shape_aware_width_tracks_content_without_stale_margin():
     assert right <= layout.width() <= right + 2 * layout.attribs().node_dist
 
 
-def test_shape_aware_default_target_aspect_ratio_suits_long_graphs():
-    assert ShapeAwareLayeringOptions().target_aspect_ratio == 0.2
+def test_shape_aware_default_target_aspect_ratio():
+    options = ShapeAwareLayeringOptions()
+    assert options.target_aspect_ratio == 1.5
 
     layout = SugiyamaLayout(make_graph([(0, 1), (1, 2), (0, 2)]))
     layout.reg_module(ShapeAwareLayering())
     layout.run()
     radius = layout.attribs().node_size
     clearance = radius + layout.attribs().node_dist / 2
-    assert layout.width() <= 2 * clearance + radius + 2 * radius
+    assert layout.width() <= (2 * radius + clearance) * options.max_width_scale + 2 * radius
 
 
-def test_shape_aware_max_width_scale_allows_wider_long_graphs():
+def test_shape_aware_max_width_scale_caps_expansion():
     options = ShapeAwareLayeringOptions()
-    assert options.max_width_scale == 4.0
+    assert options.max_width_scale == 3.0
 
     layout = SugiyamaLayout(make_graph([(0, 1), (1, 2), (0, 2)]))
     layout.reg_module(ShapeAwareLayering(ShapeAwareLayeringOptions(target_aspect_ratio=1.5)))
     layout.run()
     radius = layout.attribs().node_size
     clearance = radius + layout.attribs().node_dist / 2
-    assert layout.width() > 2 * radius * 3.0
+    assert layout.width() > 2 * radius * 2.0
     assert layout.width() <= (2 * radius + clearance) * options.max_width_scale + 2 * radius
 
 

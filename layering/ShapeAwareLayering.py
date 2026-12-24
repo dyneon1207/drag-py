@@ -31,8 +31,8 @@ class ShapeAwareLayeringOptions:
     fallback_to_network_simplex: bool = True
     profile_power: float = 1.0
     width_scale: float | None = None
-    target_aspect_ratio: float = 0.2
-    max_width_scale: float = 4.0
+    target_aspect_ratio: float = 1.5
+    max_width_scale: float = 3.0
 
 
 class ShapeAwareLayering(Layering):

@@ -1,0 +1,61 @@
+# AGENTS.md
+
+## 项目概览
+
+这是一个 Python 有向图布局项目。代码实现 Sugiyama 风格布局流程，并输出 SVG。
+
+主要流程如下：
+
+1. `graph/` 提供基于 `igraph.Graph` 的图、子图、层次和属性封装。
+2. `cycle/` 删除环，并记录反向边、双向边和自环。
+3. `layering/` 为节点分层。`NetworkSimpleLayering` 使用 network simplex 思路，`lpm_rank.py` 提供另一种最长路径分层实现。
+4. `crossing/` 通过重排层内节点减少交叉。
+5. `positioning/` 计算节点坐标。
+6. `router/` 计算边的折线路径。
+7. `layout/SugiyamaLayout.py` 串联上述步骤。
+8. `draw/` 把布局绘制为 SVG。`main.py` 是示例入口。
+
+## 目录约定
+
+- `data/` 保存示例图数据。每行通常是两个整数，表示一条有向边的起点和终点。
+- `测试数据/` 保存测试用图数据。
+- 根目录 `test_*.py` 保存 pytest 测试。
+- 各功能目录通过 `__init__.py` 暴露类和函数。当前代码使用根目录作为导入路径，测试应从仓库根目录运行。
+
+## 环境和依赖
+
+项目使用 Pixi 管理 Python 和 Conda 依赖。依赖声明在 `pixi.toml`，解析后的版本在 `pixi.lock`。
+
+```powershell
+pixi install
+```
+
+不要在项目环境中混用手动 `pip install`。不要把虚拟环境、`__pycache__/`、`.pytest_cache/` 或生成的 SVG 文件提交到仓库。
+
+## 常用命令
+
+在仓库根目录执行：
+
+```powershell
+pixi run test
+pixi run test-verbose
+pixi run compile
+pixi run run
+```
+
+`main.py` 默认读取 `data/test.txt`，并生成根目录 `test.svg`。
+
+## 修改指南
+
+- 先阅读相关阶段的接口和测试，再修改算法。布局阶段依赖顺序为环处理、分层、交叉削减、定位、路由。
+- 图顶点使用整数索引。新增边时，`graph.Graph.add_edge` 默认会自动创建缺失顶点。
+- `Hierarchy` 中节点的 `rank` 和 `pos` 属性必须与 `layers` 保持同步。改变层顺序后调用 `update_all_nodes_pos()`。
+- 跨越多个层的边会在 `Hierarchy.add_dummy_nodes()` 中拆成虚拟节点。修改该逻辑时同时检查边属性和 `LongEdge` 路径记录。
+- 现有代码使用相对根目录导入，例如 `from graph import Graph`。除非整体迁移包结构，否则保持这一约定。
+- 项目没有统一格式化配置。保持现有命名和类型标注风格，避免无关格式化。
+
+## 已知限制
+
+- `Graph.get_source/get_target` 和 `Subgraph.get_source/get_target` 只返回找到的第一个源点或汇点，代码注释也标明暂未处理多源多汇图。
+- `test_router.py` 当前引用了未定义的 `Router` 名称。运行完整测试前应先修复该测试或改用 `SimpleEdgeRouter`。
+- `pixi run test` 当前有两个定位相关测试失败。失败原因是测试把 `boxes=None` 传给 `FastAndSimplePositioning`，随后访问 `self.boxes[u]`。

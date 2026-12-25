@@ -193,8 +193,33 @@ def validate_route1_layout(
     overflow_sum = sum(overflow_values)
 
     contour_paths = boundary_paths(g)
-    source_nodes = [u for u in real_nodes if g.in_degree(u) == 0]
-    sink_nodes = [u for u in real_nodes if g.out_degree(u) == 0]
+    isolated_set = {
+        u
+        for u in real_nodes
+        if g.in_degree(u) == 0 and g.out_degree(u) == 0
+    }
+    isolated_nodes = sorted(isolated_set)
+    source_nodes = [
+        u
+        for u in real_nodes
+        if g.in_degree(u) == 0 and u not in isolated_set
+    ]
+    sink_nodes = [
+        u
+        for u in real_nodes
+        if g.out_degree(u) == 0 and u not in isolated_set
+    ]
+    canvas_diagnostics = getattr(positioning, "canvas_diagnostics", {}) or {}
+    if positioning is not None:
+        label_validation_status = getattr(
+            positioning, "label_validation_status", "标签未验证"
+        )
+        label_unverified_nodes = list(
+            getattr(positioning, "label_unverified_nodes", [])
+        )
+    else:
+        label_validation_status = "标签未验证"
+        label_unverified_nodes = list(real_nodes)
 
     def _aligned(nodes_list):
         ys = [nodes[u].pos.y for u in nodes_list]
@@ -229,7 +254,10 @@ def validate_route1_layout(
         "layer_target_widths": horizontal.get(
             "layer_target_widths", target_widths
         ),
-        "layer_required_widths": horizontal.get("layer_required_widths", []),
+        "layer_required_widths": horizontal.get(
+            "layer_required_widths",
+            [demand["R"] for demand in demands] if demands is not None else [],
+        ),
         "layer_occupied_widths": horizontal.get(
             "layer_occupied_widths", layer_occupied
         ),
@@ -266,6 +294,29 @@ def validate_route1_layout(
         "ordering_crossing_count": h.count_crossings(),
         "horizontal_diagnostics": horizontal,
         "vertical_diagnostics": vertical,
+        "isolated_nodes": isolated_nodes,
+        "isolated_node_records": [
+            {
+                "node": u,
+                "excluded_from_source_sink_alignment": True,
+            }
+            for u in isolated_nodes
+        ],
+        "canvas_config": canvas_diagnostics.get("canvas_config"),
+        "original_canvas": canvas_diagnostics.get("original_canvas"),
+        "expanded_canvas": canvas_diagnostics.get("expanded_canvas"),
+        "width_expansion_applied": canvas_diagnostics.get(
+            "width_expansion_applied", False
+        ),
+        "width_expansion_trigger_layer": canvas_diagnostics.get(
+            "width_expansion_trigger_layer"
+        ),
+        "pre_expansion_overflow": canvas_diagnostics.get(
+            "pre_expansion_overflow", []
+        ),
+        "label_validation_status": label_validation_status,
+        "labels_verified": label_validation_status == "verified",
+        "label_unverified_nodes": label_unverified_nodes,
         "acceptance": acceptance,
         "accepted": all(acceptance.values()),
         "run_time": run_time,

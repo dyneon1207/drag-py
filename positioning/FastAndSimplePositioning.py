@@ -6,6 +6,12 @@ from stl4py import nth_element
 from vec2 import vec2
 from graph import Hierarchy, vertex_t, vertex_map, edge_set, NodeAttr, GraphAttr
 from layering.Route1Analysis import min_guaranteed_gap, vertical_y_bounds
+from .CanvasConfig import CanvasConfig
+from .LabelGeometry import (
+    LabelGeometry,
+    UNVERIFIED_LABEL_STATUS,
+    label_validation_summary,
+)
 from .Positioning import Positioning
 from .BoundingBox import BoundingBox
 
@@ -38,6 +44,8 @@ class FastAndSimplePositioning(Positioning):
         use_nonuniform_y: bool = True,
         optimize_horizontal: bool = True,
         use_target_widths: bool = True,
+        label_geometries: Optional[dict[int, LabelGeometry]] = None,
+        canvas_config: Optional[CanvasConfig] = None,
     ):
         self.attr = attr
         self.nodes = nodes
@@ -53,6 +61,11 @@ class FastAndSimplePositioning(Positioning):
         self.use_nonuniform_y = use_nonuniform_y
         self.optimize_horizontal = optimize_horizontal
         self.use_target_widths = use_target_widths
+        self.label_geometries = label_geometries or {}
+        self.canvas_config = canvas_config
+        self.label_validation_status = UNVERIFIED_LABEL_STATUS
+        self.label_unverified_nodes = []
+        self.canvas_diagnostics = {}
         self.conflicts = []
         self.layer_y = []
         self.target_widths = []
@@ -79,6 +92,21 @@ class FastAndSimplePositioning(Positioning):
                 self.sink[u][j] = u
                 self.shift[u][j] = 0.0
 
+    def _sync_label_validation(self, h: Hierarchy):
+        real_nodes = [
+            u for u in h.graph().get_all_nodes() if not h.graph().is_dummy_node(u)
+        ]
+        geometries = self.label_geometries or {}
+        status, unverified = label_validation_summary(geometries, real_nodes)
+        self.label_validation_status = status
+        self.label_unverified_nodes = unverified
+
+    def _label_width_for(self, u: int, fallback: float) -> float:
+        geometry = (self.label_geometries or {}).get(u)
+        if geometry is not None and geometry.verified:
+            return float(geometry.width)
+        return fallback
+
     def layer_demand(self, h: Hierarchy) -> Sequence[dict]:
         """9.3: minimum readable width R_k for real and dummy objects in each layer."""
 
@@ -93,12 +121,17 @@ class FastAndSimplePositioning(Positioning):
         gap_min = self.attr.node_dist
         border = self.attr.node_dist / 2
         g = h.graph()
+        self._sync_label_validation(h)
 
         demands = []
         for layer in h.layers:
             ordered = sorted(layer, key=lambda u: h.get_pos(u))
             objects = [
-                max(node_width, label_reserve, arrow_reserve)
+                max(
+                    node_width,
+                    self._label_width_for(u, label_reserve),
+                    arrow_reserve,
+                )
                 if not g.is_dummy_node(u)
                 else arrow_reserve
                 for u in ordered
@@ -397,6 +430,7 @@ class FastAndSimplePositioning(Positioning):
     def run(self, h: Hierarchy, origin: vec2) -> vec2:
         self.init_layout_objects(h)
         self.init(h)
+        self._sync_label_validation(h)
 
         self.init_medians(h)
         # print(self.medians)
@@ -432,7 +466,91 @@ class FastAndSimplePositioning(Positioning):
         self.target_widths = []
         self.vertical_diagnostics = {}
         self.horizontal_diagnostics = {}
-        if self.target_aspect_ratio is not None and h.size() > 1:
+        self.canvas_diagnostics = {}
+
+        canvas = self.canvas_config
+        fixed_canvas = canvas is not None and canvas.mode == "fixed"
+        effective_aspect = (
+            canvas.aspect_ratio
+            if canvas is not None and canvas.mode == "aspect"
+            else self.target_aspect_ratio
+        )
+
+        def _overflow_list(minimums, raw_targets, count):
+            return [
+                0.0
+                if k in (0, count - 1)
+                else max(0.0, minimums[k] - raw_targets[k])
+                for k in range(count)
+            ]
+
+        if fixed_canvas and h.size() > 1:
+            span = float(canvas.height)
+            width = float(canvas.width)
+            demands = self.layer_demand(h)
+            minimums = [d["R"] for d in demands]
+            count = h.size()
+            self.conflicts = []
+            if self.use_nonuniform_y:
+                ys = self.nonuniform_layer_y(
+                    h, width, span, self.min_layer_gap
+                )
+                self.layer_y = list(ys)
+                raw_targets = self.layer_target_widths(
+                    self.layer_y, width, span, eta=self.ellipse_eta
+                )
+                self.vertical_diagnostics["selected_target_width"] = width
+                self.vertical_diagnostics["feedback_widened"] = False
+                self.vertical_diagnostics["canvas_mode"] = "fixed"
+            else:
+                equal_step = span / (count - 1)
+                self.layer_y = [k * equal_step for k in range(count)]
+                raw_targets = self.layer_target_widths(
+                    self.layer_y, width, span, eta=self.ellipse_eta
+                )
+                gaps = [equal_step] * (count - 1)
+                overflows = _overflow_list(minimums, raw_targets, count)
+                self.vertical_diagnostics = {
+                    "feasible": all(o <= 1e-6 for o in overflows),
+                    "equal_spacing_feasible": all(o <= 1e-6 for o in overflows),
+                    "equal_spacing_baseline": list(self.layer_y),
+                    "layer_y": list(self.layer_y),
+                    "layer_gaps": gaps,
+                    "max_gap_deviation": 0.0,
+                    "total_gap_deviation": 0.0,
+                    "capacity_overflow_per_layer": overflows,
+                    "selected_target_width": width,
+                    "feedback_widened": False,
+                    "canvas_mode": "fixed",
+                }
+            targets = list(raw_targets)
+            if targets:
+                targets[0] = max(targets[0], demands[0]["R"])
+                targets[-1] = max(targets[-1], demands[-1]["R"])
+            self.target_widths = targets
+            layer_centers = [radius + y for y in self.layer_y]
+            self.canvas_diagnostics = {
+                "canvas_config": canvas.to_dict(),
+                "original_canvas": {"width": width, "height": span},
+                "expanded_canvas": {"width": width, "height": span},
+                "width_expansion_applied": False,
+                "width_expansion_trigger_layer": None,
+                "pre_expansion_overflow": _overflow_list(
+                    minimums, raw_targets, count
+                ),
+            }
+        elif fixed_canvas and h.size() <= 1:
+            span = float(canvas.height)
+            width = float(canvas.width)
+            self.canvas_diagnostics = {
+                "canvas_config": canvas.to_dict(),
+                "original_canvas": {"width": width, "height": span},
+                "expanded_canvas": {"width": width, "height": span},
+                "width_expansion_applied": False,
+                "width_expansion_trigger_layer": None,
+                "pre_expansion_overflow": [],
+            }
+        elif effective_aspect is not None and h.size() > 1:
             demands = self.layer_demand(h)
             natural_width = max((demand["R"] for demand in demands), default=2 * radius)
             max_scale = max(1.0, self.max_width_scale or 1.0)
@@ -441,7 +559,7 @@ class FastAndSimplePositioning(Positioning):
             base_scale = 1.5 if self.preferred_gap is not None else max_scale
             base_scale = min(base_scale, max_scale)
             initial_width = min(
-                self.target_aspect_ratio * span, base_scale * natural_width
+                effective_aspect * span, base_scale * natural_width
             )
             upper_width = max(initial_width, max_scale * natural_width)
             if abs(upper_width - initial_width) <= 1e-9:
@@ -455,6 +573,7 @@ class FastAndSimplePositioning(Positioning):
                 candidate_widths.append(upper_width)
 
             minimums = [d["R"] for d in demands]
+            first_overflow = None
             if self.use_nonuniform_y:
                 chosen = None
                 for attempt_idx, candidate_width in enumerate(candidate_widths):
@@ -469,6 +588,10 @@ class FastAndSimplePositioning(Positioning):
                         max(0.0, minimums[k] - raw_targets[k])
                         for k in range(1, h.size() - 1)
                     ]
+                    if attempt_idx == 0:
+                        first_overflow = _overflow_list(
+                            minimums, raw_targets, h.size()
+                        )
                     feasible = not any(
                         c.get("type")
                         in ("height_infeasible", "capacity_width_infeasible")
@@ -490,12 +613,9 @@ class FastAndSimplePositioning(Positioning):
                     self.layer_y, initial_width, span, eta=self.ellipse_eta
                 )
                 gaps = [equal_step] * (count - 1)
-                overflows = [
-                    0.0
-                    if k in (0, count - 1)
-                    else max(0.0, minimums[k] - raw_targets[k])
-                    for k in range(count)
-                ]
+                overflows = _overflow_list(minimums, raw_targets, count)
+                first_overflow = list(overflows)
+                selected_width = initial_width
                 self.vertical_diagnostics = {
                     "feasible": all(o <= 1e-6 for o in overflows),
                     "equal_spacing_feasible": all(o <= 1e-6 for o in overflows),
@@ -515,6 +635,32 @@ class FastAndSimplePositioning(Positioning):
                 targets[-1] = max(targets[-1], demands[-1]["R"])
             self.target_widths = targets
             layer_centers = [radius + y for y in self.layer_y]
+            pre_overflow = first_overflow or [0.0] * h.size()
+            expanded = selected_width > initial_width + 1e-6
+            trigger_layer = None
+            if expanded and any(value > 1e-6 for value in pre_overflow):
+                trigger_layer = max(
+                    range(len(pre_overflow)),
+                    key=lambda k: (pre_overflow[k], -k),
+                )
+            self.canvas_diagnostics = {
+                "canvas_config": (
+                    canvas.to_dict()
+                    if canvas is not None
+                    else CanvasConfig.adaptive().to_dict()
+                ),
+                "original_canvas": {
+                    "width": initial_width,
+                    "height": span,
+                },
+                "expanded_canvas": {
+                    "width": selected_width,
+                    "height": span,
+                },
+                "width_expansion_applied": expanded,
+                "width_expansion_trigger_layer": trigger_layer,
+                "pre_expansion_overflow": list(pre_overflow),
+            }
 
         vals: Sequence[float] = []
         for l, y in enumerate(layer_centers):
@@ -529,6 +675,20 @@ class FastAndSimplePositioning(Positioning):
                 self.nodes[u].pos = vec2((vals[1] + vals[2]) / 2, y)
         height = layer_centers[-1] + radius if layer_centers else 0.0
         width = self.normalize(h, origin.x)
+        if not self.canvas_diagnostics:
+            canvas = self.canvas_config
+            self.canvas_diagnostics = {
+                "canvas_config": (
+                    canvas.to_dict()
+                    if canvas is not None
+                    else CanvasConfig.adaptive().to_dict()
+                ),
+                "original_canvas": {"width": width, "height": span},
+                "expanded_canvas": {"width": width, "height": span},
+                "width_expansion_applied": False,
+                "width_expansion_trigger_layer": None,
+                "pre_expansion_overflow": [],
+            }
 
         # Rank zero is the bottom layer. SVG y coordinates grow downward.
         bottom = origin.y + height

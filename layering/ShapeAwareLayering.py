@@ -14,6 +14,7 @@ from .LayeringMetrics import (
     calculate_metrics,
     target_layer_profile,
 )
+from .LpmLayering import LpmLayering
 from .NetworkSimpleLayering import NetworkSimpleLayering
 from .Route1Analysis import layer_capacity_model
 from .Route1Analysis import layer_intervals as compute_layer_intervals
@@ -65,7 +66,7 @@ class ShapeAwareLayering(Layering):
         baseline: Layering | None = None,
     ):
         self.options = options or ShapeAwareLayeringOptions()
-        self.baseline = baseline or NetworkSimpleLayering()
+        self.baseline = baseline or LpmLayering()
         self.crossing = BarycentricHeuristic()
         self.last_metrics: LayoutMetrics | None = None
         self.iteration_history: list[dict] = []

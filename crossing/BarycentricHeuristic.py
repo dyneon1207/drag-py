@@ -4,6 +4,7 @@ import random
 from graph import Hierarchy, vertex_t, vertex_map, T
 from .CrossingReduction import CrossingReduction
 from .VirtualNodeOrdering import reorder_virtual_nodes
+from .FastCrossingCounter import count_hierarchy_crossings
 
 """
  * Barycentric heurictic for crossing reduction.
@@ -67,7 +68,7 @@ class BarycentricHeuristic(CrossingReduction):
 
     def init_order(self, h: Hierarchy):
         self.barycenter(h, 0)
-        return h.count_crossings()
+        return count_hierarchy_crossings(h)
 
     # attempts to reduce the number of crossings
 
@@ -89,7 +90,7 @@ class BarycentricHeuristic(CrossingReduction):
                 #   else
                 self.greedy_switch_heuristic(h)
             #   endif
-            cross = h.count_crossings()
+            cross = count_hierarchy_crossings(h)
             #   std::cout << cross << "\n";
             if cross < local_min:
                 fails = 0

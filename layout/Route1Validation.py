@@ -8,7 +8,8 @@ import math
 from typing import Optional, Sequence
 
 from graph import GraphAttr, Hierarchy, NodeAttr, vertex_map
-from layering.Route1Analysis import boundary_paths, section_pressure
+from layering.Route1Analysis import boundary_path_analysis, section_pressure
+from crossing.FastCrossingCounter import count_hierarchy_crossings
 
 
 def _orientation(a, b, c) -> float:
@@ -192,7 +193,14 @@ def validate_route1_layout(
     overflow_peak = max(overflow_values, default=0.0)
     overflow_sum = sum(overflow_values)
 
-    contour_paths = boundary_paths(g)
+    ordering_for_boundaries = {
+        u: h.get_pos(u) / max(1, len(h.get_layer(u)) - 1)
+        for u in all_nodes
+    }
+    contour_analysis = boundary_path_analysis(
+        g, ordering=ordering_for_boundaries
+    )
+    contour_paths = contour_analysis["paths"]
     isolated_set = {
         u
         for u in real_nodes
@@ -285,6 +293,10 @@ def validate_route1_layout(
         "shape_error": contour_error,
         "section_pressure": list(section_pressure(h)),
         "boundary_paths": contour_paths,
+        "boundary_candidates": contour_analysis["candidates"],
+        "boundary_status": contour_analysis["status"],
+        "boundary_fallback_reason": contour_analysis["boundary_fallback_reason"],
+        "boundary_soft_penalty": contour_analysis["soft_penalty"],
         "dummy_node_count": sum(1 for u in all_nodes if g.is_dummy_node(u)),
         "moved_nodes": diagnostics.get("moved_nodes", []),
         "strict_direction_valid": strict_direction,
@@ -300,7 +312,7 @@ def validate_route1_layout(
         "edge_node_penetration_count": penetration_count,
         "edge_node_penetration_sum": penetration_sum,
         "geometric_crossing_count": geometric_crossings,
-        "ordering_crossing_count": h.count_crossings(),
+        "ordering_crossing_count": count_hierarchy_crossings(h),
         "horizontal_diagnostics": horizontal,
         "vertical_diagnostics": vertical,
         "isolated_nodes": isolated_nodes,

@@ -116,47 +116,219 @@ def _add_flow_edge(cap, adj, u, v, capacity):
     cap[(u, v)] += capacity
 
 
-def boundary_paths(
-    g: Subgraph,
-    source: Optional[vertex_t] = None,
-    sink: Optional[vertex_t] = None,
-) -> Optional[List[List[vertex_t]]]:
-    """A.10: find two vertex-disjoint (internal) source-to-sink paths.
+def _graph_of(obj):
+    if hasattr(obj, "graph") and callable(getattr(obj, "graph")):
+        return obj.graph()
+    return obj
 
-    Uses a two-unit max flow on a node-split graph.  Returns ``None`` when no
-    pair exists or when the graph has multiple sources/sinks and no explicit
-    endpoints were supplied.
-    """
 
+def forward_reachable(obj, start) -> set:
+    """F(u): nodes forward-reachable from start, including start."""
+
+    g = _graph_of(obj)
+    nodes = set(g.get_all_nodes())
+    if start not in nodes:
+        return set()
+    seen = {start}
+    stack = [start]
+    while stack:
+        u = stack.pop()
+        for v in g.out_neighbours(u):
+            if v in nodes and v not in seen:
+                seen.add(v)
+                stack.append(v)
+    return seen
+
+
+def backward_reachable(obj, end) -> set:
+    """B(v): nodes that can reach end, including end."""
+
+    g = _graph_of(obj)
+    nodes = set(g.get_all_nodes())
+    if end not in nodes:
+        return set()
+    seen = {end}
+    stack = [end]
+    while stack:
+        u = stack.pop()
+        for v in g.in_neighbours(u):
+            if v in nodes and v not in seen:
+                seen.add(v)
+                stack.append(v)
+    return seen
+
+
+def candidate_region(obj, branch, merge) -> set:
+    """R(u, v) = F(u) intersect B(v) on the expanded DAG."""
+
+    g = _graph_of(obj)
+    nodes = set(g.get_all_nodes())
+    if branch not in nodes or merge not in nodes:
+        return set()
+    return forward_reachable(g, branch) & backward_reachable(g, merge)
+
+
+def candidate_regions(obj) -> list:
+    """Enumerate stable F(u) intersect B(v) regions with nesting and left/right candidates."""
+
+    g = _graph_of(obj)
     nodes = list(g.get_all_nodes())
-    if not nodes:
-        return None
-    sources = [u for u in nodes if g.in_degree(u) == 0]
-    sinks = [u for u in nodes if g.out_degree(u) == 0]
-    if source is None:
-        if len(sources) != 1:
-            return None
-        source = sources[0]
-    if sink is None:
-        if len(sinks) != 1:
-            return None
-        sink = sinks[0]
-    if source == sink:
-        return None
+    layers = getattr(obj, "layers", None)
+    def node_key(u):
+        if layers is not None:
+            rank = None
+            pos = None
+            for idx, layer in enumerate(layers):
+                if u in layer:
+                    rank = idx
+                    pos = layer.index(u)
+                    break
+            return (rank if rank is not None else -1, pos if pos is not None else -1, u)
+        return (0, 0, u)
 
-    cap: Dict[Tuple, int] = {}
-    adj: Dict[Tuple, set] = {}
+    branches = sorted(
+        [u for u in nodes if g.out_degree(u) > 1], key=node_key
+    )
+    merges = sorted([u for u in nodes if g.in_degree(u) > 1], key=node_key)
+    forward_cache = {u: forward_reachable(g, u) for u in branches}
+    backward_cache = {v: backward_reachable(g, v) for v in merges}
+    records = []
+    for u in branches:
+        for v in merges:
+            if u == v or v not in forward_cache[u]:
+                continue
+            region = forward_cache[u] & backward_cache[v]
+            if len(region) < 2:
+                continue
+            region_nodes = sorted(region, key=node_key)
+            left_candidates = []
+            right_candidates = []
+            if layers is not None:
+                for idx, layer in enumerate(layers):
+                    in_layer = [node for node in layer if node in region]
+                    if in_layer:
+                        left_candidates.append(
+                            {"layer": idx, "node": in_layer[0], "position": layer.index(in_layer[0])}
+                        )
+                        right_candidates.append(
+                            {"layer": idx, "node": in_layer[-1], "position": layer.index(in_layer[-1])}
+                        )
+            else:
+                left_candidates.append({"layer": None, "node": region_nodes[0], "position": 0})
+                right_candidates.append({"layer": None, "node": region_nodes[-1], "position": 0})
+            records.append(
+                {
+                    "id": f"{u}->{v}",
+                    "branch": u,
+                    "merge": v,
+                    "nodes": region_nodes,
+                    "node_count": len(region_nodes),
+                    "left_candidates": left_candidates,
+                    "right_candidates": right_candidates,
+                }
+            )
+    region_sets = {record["id"]: set(record["nodes"]) for record in records}
+    for record in records:
+        own = region_sets[record["id"]]
+        record["contains"] = sorted(
+            other["id"]
+            for other in records
+            if other["id"] != record["id"] and region_sets[other["id"]] < own
+        )
+        record["nested_in"] = sorted(
+            other["id"]
+            for other in records
+            if other["id"] != record["id"] and own < region_sets[other["id"]]
+        )
+    records.sort(key=lambda r: (node_key(r["branch"]), node_key(r["merge"])))
+    return records
+
+
+def _fallback_analysis(reason, sources, sinks, region_nodes):
+    return {
+        "paths": None,
+        "partial_paths": [],
+        "candidates": [],
+        "left_path": None,
+        "right_path": None,
+        "status": "no_path",
+        "boundary_fallback_reason": reason,
+        "soft_penalty": 2.0,
+        "source_nodes": list(sources),
+        "sink_nodes": list(sinks),
+        "region": sorted(region_nodes) if region_nodes is not None else None,
+    }
+
+
+def boundary_path_analysis(
+    g,
+    source=None,
+    sink=None,
+    region=None,
+    ordering=None,
+):
+    """Flow-based boundary paths with multi-source/sink, regions, marks and fallback records."""
+
+    g = _graph_of(g)
+    all_nodes = list(g.get_all_nodes())
+    allowed = set(all_nodes)
+    if region is not None:
+        allowed &= set(region)
+    nodes = [u for u in all_nodes if u in allowed]
+    if not nodes:
+        return _fallback_analysis("empty_region", [], [], region if region is not None else [])
+    local_out = {
+        u: [v for v in g.out_neighbours(u) if v in allowed] for u in nodes
+    }
+    local_in = {
+        u: [v for v in g.in_neighbours(u) if v in allowed] for u in nodes
+    }
+    if source is not None:
+        sources = [source] if source in allowed else []
+    else:
+        sources = sorted(
+            [u for u in nodes if not local_in[u] and local_out[u]]
+        )
+    if sink is not None:
+        sinks = [sink] if sink in allowed else []
+    else:
+        sinks = sorted(
+            [u for u in nodes if not local_out[u] and local_in[u]]
+        )
+    if not sources or not sinks:
+        reason = "no_sources" if not sources else "no_sinks"
+        return _fallback_analysis(
+            reason, sources, sinks, region if region is not None else None
+        )
+
+    cap = {}
+    initial = {}
+    adjacency = {}
+
+    def add_arc(u, v, capacity):
+        for key in ((u, v), (v, u)):
+            if key not in cap:
+                cap[key] = 0
+                initial[key] = 0
+                adjacency.setdefault(key[0], set()).add(key[1])
+                adjacency.setdefault(key[1], set()).add(key[0])
+        cap[(u, v)] += capacity
+        initial[(u, v)] += capacity
+
     super_s = ("S",)
     super_t = ("T",)
+    source_set = set(sources)
+    sink_set = set(sinks)
     for u in nodes:
-        capacity = 2 if u in (source, sink) else 1
-        _add_flow_edge(cap, adj, ("in", u), ("out", u), capacity)
+        node_capacity = 2 if (u in source_set or u in sink_set) else 1
+        add_arc(("in", u), ("out", u), node_capacity)
     for u in nodes:
-        for v in g.out_neighbours(u):
-            if v in nodes:
-                _add_flow_edge(cap, adj, ("out", u), ("in", v), 1)
-    _add_flow_edge(cap, adj, super_s, ("in", source), 2)
-    _add_flow_edge(cap, adj, ("out", sink), super_t, 2)
+        for v in local_out[u]:
+            add_arc(("out", u), ("in", v), 1)
+    for s in sources:
+        add_arc(super_s, ("in", s), 2)
+    for t in sinks:
+        add_arc(("out", t), super_t, 2)
 
     flow = 0
     while flow < 2:
@@ -164,59 +336,157 @@ def boundary_paths(
         queue = [super_s]
         while queue and super_t not in parent:
             u = queue.pop(0)
-            for v in adj.get(u, ()):
-                if v not in parent and cap[(u, v)] > 0:
+            for v in sorted(adjacency.get(u, ()), key=str):
+                if v not in parent and cap.get((u, v), 0) > 0:
                     parent[v] = u
                     queue.append(v)
         if super_t not in parent:
             break
-        # Bottleneck is 1 on every augmenting path after the first unit.
+        path_arcs = []
         v = super_t
         while v != super_s:
             u = parent[v]
-            amount = 1 if cap[(u, v)] >= 1 else 0
-            if amount == 0:
-                break
+            path_arcs.append((u, v))
+            v = u
+        bottleneck = min(cap[arc] for arc in path_arcs)
+        amount = min(bottleneck, 2 - flow)
+        for u, v in path_arcs:
             cap[(u, v)] -= amount
             cap[(v, u)] += amount
-            v = u
-        else:
-            flow += 1
-            continue
-        break
-    if flow < 2:
-        return None
+        flow += amount
 
-    # Decompose positive flow into two source-sink paths.
-    remaining: Dict[Tuple, int] = {}
+    if flow == 0:
+        return _fallback_analysis(
+            "no_two_vertex_disjoint_paths",
+            sources,
+            sinks,
+            region if region is not None else None,
+        )
+
+    remaining = {}
     for u in nodes:
-        for v in g.out_neighbours(u):
-            edge = (("out", u), ("in", v))
-            used = cap.get((edge[1], edge[0]), 0) - cap.get(
-                (("out", u), ("in", v)), 0
-            )
-            # initial capacity for each original edge was 1
+        for v in local_out[u]:
+            forward = (("out", u), ("in", v))
+            used = initial.get(forward, 0) - cap.get(forward, 0)
             if used > 0:
                 remaining[(u, v)] = used
-    paths: List[List[vertex_t]] = []
-    for _ in range(2):
-        path = [source]
-        current = source
-        seen = {source}
-        while current != sink:
-            nxt = None
-            for v in g.out_neighbours(current):
-                if remaining.get((current, v), 0) > 0 and v not in seen:
-                    nxt = v
-                    break
-            if nxt is None:
-                return None
+    source_remaining = {}
+    for s in sources:
+        forward = (super_s, ("in", s))
+        source_remaining[s] = initial.get(forward, 0) - cap.get(forward, 0)
+    sink_remaining = {}
+    for t in sinks:
+        forward = (("out", t), super_t)
+        sink_remaining[t] = initial.get(forward, 0) - cap.get(forward, 0)
+
+    def order_value(u):
+        if ordering is None:
+            return u
+        return ordering.get(u, u)
+
+    paths = []
+    for _ in range(flow):
+        available_sources = [
+            s for s in sources if source_remaining.get(s, 0) > 0
+        ]
+        if not available_sources:
+            break
+        available_sources.sort(key=lambda s: (order_value(s), s))
+        start = available_sources[0]
+        source_remaining[start] -= 1
+        path = [start]
+        current = start
+        seen = {start}
+        while not (
+            current in sink_set and sink_remaining.get(current, 0) > 0
+        ):
+            candidates = [
+                v
+                for v in local_out[current]
+                if remaining.get((current, v), 0) > 0 and v not in seen
+            ]
+            if not candidates:
+                break
+            candidates.sort(key=lambda v: (order_value(v), v))
+            nxt = candidates[0]
             remaining[(current, nxt)] -= 1
             path.append(nxt)
-            seen.add(nxt)
             current = nxt
+            seen.add(nxt)
+        if current not in sink_set or sink_remaining.get(current, 0) <= 0:
+            break
+        sink_remaining[current] -= 1
         paths.append(path)
-    return paths
+
+    if len(paths) < flow:
+        return _fallback_analysis(
+            "flow_decomposition_failed",
+            sources,
+            sinks,
+            region if region is not None else None,
+        )
+
+    def path_sort_key(path):
+        values = [order_value(u) for u in path]
+        return (sum(values) / max(1, len(values)), tuple(path))
+
+    paths.sort(key=path_sort_key)
+    candidates = []
+    if len(paths) >= 2:
+        candidates = [
+            {"path": paths[0], "direction": "left"},
+            {"path": paths[1], "direction": "right"},
+        ]
+        status = "two_paths"
+        fallback_reason = None
+        soft_penalty = 0.0
+        left_path = paths[0]
+        right_path = paths[1]
+    elif len(paths) == 1:
+        candidates = [{"path": paths[0], "direction": "only"}]
+        status = "single_path"
+        fallback_reason = "only_one_boundary_path"
+        soft_penalty = 1.0
+        left_path = None
+        right_path = None
+    else:
+        status = "no_path"
+        fallback_reason = "no_two_vertex_disjoint_paths"
+        soft_penalty = 2.0
+        left_path = None
+        right_path = None
+    return {
+        "paths": paths if len(paths) >= 2 else None,
+        "partial_paths": paths,
+        "candidates": candidates,
+        "left_path": left_path,
+        "right_path": right_path,
+        "status": status,
+        "boundary_fallback_reason": fallback_reason,
+        "soft_penalty": soft_penalty,
+        "source_nodes": sources,
+        "sink_nodes": sinks,
+        "region": sorted(region) if region is not None else None,
+    }
+
+
+def boundary_paths(
+    g,
+    source: Optional[vertex_t] = None,
+    sink: Optional[vertex_t] = None,
+    region=None,
+    ordering=None,
+) -> Optional[List[List[vertex_t]]]:
+    """Backward-compatible wrapper returning two boundary paths when available."""
+
+    analysis = boundary_path_analysis(
+        g,
+        source=source,
+        sink=sink,
+        region=region,
+        ordering=ordering,
+    )
+    return analysis["paths"]
 
 
 def layer_capacity_model(
@@ -476,7 +746,12 @@ def solve_fixed_layer_milp(
 
 
 __all__ = [
+    "backward_reachable",
+    "boundary_path_analysis",
     "boundary_paths",
+    "candidate_region",
+    "candidate_regions",
+    "forward_reachable",
     "layer_capacity_model",
     "layer_intervals",
     "min_guaranteed_gap",

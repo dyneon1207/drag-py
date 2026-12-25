@@ -182,7 +182,7 @@ def test_shape_aware_default_target_aspect_ratio():
 
 def test_shape_aware_max_width_scale_caps_expansion():
     options = ShapeAwareLayeringOptions()
-    assert options.max_width_scale == 3.0
+    assert options.max_width_scale == 4.0
 
     layout = SugiyamaLayout(make_graph([(0, 1), (1, 2), (0, 2)]))
     layout.reg_module(ShapeAwareLayering(ShapeAwareLayeringOptions(target_aspect_ratio=1.5)))

@@ -1097,10 +1097,6 @@ class FastAndSimplePositioning(Positioning):
                 y = target - offset
                 ys.append(min(hi, max(lo, y)))
                 weights.append(4.0 if u in real_nodes else 1.0)
-            if len(layer) > 1:
-                # 9.7 优先级3：外侧对象贴住目标椭圆/偏好间距边界
-                ys[0] = lo
-                ys[-1] = hi
             blocks = []
             for y, w in zip(ys, weights):
                 blocks.append([y * w, w, 1])

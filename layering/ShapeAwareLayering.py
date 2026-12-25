@@ -36,7 +36,7 @@ class ShapeAwareLayeringOptions:
     profile_power: float = 1.0
     width_scale: float | None = None
     target_aspect_ratio: float = 1.5
-    max_width_scale: float = 3.0
+    max_width_scale: float = 4.0
     fixed_minimum_height: bool = True
     use_fixed_layer_milp: bool = False
     capacity_width: float | None = None

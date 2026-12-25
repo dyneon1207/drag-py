@@ -409,10 +409,11 @@ class SugiyamaLayout:
             and self.route1_config.canvas.mode == "fixed"
         ):
             return
-        if getattr(self.positioning_module, "target_widths", None):
-            return  # 9.3-9.5 已在定位阶段按目标椭圆宽度分配
         options = getattr(self.layering_module, "options", None)
-        if options is None or options.width_scale is not None:
+        if options is None or getattr(options, "width_scale", None) is not None:
+            return
+        target_aspect_ratio = getattr(options, "target_aspect_ratio", None)
+        if target_aspect_ratio is None:
             return
         if self.size.x <= 0 or self.size.y <= 0:
             return
@@ -425,12 +426,15 @@ class SugiyamaLayout:
         minimum = min(coordinates)
         maximum = max(coordinates)
         content_width = maximum - minimum + 2 * self.attrs.node_size
-        factor = max(1.0, options.target_aspect_ratio * self.size.y / content_width)
+        if content_width <= 0:
+            return
+        factor = max(1.0, target_aspect_ratio * self.size.y / content_width)
         # 长图允许横向间距放大到纵向层间距的 3 倍，仍受 max_width_scale 约束
         spacing_cap = max(1.0, 3 * self.attrs.layer_dist / self.attrs.node_dist)
         factor = min(factor, options.max_width_scale, spacing_cap)
         if factor <= 1.0:
             return
+        original_width = self.size.x
         for node in self.nodes:
             node.pos.x = (node.pos.x - minimum) * factor + self.attrs.node_size
         for path in self.paths:
@@ -452,6 +456,59 @@ class SugiyamaLayout:
                     point.x = center.x + radius * dx / length
                     point.y = center.y + radius * dy / length
         self.size.x = max(self.size.x, content_width * factor)
+        self.width_scaling_diagnostics = {
+            "applied": True,
+            "factor": factor,
+            "target_aspect_ratio": target_aspect_ratio,
+            "original_canvas": {
+                "width": original_width,
+                "height": self.size.y,
+            },
+            "expanded_canvas": {
+                "width": self.size.x,
+                "height": self.size.y,
+            },
+        }
+        canvas_diagnostics = dict(
+            getattr(self.positioning_module, "canvas_diagnostics", {}) or {}
+        )
+        if canvas_diagnostics:
+            canvas_diagnostics["original_canvas"] = (
+                canvas_diagnostics.get("original_canvas")
+                or self.width_scaling_diagnostics["original_canvas"]
+            )
+            canvas_diagnostics["expanded_canvas"] = self.width_scaling_diagnostics[
+                "expanded_canvas"
+            ]
+            canvas_diagnostics["width_expansion_applied"] = True
+            occupied = (
+                (
+                    getattr(
+                        self.positioning_module,
+                        "horizontal_diagnostics",
+                        {},
+                    )
+                    or {}
+                ).get("layer_occupied_widths", [])
+            )
+            if occupied:
+                canvas_diagnostics["width_expansion_trigger_layer"] = max(
+                    range(len(occupied)), key=lambda idx: occupied[idx]
+                )
+            self.positioning_module.canvas_diagnostics = canvas_diagnostics
+        for report in self.route1_components:
+            report["original_canvas"] = (
+                report.get("original_canvas")
+                or self.width_scaling_diagnostics["original_canvas"]
+            )
+            report["expanded_canvas"] = self.width_scaling_diagnostics[
+                "expanded_canvas"
+            ]
+            report["width_expansion_applied"] = True
+            if "width_expansion_trigger_layer" in canvas_diagnostics:
+                report["width_expansion_trigger_layer"] = canvas_diagnostics[
+                    "width_expansion_trigger_layer"
+                ]
 
     def process_subgraph(self, g: Subgraph, start) -> vec2:
         component_start = time.perf_counter()

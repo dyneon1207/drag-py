@@ -19,7 +19,11 @@ from router.SimpleEdgeRouter import SimpleEdgeRouter
 from vec2 import vec2
 from cycle import CycleRemoval, DfsCycleRemoval, RevEdges
 from layering import Layering, LpmLayering, NetworkSimpleLayering
-from crossing import BarycentricHeuristic, CrossingReduction
+from crossing import (
+    BarycentricHeuristic,
+    CrossingReduction,
+    count_hierarchy_crossings,
+)
 from positioning import (
     FastAndSimplePositioning,
     Positioning,
@@ -35,6 +39,7 @@ from .Route1Config import (
     ROUTE1_MODE_STRICT,
 )
 from .Route1Cycle import Route1CycleError, diagnose_cycles
+from .Route1Scoring import objective_submetrics as compute_objective_submetrics
 from .Route1Validation import validate_route1_layout
 from typing import Optional, Sequence, Union
 
@@ -461,6 +466,24 @@ class SugiyamaLayout:
         self.update_reversed_edges(reversed_edges, long_edges)
         # 所有节点添加boxes和nodes属性
         self.update_dummy_nodes()
+        before_order_metrics = {
+            "ordering_crossing_count": count_hierarchy_crossings(h),
+            "dummy_node_count": sum(
+                1 for u in h.graph().get_all_nodes() if h.graph().is_dummy_node(u)
+            ),
+            "layer_count": h.size(),
+            "reversed_edge_count": sum(
+                len(values)
+                for values in reversed_edges.reversed.data.values()
+                if values
+            ),
+            "collapsed_edge_count": sum(
+                len(values)
+                for values in reversed_edges.collapsed.data.values()
+                if values
+            ),
+            "loop_count": len(reversed_edges.loops),
+        }
         # total_elements = sum(len(sublist) for sublist in h.layers)
         # 3-交叉最小化
         self.crossing_module.run(h)
@@ -532,6 +555,10 @@ class SugiyamaLayout:
             report["strict_direction_valid"] = False
             report["acceptance"]["strict_direction"] = False
             report["accepted"] = all(report["acceptance"].values())
+        report["objective_submetrics_before_order"] = before_order_metrics
+        report["objective_submetrics_after_route"] = compute_objective_submetrics(
+            report
+        )
         self.route1_components.append(report)
         return dimensions, cross
 

@@ -1,0 +1,2165 @@
+# comet-execution: managed-run
+change_id: 5ba9052e-0a34-4295-89d0-92853c40fd42
+workflow: full
+language: zh-CN
+phase: archive
+context_compression: off
+build_mode: direct
+build_pause: null
+subagent_dispatch: null
+tdd_mode: direct
+review_mode: standard
+isolation: current
+verify_mode: null
+auto_transition: true
+base_ref: 5e74865875013c2a4faf17240ccb71b2d4109452
+design_doc: docs/openspec/changes/archive/2026-12-25-route1-spec-alignment/design.md
+plan: docs/superpowers/plans/2026-12-25-route1-spec-alignment.md
+verify_result: pass
+verify_failures: 0
+verification_report: docs/superpowers/reports/route1-spec-alignment-verify.md
+branch_status: pending
+created_at: 2026-12-25
+verified_at: 2026-12-25
+archive_confirmation: confirmed
+archived: true
+bound_branch: ljx-test
+run_checkpoint:
+  schema: comet.workflow-run-checkpoint.v2
+  hash: ee26ba5f308a226df7f3590ec154f4b5f93f0d8e7d33162b42a8f7e41fb0a7a8
+  run:
+    protocolVersion: 1
+    schemaVersion: 1
+    runId: route1-spec-alignment
+    revision: 1
+    workflow:
+      id: comet-classic-full
+      version: "2"
+      hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+    definitionHashes:
+      '["comet-classic-full","2"]': 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+    initialStateHash: c56006ef1bd0a56fdab7c1496f98261ab6157d5aa440b6f500005e5bd0c1c0e2
+    input:
+      change: route1-spec-alignment
+      changeDir: docs/openspec/changes/route1-spec-alignment
+      workspaceBaseline:
+        ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+    state:
+      archiveConfirmation: confirmed
+      archived: true
+      autoTransition: true
+      baseRef: 5e74865875013c2a4faf17240ccb71b2d4109452
+      boundBranch: ljx-test
+      branchStatus: pending
+      buildMode: direct
+      buildPause: null
+      checkEpoch: 6
+      classicMigration: null
+      classicProfile: null
+      contextCompression: off
+      createdAt: 2026-12-25
+      designDoc: docs/openspec/changes/archive/2026-12-25-route1-spec-alignment/design.md
+      directOverride: true
+      handoffContext: docs/openspec/changes/archive/2026-12-25-route1-spec-alignment/proposal.md
+      handoffHash: 2e1ad43efbdd48d7ca470d4d88b14e9ef0545f58b77f237ca2deaee5eced0c77
+      isolation: current
+      language: zh-CN
+      phase: archive
+      plan: docs/superpowers/plans/2026-12-25-route1-spec-alignment.md
+      reviewMode: standard
+      subagentDispatch: null
+      tddMode: direct
+      verificationReport: docs/superpowers/reports/route1-spec-alignment-verify.md
+      verifiedAt: 2026-12-25
+      verifyFailures: 0
+      verifyMode: null
+      verifyResult: pass
+      workflow: full
+    status: running
+    sequence: 20
+    actions:
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-815f19f2a5f7550907406e0d2cae3675d3568c3d6aba6243afdff65b40a56c5c
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-spec-alignment:1
+        input:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs: {}
+        inputHash: 88242f364628483ca1643893c84df542199081ca1f783799ba3f97e6652f7802
+        outcome:
+          actionId: route1-spec-alignment:1
+          attempt: 1
+          claimToken: portable-815f19f2a5f7550907406e0d2cae3675d3568c3d6aba6243afdff65b40a56c5c
+          inputHash: 88242f364628483ca1643893c84df542199081ca1f783799ba3f97e6652f7802
+          outcomeId: b81387b9-86b3-465a-9d88-dc55434271f2
+          output:
+            event: open-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 7ff8afe4174ccefb34274586b11c1102bfd995d4f4ef6b19685753e9709d30b1
+            outcomeId: b81387b9-86b3-465a-9d88-dc55434271f2
+        reconciliations: []
+        ref: comet-open
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-spec-alignment
+        status: succeeded
+        stepId: full.open
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-open-revalidate
+          token: portable-cef5e93a57660e4e8b6e15593c40c086a2b0d46d32b65d1a9a11688910025f70
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-spec-alignment:4
+        input:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs: {}
+        inputHash: 436f86eaedd65c591432e1469b60a34e315f4589db7bacb73d872f580a58d684
+        outcome:
+          actionId: route1-spec-alignment:4
+          attempt: 1
+          claimToken: portable-cef5e93a57660e4e8b6e15593c40c086a2b0d46d32b65d1a9a11688910025f70
+          inputHash: 436f86eaedd65c591432e1469b60a34e315f4589db7bacb73d872f580a58d684
+          outcomeId: route1-spec-alignment:4:1:executor-result
+          output:
+            contentHash: 436f86eaedd65c591432e1469b60a34e315f4589db7bacb73d872f580a58d684
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: f00540b8f787ac5402f7d68fcb8a389becc8213fa04c4f02688d3b81495c6415
+            outcomeId: route1-spec-alignment:4:1:executor-result
+        reconciliations: []
+        ref: classic-open-revalidate
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-spec-alignment
+        status: succeeded
+        stepId: full.open.revalidate
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-383f4e7d5b25d52a9110e65a60e391bfa492e6a024b710fb92600158a77d9b43
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-spec-alignment:5
+        input:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs: {}
+        inputHash: 2e1ad43efbdd48d7ca470d4d88b14e9ef0545f58b77f237ca2deaee5eced0c77
+        outcome:
+          actionId: route1-spec-alignment:5
+          attempt: 1
+          claimToken: portable-383f4e7d5b25d52a9110e65a60e391bfa492e6a024b710fb92600158a77d9b43
+          inputHash: 2e1ad43efbdd48d7ca470d4d88b14e9ef0545f58b77f237ca2deaee5eced0c77
+          outcomeId: 42e1b92b-5bf0-4cde-b557-74bee2a7bff2
+          output:
+            handoffContext: docs/openspec/changes/route1-spec-alignment/proposal.md
+            handoffHash: 2e1ad43efbdd48d7ca470d4d88b14e9ef0545f58b77f237ca2deaee5eced0c77
+            proposal: 统一路线1研究方案与开发方案的口径，仅修改文档不改代码。采用端点保护区：多个进风/回风分别固定同层，端点层按R_k保证空间并单独记录端点容量，内部层保留超限硬约束；含环输入拒绝按路线1验收，自动去环仅为显式诊断模式；评测固定图幅，自适应宽度仅用于出图并保留扩宽前失败记录；多连通分量使用全局图幅/层坐标；统一词典序为目标（硬约束、间距不足、实际交叉与穿透、轮廓与边界连续性、虚拟链平滑、偏好间距、反向边/虚拟节点/等距偏离）；椭圆为目标上限不强制填满；横向阶段不改层内排序；默认h=h_min且从最长路径出发；D_k初筛、R_k精确校验，修正8.8流水线；多源多汇用超级源汇或局部区域，无候选时软惩罚；标签真实测量为验收前提，未实现标注未验证；修正D_k空层公式和A.10恒真条件，孤立节点不参与端点对齐；统一失败记录并重写开发状态表。无Spec
+              Patch，纯文档变更。
+            requirementsEvidence:
+              ref: docs/openspec/changes/route1-spec-alignment
+            sourceEvidence:
+              ref: docs/openspec/changes/route1-spec-alignment
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 7c4e40e285c9409f076162d3b667bb9ad2024fd225d80813f428859b2cd0df03
+            outcomeId: 42e1b92b-5bf0-4cde-b557-74bee2a7bff2
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-spec-alignment
+        status: succeeded
+        stepId: full.design.handoff
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-a9604908372b20e9cedefae4aa76260741be6e5e7928f7e147ff760bf9a4b448
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-spec-alignment:7
+        input:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs: {}
+        inputHash: 74019b8fec0383cea6c7750f8016f0ac1610ab9ee948f1c3f517c1a3dedfaa0f
+        outcome:
+          actionId: route1-spec-alignment:7
+          attempt: 1
+          claimToken: portable-a9604908372b20e9cedefae4aa76260741be6e5e7928f7e147ff760bf9a4b448
+          inputHash: 74019b8fec0383cea6c7750f8016f0ac1610ab9ee948f1c3f517c1a3dedfaa0f
+          outcomeId: 9c2edd1b-ceb2-4c71-93e5-db3a4bb96a97
+          output:
+            designDoc: docs/openspec/changes/route1-spec-alignment/design.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 2a344613788358701d8f71016b0b5efae360133ecef759ada988442246ad094a
+            outcomeId: 9c2edd1b-ceb2-4c71-93e5-db3a4bb96a97
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-spec-alignment
+        status: succeeded
+        stepId: full.design.document
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-00620716fd85565b845e7351d33b52e3d20249b5d80adf7a1712e6110ea38beb
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-spec-alignment:9
+        input:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs: {}
+        inputHash: 701437a477299a629ea915962cbbe24eb2e683a95a0f3509cc615e14827cff16
+        outcome:
+          actionId: route1-spec-alignment:9
+          attempt: 1
+          claimToken: portable-00620716fd85565b845e7351d33b52e3d20249b5d80adf7a1712e6110ea38beb
+          inputHash: 701437a477299a629ea915962cbbe24eb2e683a95a0f3509cc615e14827cff16
+          outcomeId: b932011f-3a28-4ee6-b473-e3291f12628c
+          output:
+            boundBranch: ljx-test
+            buildMode: direct
+            directOverride: true
+            isolation: current
+            reviewMode: standard
+            subagentDispatch: null
+            tddMode: direct
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 9598931baf656e84bfbd0690d14508e687cad98104d1797ff9463c2d5db46dfa
+            outcomeId: b932011f-3a28-4ee6-b473-e3291f12628c
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-spec-alignment
+        status: succeeded
+        stepId: full.build.configure
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-c5d1bc46245cdbb8e0520cfe158040c8e0ad99fe8254f489b368b40f93a1acb8
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-spec-alignment:11
+        input:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs: {}
+        inputHash: 168acf1fef2effb7a451188575de525376a10c9b4f59c5c92eb4e9a6889b9940
+        outcome:
+          actionId: route1-spec-alignment:11
+          attempt: 1
+          claimToken: portable-c5d1bc46245cdbb8e0520cfe158040c8e0ad99fe8254f489b368b40f93a1acb8
+          inputHash: 168acf1fef2effb7a451188575de525376a10c9b4f59c5c92eb4e9a6889b9940
+          outcomeId: 322d8b37-1344-4ef5-95b6-45cc86692ce3
+          output:
+            designEvidence:
+              contentHash: 74019b8fec0383cea6c7750f8016f0ac1610ab9ee948f1c3f517c1a3dedfaa0f
+              ref: docs/openspec/changes/route1-spec-alignment/design.md
+            plan: docs/superpowers/plans/2026-12-25-route1-spec-alignment.md
+            planEvidence:
+              contentHash: 168acf1fef2effb7a451188575de525376a10c9b4f59c5c92eb4e9a6889b9940
+              ref: docs/superpowers/plans/2026-12-25-route1-spec-alignment.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 6bebe836c356f1a940f423de0958a104c0acfc1f912b689c11e32c11879760ea
+            outcomeId: 322d8b37-1344-4ef5-95b6-45cc86692ce3
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-spec-alignment
+        status: succeeded
+        stepId: full.build.plan
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: classic-builder/route1-spec-alignment:13/1
+          token: portable-5482a8541a951ba23273158782569ac65c286af67544cd20c9446d6674618315
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-spec-alignment:13
+        input:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs: {}
+        inputHash: ddfd37d5e4b5e079f9d070d6e7ede029241d80a0f47ff3dfba9590a7381e5314
+        outcome:
+          actionId: route1-spec-alignment:13
+          attempt: 1
+          claimToken: portable-5482a8541a951ba23273158782569ac65c286af67544cd20c9446d6674618315
+          inputHash: ddfd37d5e4b5e079f9d070d6e7ede029241d80a0f47ff3dfba9590a7381e5314
+          outcomeId: 748cc07e-29e4-43a4-ba2f-7a1dedee1afd
+          output:
+            checks:
+              - name: 文档关键词与口径交叉核对
+                note: python 正则检查 docs/研究方案-路线1.md 与
+                  docs/开发方案-路线1.md：端点保护区、含环诊断、原始/扩宽图幅、全局图幅、唯一词典序、自然留白、横向不改排序、h_min、D_k
+                  初筛/R_k 精确、多源多汇无候选、真实标签测量、max(0,n_k-1)、孤立节点、验收输出字段全部匹配，无缺失。
+                result: passed
+              - name: git diff --check
+                note: 退出码 0；仅有既有 CRLF 换行警告，无空白错误。
+                result: passed
+              - name: pixi run test
+                note: 最终复核后退出码 0；92 passed, 2 skipped, 3 warnings in 1.28s。
+                result: passed
+              - name: D1-D12 文档交叉复核
+                note: 对两份文档按 design.md D1-D12 复核，修复旧约束优先级列表、去环前置表述、端点椭圆范围、留白截断、横向居中规则、D12
+                  字段和状态表准确性后，未发现剩余冲突；未审 draw/router 等非本次文档范围代码。
+                result: passed
+            event: build-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 7e9438c50ca6dcd41ec2b825ae5de3dab71ee590eb0c90dade45bb9fb940a6ba
+            outcomeId: 748cc07e-29e4-43a4-ba2f-7a1dedee1afd
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-spec-alignment
+        status: succeeded
+        stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-dbcd6fad94701064a56b018a59bfeca90683d42df2074ec6023316058e00e378
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-spec-alignment:14
+        input:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs: {}
+        inputHash: f69b1eba1b2df0d7163f7d4cc5965d7423e02a06ed5ce28a110b1b7c32259614
+        outcome:
+          actionId: route1-spec-alignment:14
+          attempt: 1
+          claimToken: portable-dbcd6fad94701064a56b018a59bfeca90683d42df2074ec6023316058e00e378
+          inputHash: f69b1eba1b2df0d7163f7d4cc5965d7423e02a06ed5ce28a110b1b7c32259614
+          outcomeId: 7c1217f0-52b9-48e6-888c-f51c174a2b51
+          output:
+            checks:
+              - name: 文档关键词与口径交叉核对
+                note: python 正则检查 docs/研究方案-路线1.md 与
+                  docs/开发方案-路线1.md：端点保护区、含环诊断、原始/扩宽图幅、全局图幅、唯一词典序、自然留白、横向不改排序、h_min、D_k
+                  初筛/R_k 精确、多源多汇无候选、真实标签测量、max(0,n_k-1)、孤立节点、验收输出字段全部匹配，无缺失。
+                result: passed
+              - name: 独立最终集成审查
+                note: 两轮独立 reviewer 对照 D1-D12 复核最终 diff；Important/Minor 问题均已修复，复核结论：修复已覆盖，未发现未解决
+                  Critical/Important。
+                result: passed
+              - name: git diff --check
+                note: 退出码 0；仅有既有 CRLF 换行警告，无空白错误。
+                result: passed
+              - name: pixi run test
+                note: 最终复核后退出码 0；92 passed, 2 skipped, 3 warnings in 1.32s。
+                result: passed
+            event: verification-ready
+            verificationReport: docs/superpowers/reports/route1-spec-alignment-verify.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: e61fa56618d82687f51b41187d5ec6d4fcd29e09e491760bbd0464ed4c3b4d1f
+            outcomeId: 7c1217f0-52b9-48e6-888c-f51c174a2b51
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-spec-alignment
+        status: succeeded
+        stepId: full.verify.run
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-e4c417aae5005ca515bcab13f378fefbee304d45509a08e6c77deceb84f6ebcc
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-spec-alignment:16
+        input:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs: {}
+        inputHash: 00e73131a2ea0e8721b25f7a28af939816177126d3147206bfd217e9f6700af1
+        outcome:
+          actionId: route1-spec-alignment:16
+          attempt: 1
+          claimToken: portable-e4c417aae5005ca515bcab13f378fefbee304d45509a08e6c77deceb84f6ebcc
+          inputHash: 00e73131a2ea0e8721b25f7a28af939816177126d3147206bfd217e9f6700af1
+          outcomeId: 19d586ad-fd04-493e-85e3-db5d0ddce016
+          output:
+            summary: 统一 docs/研究方案-路线1.md 与 docs/开发方案-路线1.md 对设计 D1-D12 的口径，仅文档变更，不改 Python
+              代码；验证通过（16/16 任务，pixi run test 92 passed / 2
+              skipped）。归档影响：两份文档、OpenSpec change 归档、计划与验证报告；工作树中
+              .gitignore、AGENTS.md、.claude/、.comet/、out_instr.json
+              等为无关或流程文件需单独核对保留。
+            targetBranch: ljx-test
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 8fe715823678662bb343aced4129ff0b97c5a6f63c96a84247c5e1831246db5d
+            outcomeId: 19d586ad-fd04-493e-85e3-db5d0ddce016
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-spec-alignment
+        status: succeeded
+        stepId: full.archive.prepare
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-archive-preflight
+          token: portable-b6729c31176b90dfa325f94e5b635a1e60cee53c9a59d9e1d7f8decf2757e5bb
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-spec-alignment:18
+        input:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs: {}
+        inputHash: bd2f218f6915069d6d33d5cdbe36587c343c290bc0914d445708d1244b07a3a5
+        outcome:
+          actionId: route1-spec-alignment:18
+          attempt: 1
+          claimToken: portable-b6729c31176b90dfa325f94e5b635a1e60cee53c9a59d9e1d7f8decf2757e5bb
+          inputHash: bd2f218f6915069d6d33d5cdbe36587c343c290bc0914d445708d1244b07a3a5
+          outcomeId: feb070d3-c901-4200-a01a-51c91eda8f69
+          output:
+            baseCommit: 5e74865875013c2a4faf17240ccb71b2d4109452
+            deliveryAction: local
+            deliveryPaths:
+              - .comet-decide-archive.json
+              - .comet-guard-archive.json
+              - .comet-next.json
+              - out_instr.json
+            targetBranch: ljx-test
+            verifiedBranch: ljx-test
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 4772b59d04ad89ebbb4b781e4598cf287ade8f469c8cf75fca68a2aa48ab10da
+            outcomeId: feb070d3-c901-4200-a01a-51c91eda8f69
+        reconciliations: []
+        ref: classic-archive-preflight
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-spec-alignment
+        status: succeeded
+        stepId: full.archive.preflight
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-archive
+          token: portable-4f4e7a4c913c22301f8b1995b490a13f90717e8d358e2eb9c15b15d07b18b5cd
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-spec-alignment:19
+        input:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs: {}
+        inputHash: f190c83c1ff022b1226e274e1492b18d8da2ad3202b46c6d3a7735b188d88f7d
+        outcome:
+          actionId: route1-spec-alignment:19
+          artifacts: []
+          attempt: 1
+          claimToken: portable-4f4e7a4c913c22301f8b1995b490a13f90717e8d358e2eb9c15b15d07b18b5cd
+          inputHash: f190c83c1ff022b1226e274e1492b18d8da2ad3202b46c6d3a7735b188d88f7d
+          outcomeId: 4fb97321-d776-4b4c-abec-a97d3edae7dd
+          output:
+            archiveDirectory: docs/openspec/changes/archive/2026-12-25-route1-spec-alignment
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: b9e3427237d77389a54c58178dd7be6bd780ad981d8602504176adf4f9c91de9
+            outcomeId: 4fb97321-d776-4b4c-abec-a97d3edae7dd
+        reconciliations: []
+        ref: classic-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-spec-alignment
+        status: succeeded
+        stepId: full.archive.execute
+        type: call_tool
+      - attempt: 1
+        id: route1-spec-alignment:20
+        input:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs: {}
+        inputHash: 3767c665d491acddcd21ba3870a3568883f53f46ea36f095e6ed9765b8d9e118
+        protocolVersion: 1
+        receipts: []
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-spec-alignment
+        status: pending
+        stepId: full.archive.deliver
+        type: invoke_skill
+    actionContexts:
+      route1-spec-alignment:1:
+        results: {}
+        sequence: 1
+      route1-spec-alignment:11:
+        results: {}
+        sequence: 11
+      route1-spec-alignment:13:
+        results: {}
+        sequence: 13
+      route1-spec-alignment:14:
+        results: {}
+        sequence: 14
+      route1-spec-alignment:16:
+        results: {}
+        sequence: 16
+      route1-spec-alignment:18:
+        results: {}
+        sequence: 18
+      route1-spec-alignment:19:
+        results: {}
+        sequence: 19
+      route1-spec-alignment:20:
+        results: {}
+        sequence: 20
+      route1-spec-alignment:4:
+        results: {}
+        sequence: 4
+      route1-spec-alignment:5:
+        results: {}
+        sequence: 5
+      route1-spec-alignment:7:
+        results: {}
+        sequence: 7
+      route1-spec-alignment:9:
+        results: {}
+        sequence: 9
+    waits:
+      - id: route1-spec-alignment:3
+        stepId: full.open.confirm
+        sequence: 3
+        status: resolved
+        proposal:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.evidence:
+              contentHash: 88242f364628483ca1643893c84df542199081ca1f783799ba3f97e6652f7802
+              ref: docs/openspec/changes/route1-spec-alignment
+        proposalHash: f3345dc5f0fb8f70942dca2b482018ee183517cf14e2b2327bc1f88c8ed97978
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: classic-open-88242f364628483ca1643893c84df542199081ca1f783799ba3f97e6652f7802
+          choice: approved
+          proposalHash: f3345dc5f0fb8f70942dca2b482018ee183517cf14e2b2327bc1f88c8ed97978
+      - id: route1-spec-alignment:6
+        stepId: full.design.confirm
+        sequence: 6
+        status: resolved
+        proposal:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs:
+            full.design.handoff:
+              handoffContext: docs/openspec/changes/route1-spec-alignment/proposal.md
+              handoffHash: 2e1ad43efbdd48d7ca470d4d88b14e9ef0545f58b77f237ca2deaee5eced0c77
+              proposal: 统一路线1研究方案与开发方案的口径，仅修改文档不改代码。采用端点保护区：多个进风/回风分别固定同层，端点层按R_k保证空间并单独记录端点容量，内部层保留超限硬约束；含环输入拒绝按路线1验收，自动去环仅为显式诊断模式；评测固定图幅，自适应宽度仅用于出图并保留扩宽前失败记录；多连通分量使用全局图幅/层坐标；统一词典序为目标（硬约束、间距不足、实际交叉与穿透、轮廓与边界连续性、虚拟链平滑、偏好间距、反向边/虚拟节点/等距偏离）；椭圆为目标上限不强制填满；横向阶段不改层内排序；默认h=h_min且从最长路径出发；D_k初筛、R_k精确校验，修正8.8流水线；多源多汇用超级源汇或局部区域，无候选时软惩罚；标签真实测量为验收前提，未实现标注未验证；修正D_k空层公式和A.10恒真条件，孤立节点不参与端点对齐；统一失败记录并重写开发状态表。无Spec
+                Patch，纯文档变更。
+              requirementsEvidence:
+                ref: docs/openspec/changes/route1-spec-alignment
+              sourceEvidence:
+                ref: docs/openspec/changes/route1-spec-alignment
+        proposalHash: a4ddcfbd585cd4aabdd84d630c72f48a25db0528e508bad3d2542822ecd4c362
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: classic-design-a4ddcfbd585cd4aabdd84d630c72f48a25db0528e508bad3d2542822ecd4c362-approved
+          choice: approved
+          proposalHash: a4ddcfbd585cd4aabdd84d630c72f48a25db0528e508bad3d2542822ecd4c362
+      - id: route1-spec-alignment:10
+        stepId: full.build.confirm
+        sequence: 10
+        status: resolved
+        proposal:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs:
+            full.build.configure:
+              boundBranch: ljx-test
+              buildMode: direct
+              directOverride: true
+              isolation: current
+              reviewMode: standard
+              subagentDispatch: null
+              tddMode: direct
+        proposalHash: 4ef08d1e862800633144aec0645b883e154d721dac7b3a763e8285cdc712b5a1
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: 5c82b0e4-4685-413d-9c33-8aa0c9cb6af9
+          choice: approved
+          proposalHash: 4ef08d1e862800633144aec0645b883e154d721dac7b3a763e8285cdc712b5a1
+      - id: route1-spec-alignment:17
+        stepId: full.archive.confirm
+        sequence: 17
+        status: resolved
+        proposal:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs:
+            full.archive.prepare:
+              summary: 统一 docs/研究方案-路线1.md 与 docs/开发方案-路线1.md 对设计 D1-D12 的口径，仅文档变更，不改 Python
+                代码；验证通过（16/16 任务，pixi run test 92 passed / 2
+                skipped）。归档影响：两份文档、OpenSpec change 归档、计划与验证报告；工作树中
+                .gitignore、AGENTS.md、.claude/、.comet/、out_instr.json
+                等为无关或流程文件需单独核对保留。
+              targetBranch: ljx-test
+        proposalHash: b2417c33ccdfd65483260b2d382c914cbcecba4daee348aa31aded13a3cdb85c
+        choices:
+          - local
+          - push
+          - pr
+          - reverify
+          - later
+        results: {}
+        decision:
+          id: classic-archive-b2417c33ccdfd65483260b2d382c914cbcecba4daee348aa31aded13a3cdb85c-local
+          choice: local
+          proposalHash: b2417c33ccdfd65483260b2d382c914cbcecba4daee348aa31aded13a3cdb85c
+    evidenceWaits:
+      - id: route1-spec-alignment:2
+        stepId: full.open.evidence
+        sequence: 2
+        kind: classic-open-artifacts
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/openspec/changes/route1-spec-alignment
+          contentHash: 88242f364628483ca1643893c84df542199081ca1f783799ba3f97e6652f7802
+          submissionId: 16a7bc87-e35b-4808-945d-6a3773cc825f
+      - id: route1-spec-alignment:8
+        stepId: full.design.evidence
+        sequence: 8
+        kind: classic-design-document
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/openspec/changes/route1-spec-alignment/design.md
+          contentHash: 74019b8fec0383cea6c7750f8016f0ac1610ab9ee948f1c3f517c1a3dedfaa0f
+          submissionId: d74309a5-7c7b-466a-a58d-9e6169894de9
+      - id: route1-spec-alignment:12
+        stepId: full.build.plan.evidence
+        sequence: 12
+        kind: classic-build-plan
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/plans/2026-12-25-route1-spec-alignment.md
+          contentHash: 168acf1fef2effb7a451188575de525376a10c9b4f59c5c92eb4e9a6889b9940
+          submissionId: 1f3c28ae-2a24-4912-a9f3-dd410b33c520
+      - id: route1-spec-alignment:15
+        stepId: full.verify.report.evidence
+        sequence: 15
+        kind: classic-verification-report
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/reports/route1-spec-alignment-verify.md
+          contentHash: f69b1eba1b2df0d7163f7d4cc5965d7423e02a06ed5ce28a110b1b7c32259614
+          submissionId: 64aa9bb1-5529-4e6b-8c70-ac80927cbbd2
+    ready: []
+    joins: {}
+    outputs: {}
+    children: []
+    lineage: []
+  sourceRevision: 31
+  sourceHash: 582646b3bf7754a50a68a01bdd5bacb074083ffc387f1f38719f3aa5f6f3aab6
+  pool:
+    version: 3
+    values:
+      - event: open-complete
+      - choice: approved
+        proposal:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.evidence:
+              contentHash: 88242f364628483ca1643893c84df542199081ca1f783799ba3f97e6652f7802
+              ref: docs/openspec/changes/route1-spec-alignment
+      - contentHash: 88242f364628483ca1643893c84df542199081ca1f783799ba3f97e6652f7802
+        ref: docs/openspec/changes/route1-spec-alignment
+      - contentHash: 436f86eaedd65c591432e1469b60a34e315f4589db7bacb73d872f580a58d684
+      - choice: approved
+        proposal:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs:
+            full.design.handoff:
+              handoffContext: docs/openspec/changes/route1-spec-alignment/proposal.md
+              handoffHash: 2e1ad43efbdd48d7ca470d4d88b14e9ef0545f58b77f237ca2deaee5eced0c77
+              proposal: 统一路线1研究方案与开发方案的口径，仅修改文档不改代码。采用端点保护区：多个进风/回风分别固定同层，端点层按R_k保证空间并单独记录端点容量，内部层保留超限硬约束；含环输入拒绝按路线1验收，自动去环仅为显式诊断模式；评测固定图幅，自适应宽度仅用于出图并保留扩宽前失败记录；多连通分量使用全局图幅/层坐标；统一词典序为目标（硬约束、间距不足、实际交叉与穿透、轮廓与边界连续性、虚拟链平滑、偏好间距、反向边/虚拟节点/等距偏离）；椭圆为目标上限不强制填满；横向阶段不改层内排序；默认h=h_min且从最长路径出发；D_k初筛、R_k精确校验，修正8.8流水线；多源多汇用超级源汇或局部区域，无候选时软惩罚；标签真实测量为验收前提，未实现标注未验证；修正D_k空层公式和A.10恒真条件，孤立节点不参与端点对齐；统一失败记录并重写开发状态表。无Spec
+                Patch，纯文档变更。
+              requirementsEvidence:
+                ref: docs/openspec/changes/route1-spec-alignment
+              sourceEvidence:
+                ref: docs/openspec/changes/route1-spec-alignment
+      - handoffContext: docs/openspec/changes/route1-spec-alignment/proposal.md
+        handoffHash: 2e1ad43efbdd48d7ca470d4d88b14e9ef0545f58b77f237ca2deaee5eced0c77
+        proposal: 统一路线1研究方案与开发方案的口径，仅修改文档不改代码。采用端点保护区：多个进风/回风分别固定同层，端点层按R_k保证空间并单独记录端点容量，内部层保留超限硬约束；含环输入拒绝按路线1验收，自动去环仅为显式诊断模式；评测固定图幅，自适应宽度仅用于出图并保留扩宽前失败记录；多连通分量使用全局图幅/层坐标；统一词典序为目标（硬约束、间距不足、实际交叉与穿透、轮廓与边界连续性、虚拟链平滑、偏好间距、反向边/虚拟节点/等距偏离）；椭圆为目标上限不强制填满；横向阶段不改层内排序；默认h=h_min且从最长路径出发；D_k初筛、R_k精确校验，修正8.8流水线；多源多汇用超级源汇或局部区域，无候选时软惩罚；标签真实测量为验收前提，未实现标注未验证；修正D_k空层公式和A.10恒真条件，孤立节点不参与端点对齐；统一失败记录并重写开发状态表。无Spec
+          Patch，纯文档变更。
+        requirementsEvidence:
+          ref: docs/openspec/changes/route1-spec-alignment
+        sourceEvidence:
+          ref: docs/openspec/changes/route1-spec-alignment
+      - designDoc: docs/openspec/changes/route1-spec-alignment/design.md
+      - contentHash: 74019b8fec0383cea6c7750f8016f0ac1610ab9ee948f1c3f517c1a3dedfaa0f
+        ref: docs/openspec/changes/route1-spec-alignment/design.md
+      - boundBranch: ljx-test
+        buildMode: direct
+        directOverride: true
+        isolation: current
+        reviewMode: standard
+        subagentDispatch: null
+        tddMode: direct
+      - choice: approved
+        proposal:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs:
+            full.build.configure:
+              boundBranch: ljx-test
+              buildMode: direct
+              directOverride: true
+              isolation: current
+              reviewMode: standard
+              subagentDispatch: null
+              tddMode: direct
+      - designEvidence:
+          contentHash: 74019b8fec0383cea6c7750f8016f0ac1610ab9ee948f1c3f517c1a3dedfaa0f
+          ref: docs/openspec/changes/route1-spec-alignment/design.md
+        plan: docs/superpowers/plans/2026-12-25-route1-spec-alignment.md
+        planEvidence:
+          contentHash: 168acf1fef2effb7a451188575de525376a10c9b4f59c5c92eb4e9a6889b9940
+          ref: docs/superpowers/plans/2026-12-25-route1-spec-alignment.md
+      - contentHash: 168acf1fef2effb7a451188575de525376a10c9b4f59c5c92eb4e9a6889b9940
+        ref: docs/superpowers/plans/2026-12-25-route1-spec-alignment.md
+      - checks:
+          - name: 文档关键词与口径交叉核对
+            note: python 正则检查 docs/研究方案-路线1.md 与
+              docs/开发方案-路线1.md：端点保护区、含环诊断、原始/扩宽图幅、全局图幅、唯一词典序、自然留白、横向不改排序、h_min、D_k
+              初筛/R_k 精确、多源多汇无候选、真实标签测量、max(0,n_k-1)、孤立节点、验收输出字段全部匹配，无缺失。
+            result: passed
+          - name: git diff --check
+            note: 退出码 0；仅有既有 CRLF 换行警告，无空白错误。
+            result: passed
+          - name: pixi run test
+            note: 最终复核后退出码 0；92 passed, 2 skipped, 3 warnings in 1.28s。
+            result: passed
+          - name: D1-D12 文档交叉复核
+            note: 对两份文档按 design.md D1-D12 复核，修复旧约束优先级列表、去环前置表述、端点椭圆范围、留白截断、横向居中规则、D12
+              字段和状态表准确性后，未发现剩余冲突；未审 draw/router 等非本次文档范围代码。
+            result: passed
+        event: build-complete
+      - contentHash: f69b1eba1b2df0d7163f7d4cc5965d7423e02a06ed5ce28a110b1b7c32259614
+        ref: docs/superpowers/reports/route1-spec-alignment-verify.md
+      - checks:
+          - name: 文档关键词与口径交叉核对
+            note: python 正则检查 docs/研究方案-路线1.md 与
+              docs/开发方案-路线1.md：端点保护区、含环诊断、原始/扩宽图幅、全局图幅、唯一词典序、自然留白、横向不改排序、h_min、D_k
+              初筛/R_k 精确、多源多汇无候选、真实标签测量、max(0,n_k-1)、孤立节点、验收输出字段全部匹配，无缺失。
+            result: passed
+          - name: 独立最终集成审查
+            note: 两轮独立 reviewer 对照 D1-D12 复核最终 diff；Important/Minor 问题均已修复，复核结论：修复已覆盖，未发现未解决
+              Critical/Important。
+            result: passed
+          - name: git diff --check
+            note: 退出码 0；仅有既有 CRLF 换行警告，无空白错误。
+            result: passed
+          - name: pixi run test
+            note: 最终复核后退出码 0；92 passed, 2 skipped, 3 warnings in 1.32s。
+            result: passed
+        event: verification-ready
+        verificationReport: docs/superpowers/reports/route1-spec-alignment-verify.md
+      - choice: local
+        proposal:
+          input:
+            change: route1-spec-alignment
+            changeDir: docs/openspec/changes/route1-spec-alignment
+            workspaceBaseline:
+              ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+          outputs:
+            full.archive.prepare:
+              summary: 统一 docs/研究方案-路线1.md 与 docs/开发方案-路线1.md 对设计 D1-D12 的口径，仅文档变更，不改 Python
+                代码；验证通过（16/16 任务，pixi run test 92 passed / 2
+                skipped）。归档影响：两份文档、OpenSpec change 归档、计划与验证报告；工作树中
+                .gitignore、AGENTS.md、.claude/、.comet/、out_instr.json
+                等为无关或流程文件需单独核对保留。
+              targetBranch: ljx-test
+      - summary: 统一 docs/研究方案-路线1.md 与 docs/开发方案-路线1.md 对设计 D1-D12 的口径，仅文档变更，不改 Python
+          代码；验证通过（16/16 任务，pixi run test 92 passed / 2
+          skipped）。归档影响：两份文档、OpenSpec change 归档、计划与验证报告；工作树中
+          .gitignore、AGENTS.md、.claude/、.comet/、out_instr.json 等为无关或流程文件需单独核对保留。
+        targetBranch: ljx-test
+      - baseCommit: 5e74865875013c2a4faf17240ccb71b2d4109452
+        deliveryAction: local
+        deliveryPaths:
+          - .comet-decide-archive.json
+          - .comet-guard-archive.json
+          - .comet-next.json
+          - out_instr.json
+        targetBranch: ljx-test
+        verifiedBranch: ljx-test
+      - archiveDirectory: docs/openspec/changes/archive/2026-12-25-route1-spec-alignment
+      - sequence: 9
+        value:
+          boundBranch: ljx-test
+          buildMode: direct
+          directOverride: true
+          isolation: current
+          reviewMode: standard
+          subagentDispatch: null
+          tddMode: direct
+      - sequence: 10
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: route1-spec-alignment
+              changeDir: docs/openspec/changes/route1-spec-alignment
+              workspaceBaseline:
+                ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+            outputs:
+              full.build.configure:
+                boundBranch: ljx-test
+                buildMode: direct
+                directOverride: true
+                isolation: current
+                reviewMode: standard
+                subagentDispatch: null
+                tddMode: direct
+      - sequence: 6
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: route1-spec-alignment
+              changeDir: docs/openspec/changes/route1-spec-alignment
+              workspaceBaseline:
+                ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+            outputs:
+              full.design.handoff:
+                handoffContext: docs/openspec/changes/route1-spec-alignment/proposal.md
+                handoffHash: 2e1ad43efbdd48d7ca470d4d88b14e9ef0545f58b77f237ca2deaee5eced0c77
+                proposal: 统一路线1研究方案与开发方案的口径，仅修改文档不改代码。采用端点保护区：多个进风/回风分别固定同层，端点层按R_k保证空间并单独记录端点容量，内部层保留超限硬约束；含环输入拒绝按路线1验收，自动去环仅为显式诊断模式；评测固定图幅，自适应宽度仅用于出图并保留扩宽前失败记录；多连通分量使用全局图幅/层坐标；统一词典序为目标（硬约束、间距不足、实际交叉与穿透、轮廓与边界连续性、虚拟链平滑、偏好间距、反向边/虚拟节点/等距偏离）；椭圆为目标上限不强制填满；横向阶段不改层内排序；默认h=h_min且从最长路径出发；D_k初筛、R_k精确校验，修正8.8流水线；多源多汇用超级源汇或局部区域，无候选时软惩罚；标签真实测量为验收前提，未实现标注未验证；修正D_k空层公式和A.10恒真条件，孤立节点不参与端点对齐；统一失败记录并重写开发状态表。无Spec
+                  Patch，纯文档变更。
+                requirementsEvidence:
+                  ref: docs/openspec/changes/route1-spec-alignment
+                sourceEvidence:
+                  ref: docs/openspec/changes/route1-spec-alignment
+      - sequence: 7
+        value:
+          designDoc: docs/openspec/changes/route1-spec-alignment/design.md
+      - sequence: 8
+        value:
+          contentHash: 74019b8fec0383cea6c7750f8016f0ac1610ab9ee948f1c3f517c1a3dedfaa0f
+          ref: docs/openspec/changes/route1-spec-alignment/design.md
+      - sequence: 5
+        value:
+          handoffContext: docs/openspec/changes/route1-spec-alignment/proposal.md
+          handoffHash: 2e1ad43efbdd48d7ca470d4d88b14e9ef0545f58b77f237ca2deaee5eced0c77
+          proposal: 统一路线1研究方案与开发方案的口径，仅修改文档不改代码。采用端点保护区：多个进风/回风分别固定同层，端点层按R_k保证空间并单独记录端点容量，内部层保留超限硬约束；含环输入拒绝按路线1验收，自动去环仅为显式诊断模式；评测固定图幅，自适应宽度仅用于出图并保留扩宽前失败记录；多连通分量使用全局图幅/层坐标；统一词典序为目标（硬约束、间距不足、实际交叉与穿透、轮廓与边界连续性、虚拟链平滑、偏好间距、反向边/虚拟节点/等距偏离）；椭圆为目标上限不强制填满；横向阶段不改层内排序；默认h=h_min且从最长路径出发；D_k初筛、R_k精确校验，修正8.8流水线；多源多汇用超级源汇或局部区域，无候选时软惩罚；标签真实测量为验收前提，未实现标注未验证；修正D_k空层公式和A.10恒真条件，孤立节点不参与端点对齐；统一失败记录并重写开发状态表。无Spec
+            Patch，纯文档变更。
+          requirementsEvidence:
+            ref: docs/openspec/changes/route1-spec-alignment
+          sourceEvidence:
+            ref: docs/openspec/changes/route1-spec-alignment
+      - sequence: 1
+        value:
+          event: open-complete
+      - sequence: 3
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: route1-spec-alignment
+              changeDir: docs/openspec/changes/route1-spec-alignment
+              workspaceBaseline:
+                ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+            outputs:
+              full.open:
+                event: open-complete
+              full.open.evidence:
+                contentHash: 88242f364628483ca1643893c84df542199081ca1f783799ba3f97e6652f7802
+                ref: docs/openspec/changes/route1-spec-alignment
+      - sequence: 2
+        value:
+          contentHash: 88242f364628483ca1643893c84df542199081ca1f783799ba3f97e6652f7802
+          ref: docs/openspec/changes/route1-spec-alignment
+      - sequence: 4
+        value:
+          contentHash: 436f86eaedd65c591432e1469b60a34e315f4589db7bacb73d872f580a58d684
+      - sequence: 11
+        value:
+          designEvidence:
+            contentHash: 74019b8fec0383cea6c7750f8016f0ac1610ab9ee948f1c3f517c1a3dedfaa0f
+            ref: docs/openspec/changes/route1-spec-alignment/design.md
+          plan: docs/superpowers/plans/2026-12-25-route1-spec-alignment.md
+          planEvidence:
+            contentHash: 168acf1fef2effb7a451188575de525376a10c9b4f59c5c92eb4e9a6889b9940
+            ref: docs/superpowers/plans/2026-12-25-route1-spec-alignment.md
+      - sequence: 12
+        value:
+          contentHash: 168acf1fef2effb7a451188575de525376a10c9b4f59c5c92eb4e9a6889b9940
+          ref: docs/superpowers/plans/2026-12-25-route1-spec-alignment.md
+      - sequence: 13
+        value:
+          checks:
+            - name: 文档关键词与口径交叉核对
+              note: python 正则检查 docs/研究方案-路线1.md 与
+                docs/开发方案-路线1.md：端点保护区、含环诊断、原始/扩宽图幅、全局图幅、唯一词典序、自然留白、横向不改排序、h_min、D_k
+                初筛/R_k 精确、多源多汇无候选、真实标签测量、max(0,n_k-1)、孤立节点、验收输出字段全部匹配，无缺失。
+              result: passed
+            - name: git diff --check
+              note: 退出码 0；仅有既有 CRLF 换行警告，无空白错误。
+              result: passed
+            - name: pixi run test
+              note: 最终复核后退出码 0；92 passed, 2 skipped, 3 warnings in 1.28s。
+              result: passed
+            - name: D1-D12 文档交叉复核
+              note: 对两份文档按 design.md D1-D12 复核，修复旧约束优先级列表、去环前置表述、端点椭圆范围、留白截断、横向居中规则、D12
+                字段和状态表准确性后，未发现剩余冲突；未审 draw/router 等非本次文档范围代码。
+              result: passed
+          event: build-complete
+      - sequence: 15
+        value:
+          contentHash: f69b1eba1b2df0d7163f7d4cc5965d7423e02a06ed5ce28a110b1b7c32259614
+          ref: docs/superpowers/reports/route1-spec-alignment-verify.md
+      - sequence: 14
+        value:
+          checks:
+            - name: 文档关键词与口径交叉核对
+              note: python 正则检查 docs/研究方案-路线1.md 与
+                docs/开发方案-路线1.md：端点保护区、含环诊断、原始/扩宽图幅、全局图幅、唯一词典序、自然留白、横向不改排序、h_min、D_k
+                初筛/R_k 精确、多源多汇无候选、真实标签测量、max(0,n_k-1)、孤立节点、验收输出字段全部匹配，无缺失。
+              result: passed
+            - name: 独立最终集成审查
+              note: 两轮独立 reviewer 对照 D1-D12 复核最终 diff；Important/Minor 问题均已修复，复核结论：修复已覆盖，未发现未解决
+                Critical/Important。
+              result: passed
+            - name: git diff --check
+              note: 退出码 0；仅有既有 CRLF 换行警告，无空白错误。
+              result: passed
+            - name: pixi run test
+              note: 最终复核后退出码 0；92 passed, 2 skipped, 3 warnings in 1.32s。
+              result: passed
+          event: verification-ready
+          verificationReport: docs/superpowers/reports/route1-spec-alignment-verify.md
+      - sequence: 17
+        value:
+          choice: local
+          proposal:
+            input:
+              change: route1-spec-alignment
+              changeDir: docs/openspec/changes/route1-spec-alignment
+              workspaceBaseline:
+                ref: 6d46840f-e77c-47c9-9da9-43853b7e0bb2
+            outputs:
+              full.archive.prepare:
+                summary: 统一 docs/研究方案-路线1.md 与 docs/开发方案-路线1.md 对设计 D1-D12 的口径，仅文档变更，不改 Python
+                  代码；验证通过（16/16 任务，pixi run test 92 passed / 2
+                  skipped）。归档影响：两份文档、OpenSpec change 归档、计划与验证报告；工作树中
+                  .gitignore、AGENTS.md、.claude/、.comet/、out_instr.json
+                  等为无关或流程文件需单独核对保留。
+                targetBranch: ljx-test
+      - sequence: 16
+        value:
+          summary: 统一 docs/研究方案-路线1.md 与 docs/开发方案-路线1.md 对设计 D1-D12 的口径，仅文档变更，不改 Python
+            代码；验证通过（16/16 任务，pixi run test 92 passed / 2
+            skipped）。归档影响：两份文档、OpenSpec change 归档、计划与验证报告；工作树中
+            .gitignore、AGENTS.md、.claude/、.comet/、out_instr.json
+            等为无关或流程文件需单独核对保留。
+          targetBranch: ljx-test
+      - sequence: 18
+        value:
+          baseCommit: 5e74865875013c2a4faf17240ccb71b2d4109452
+          deliveryAction: local
+          deliveryPaths:
+            - .comet-decide-archive.json
+            - .comet-guard-archive.json
+            - .comet-next.json
+            - out_instr.json
+          targetBranch: ljx-test
+          verifiedBranch: ljx-test
+      - sequence: 19
+        value:
+          archiveDirectory: docs/openspec/changes/archive/2026-12-25-route1-spec-alignment
+    nodes:
+      - key: full.open
+        value: 0
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 1
+        left: 0
+        right: 1
+        height: 2
+      - key: full.open.revalidate
+        value: 3
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: 3
+        height: 2
+      - key: full.open.confirm
+        value: 1
+        left: 0
+        right: 4
+        height: 3
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 0
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 5
+        left: 6
+        right: 7
+        height: 2
+      - key: full.open.confirm
+        value: 1
+        left: 8
+        right: 4
+        height: 3
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 7
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 6
+        left: 10
+        right: 11
+        height: 2
+      - key: full.design.handoff
+        value: 5
+        left: 12
+        right: 7
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 13
+        right: 4
+        height: 4
+      - key: full.build.configure
+        value: 8
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 16
+        height: 2
+      - key: full.design.handoff
+        value: 5
+        left: 11
+        right: 7
+        height: 2
+      - key: full.design.document
+        value: 6
+        left: 17
+        right: 18
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 19
+        right: 4
+        height: 4
+      - key: full.build.plan
+        value: 10
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 11
+        left: 21
+        right: 22
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 23
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 4
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 24
+        right: 25
+        height: 4
+      - key: full.build.execute
+        value: 12
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 27
+        height: 2
+      - key: full.build.plan.evidence
+        value: 11
+        left: null
+        right: 22
+        height: 2
+      - key: full.build.plan
+        value: 10
+        left: 28
+        right: 29
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 30
+        right: 25
+        height: 4
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 14
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 13
+        left: null
+        right: 33
+        height: 2
+      - key: full.open.revalidate
+        value: 3
+        left: 32
+        right: 34
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 35
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 30
+        right: 36
+        height: 5
+      - key: full.archive.confirm
+        value: 15
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 8
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 16
+        left: 38
+        right: 39
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 40
+        right: 27
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 41
+        right: 29
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 42
+        right: 36
+        height: 5
+      - key: full.archive.preflight
+        value: 17
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.confirm
+        value: 15
+        left: null
+        right: 44
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 39
+        right: 27
+        height: 2
+      - key: full.archive.prepare
+        value: 16
+        left: 45
+        right: 46
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 47
+        right: 29
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 48
+        right: 36
+        height: 5
+      - key: full.archive.confirm
+        value: 15
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 17
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 18
+        left: 50
+        right: 51
+        height: 2
+      - key: full.archive.prepare
+        value: 16
+        left: 52
+        right: 46
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 53
+        right: 29
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 54
+        right: 36
+        height: 5
+      - key: full.build.configure
+        value: 19
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 20
+        left: 56
+        right: 57
+        height: 2
+      - key: full.design.evidence
+        value: 23
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 24
+        left: 59
+        right: 60
+        height: 2
+      - key: full.open.revalidate
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 27
+        left: null
+        right: 62
+        height: 2
+      - key: full.open.confirm
+        value: 26
+        left: 61
+        right: 63
+        height: 3
+      - key: full.design.document
+        value: 22
+        left: 58
+        right: 64
+        height: 4
+      - key: full.build.plan
+        value: 29
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 30
+        left: 66
+        right: 67
+        height: 2
+      - key: full.build.confirm
+        value: 20
+        left: 56
+        right: 68
+        height: 3
+      - key: full.design.document
+        value: 22
+        left: 69
+        right: 64
+        height: 4
+      - key: full.build.execute
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 20
+        left: 56
+        right: 71
+        height: 2
+      - key: full.build.plan.evidence
+        value: 30
+        left: null
+        right: 67
+        height: 2
+      - key: full.build.plan
+        value: 29
+        left: 72
+        right: 73
+        height: 3
+      - key: full.design.document
+        value: 22
+        left: 74
+        right: 64
+        height: 4
+      - key: full.open.evidence
+        value: 27
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 32
+        left: null
+        right: 77
+        height: 2
+      - key: full.open.revalidate
+        value: 28
+        left: 76
+        right: 78
+        height: 3
+      - key: full.open.confirm
+        value: 26
+        left: 61
+        right: 79
+        height: 4
+      - key: full.design.document
+        value: 22
+        left: 74
+        right: 80
+        height: 5
+      - key: full.archive.confirm
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 19
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 35
+        left: 82
+        right: 83
+        height: 2
+      - key: full.build.confirm
+        value: 20
+        left: 84
+        right: 71
+        height: 3
+      - key: full.build.plan
+        value: 29
+        left: 85
+        right: 73
+        height: 4
+      - key: full.design.document
+        value: 22
+        left: 86
+        right: 80
+        height: 5
+      - key: full.archive.preflight
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.confirm
+        value: 34
+        left: null
+        right: 88
+        height: 2
+      - key: full.build.confirm
+        value: 20
+        left: 83
+        right: 71
+        height: 2
+      - key: full.archive.prepare
+        value: 35
+        left: 89
+        right: 90
+        height: 3
+      - key: full.build.plan
+        value: 29
+        left: 91
+        right: 73
+        height: 4
+      - key: full.design.document
+        value: 22
+        left: 92
+        right: 80
+        height: 5
+      - key: full.archive.confirm
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 37
+        left: 94
+        right: 95
+        height: 2
+      - key: full.archive.prepare
+        value: 35
+        left: 96
+        right: 90
+        height: 3
+      - key: full.build.plan
+        value: 29
+        left: 97
+        right: 73
+        height: 4
+      - key: full.design.document
+        value: 22
+        left: 98
+        right: 80
+        height: 5
+      - key: full.open
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 27
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 26
+        left: 100
+        right: 101
+        height: 2
+      - key: full.open.revalidate
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 27
+        left: null
+        right: 103
+        height: 2
+      - key: full.open.confirm
+        value: 26
+        left: 100
+        right: 104
+        height: 3
+      - key: full.design.confirm
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 24
+        left: 106
+        right: 107
+        height: 2
+      - key: full.open.confirm
+        value: 26
+        left: 108
+        right: 104
+        height: 3
+      - key: full.design.confirm
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 23
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 22
+        left: 110
+        right: 111
+        height: 2
+      - key: full.design.handoff
+        value: 24
+        left: 112
+        right: 107
+        height: 3
+      - key: full.open.confirm
+        value: 26
+        left: 113
+        right: 104
+        height: 4
+      - key: full.open.evidence
+        value: 27
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 25
+        left: null
+        right: 115
+        height: 2
+      - key: full.design.handoff
+        value: 24
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 27
+        left: 118
+        right: 119
+        height: 2
+      - key: full.open
+        value: 25
+        left: 117
+        right: 120
+        height: 3
+      - key: full.build.configure
+        value: 19
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 22
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 24
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 23
+        left: 123
+        right: 124
+        height: 2
+      - key: full.design.confirm
+        value: 21
+        left: 122
+        right: 125
+        height: 3
+      - key: full.open
+        value: 25
+        left: 126
+        right: 120
+        height: 4
+      - key: full.archive.prepare
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 20
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 19
+        left: 128
+        right: 129
+        height: 2
+      - key: full.build.plan.evidence
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 29
+        left: null
+        right: 131
+        height: 2
+      - key: full.build.execute
+        value: 31
+        left: 130
+        right: 132
+        height: 3
+      - key: full.open.revalidate
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 32
+        left: 134
+        right: 135
+        height: 2
+      - key: full.open.evidence
+        value: 27
+        left: 118
+        right: 136
+        height: 3
+      - key: full.open
+        value: 25
+        left: 125
+        right: 137
+        height: 4
+      - key: full.design.confirm
+        value: 21
+        left: 133
+        right: 138
+        height: 5
+      - key: full.open
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 24
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 22
+        left: 141
+        right: 142
+        height: 2
+      - key: full.open.confirm
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 27
+        left: 144
+        right: 145
+        height: 2
+      - key: full.open
+        value: 25
+        left: 143
+        right: 146
+        height: 3
+      - key: full.build.configure
+        value: 19
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 29
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 20
+        left: 148
+        right: 149
+        height: 2
+      - key: full.design.document
+        value: 22
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 24
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 23
+        left: 151
+        right: 152
+        height: 2
+      - key: full.design.confirm
+        value: 21
+        left: 150
+        right: 153
+        height: 3
+      - key: full.open
+        value: 25
+        left: 154
+        right: 146
+        height: 4
+      - key: full.build.execute
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 29
+        left: 156
+        right: 157
+        height: 2
+      - key: full.build.confirm
+        value: 20
+        left: 148
+        right: 158
+        height: 3
+      - key: full.verify.run
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 28
+        left: null
+        right: 160
+        height: 2
+      - key: full.open.evidence
+        value: 27
+        left: 144
+        right: 161
+        height: 3
+      - key: full.open
+        value: 25
+        left: 153
+        right: 162
+        height: 4
+      - key: full.design.confirm
+        value: 21
+        left: 159
+        right: 163
+        height: 5
+    maps:
+      - null
+      - 2
+      - 5
+      - 9
+      - 14
+      - 20
+      - 26
+      - 31
+      - 37
+      - 43
+      - 49
+      - 55
+      - 65
+      - 70
+      - 75
+      - 81
+      - 87
+      - 93
+      - 99
+      - 102
+      - 105
+      - 109
+      - 114
+      - 116
+      - 121
+      - 127
+      - 139
+      - 140
+      - 147
+      - 155
+      - 164
+    bindings:
+      - path:
+          - actions
+          - "0"
+          - input
+          - outputs
+        map: 0
+      - path:
+          - actions
+          - "1"
+          - input
+          - outputs
+        map: 1
+      - path:
+          - actions
+          - "2"
+          - input
+          - outputs
+        map: 2
+      - path:
+          - actions
+          - "3"
+          - input
+          - outputs
+        map: 3
+      - path:
+          - actions
+          - "4"
+          - input
+          - outputs
+        map: 4
+      - path:
+          - actions
+          - "5"
+          - input
+          - outputs
+        map: 5
+      - path:
+          - actions
+          - "6"
+          - input
+          - outputs
+        map: 6
+      - path:
+          - actions
+          - "7"
+          - input
+          - outputs
+        map: 7
+      - path:
+          - actions
+          - "8"
+          - input
+          - outputs
+        map: 8
+      - path:
+          - actions
+          - "9"
+          - input
+          - outputs
+        map: 9
+      - path:
+          - actions
+          - "10"
+          - input
+          - outputs
+        map: 10
+      - path:
+          - actions
+          - "11"
+          - input
+          - outputs
+        map: 11
+      - path:
+          - actionContexts
+          - route1-spec-alignment:1
+          - results
+        map: 0
+      - path:
+          - actionContexts
+          - route1-spec-alignment:11
+          - results
+        map: 12
+      - path:
+          - actionContexts
+          - route1-spec-alignment:13
+          - results
+        map: 13
+      - path:
+          - actionContexts
+          - route1-spec-alignment:14
+          - results
+        map: 14
+      - path:
+          - actionContexts
+          - route1-spec-alignment:16
+          - results
+        map: 15
+      - path:
+          - actionContexts
+          - route1-spec-alignment:18
+          - results
+        map: 16
+      - path:
+          - actionContexts
+          - route1-spec-alignment:19
+          - results
+        map: 17
+      - path:
+          - actionContexts
+          - route1-spec-alignment:20
+          - results
+        map: 18
+      - path:
+          - actionContexts
+          - route1-spec-alignment:4
+          - results
+        map: 19
+      - path:
+          - actionContexts
+          - route1-spec-alignment:5
+          - results
+        map: 20
+      - path:
+          - actionContexts
+          - route1-spec-alignment:7
+          - results
+        map: 21
+      - path:
+          - actionContexts
+          - route1-spec-alignment:9
+          - results
+        map: 22
+      - path:
+          - outputs
+        map: 18
+      - path:
+          - waits
+          - "0"
+          - results
+        map: 23
+      - path:
+          - waits
+          - "1"
+          - results
+        map: 24
+      - path:
+          - waits
+          - "2"
+          - results
+        map: 25
+      - path:
+          - waits
+          - "3"
+          - results
+        map: 26
+      - path:
+          - evidenceWaits
+          - "0"
+          - results
+        map: 27
+      - path:
+          - evidenceWaits
+          - "1"
+          - results
+        map: 28
+      - path:
+          - evidenceWaits
+          - "2"
+          - results
+        map: 29
+      - path:
+          - evidenceWaits
+          - "3"
+          - results
+        map: 30
+  storageHash: 6b37eeca9b241c9e6aa1ea6473f535dcbd626ebc9fe22b756111850753601698
+direct_override: true
+handoff_context: docs/openspec/changes/archive/2026-12-25-route1-spec-alignment/proposal.md
+handoff_hash: 2e1ad43efbdd48d7ca470d4d88b14e9ef0545f58b77f237ca2deaee5eced0c77
+classic_profile: null
+classic_migration: null
+check_epoch: 6

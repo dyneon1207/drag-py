@@ -1,0 +1,35 @@
+{
+  "schema": "comet.classic.archive-manifest.v2",
+  "execution": {
+    "workflow": {
+      "id": "comet-classic-full",
+      "version": "2",
+      "hash": "7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe"
+    },
+    "runId": "route1-spec-alignment",
+    "actionId": "route1-spec-alignment:19",
+    "attempt": 1,
+    "inputHash": "f190c83c1ff022b1226e274e1492b18d8da2ad3202b46c6d3a7735b188d88f7d",
+    "claimToken": "portable-4f4e7a4c913c22301f8b1995b490a13f90717e8d358e2eb9c15b15d07b18b5cd"
+  },
+  "activeRef": "docs/openspec/changes/route1-spec-alignment",
+  "archiveRef": "docs/openspec/changes/archive/2026-12-25-route1-spec-alignment",
+  "stateRef": "docs/openspec/changes/archive/2026-12-25-route1-spec-alignment/comet-state.yaml",
+  "paths": [
+    "docs/openspec/changes/archive/2026-12-25-route1-spec-alignment/.comet/archive-requirements.json",
+    "docs/openspec/changes/archive/2026-12-25-route1-spec-alignment/.comet/handoff/brainstorm-summary.md",
+    "docs/openspec/changes/archive/2026-12-25-route1-spec-alignment/.openspec.yaml",
+    "docs/openspec/changes/archive/2026-12-25-route1-spec-alignment/design.md",
+    "docs/openspec/changes/archive/2026-12-25-route1-spec-alignment/proposal.md",
+    "docs/openspec/changes/archive/2026-12-25-route1-spec-alignment/tasks.md",
+    "docs/superpowers/plans/2026-12-25-route1-spec-alignment.md"
+  ],
+  "sourcePaths": [
+    "docs/openspec/changes/route1-spec-alignment/.comet/archive-requirements.json",
+    "docs/openspec/changes/route1-spec-alignment/.comet/handoff/brainstorm-summary.md",
+    "docs/openspec/changes/route1-spec-alignment/.openspec.yaml",
+    "docs/openspec/changes/route1-spec-alignment/design.md",
+    "docs/openspec/changes/route1-spec-alignment/proposal.md",
+    "docs/openspec/changes/route1-spec-alignment/tasks.md"
+  ]
+}

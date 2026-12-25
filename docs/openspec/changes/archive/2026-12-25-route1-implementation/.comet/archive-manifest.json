@@ -1,0 +1,40 @@
+{
+  "schema": "comet.classic.archive-manifest.v2",
+  "execution": {
+    "workflow": {
+      "id": "comet-classic-full",
+      "version": "2",
+      "hash": "ff8e854344208c02a00e5106a870fa28a5501144d44900cb92436cd1c3f422ac"
+    },
+    "runId": "route1-implementation",
+    "actionId": "route1-implementation:41",
+    "attempt": 1,
+    "inputHash": "93c58e0f4e5febd7b79805a7d7e3870a82d04c1328d28eaeefd958300f1afe41",
+    "claimToken": "portable-b62da6e0b48d60a0b8fd899274b313e04e28d4565c9a49fbb5c68bc15228216e"
+  },
+  "activeRef": "docs/openspec/changes/route1-implementation",
+  "archiveRef": "docs/openspec/changes/archive/2026-12-25-route1-implementation",
+  "stateRef": "docs/openspec/changes/archive/2026-12-25-route1-implementation/comet-state.yaml",
+  "paths": [
+    "docs/openspec/changes/archive/2026-12-25-route1-implementation/.comet/archive-requirements.json",
+    "docs/openspec/changes/archive/2026-12-25-route1-implementation/.comet/handoff/brainstorm-summary.md",
+    "docs/openspec/changes/archive/2026-12-25-route1-implementation/.openspec.yaml",
+    "docs/openspec/changes/archive/2026-12-25-route1-implementation/children.yaml",
+    "docs/openspec/changes/archive/2026-12-25-route1-implementation/design.md",
+    "docs/openspec/changes/archive/2026-12-25-route1-implementation/proposal.md",
+    "docs/openspec/changes/archive/2026-12-25-route1-implementation/specs/route1-strict-layout/spec.md",
+    "docs/openspec/changes/archive/2026-12-25-route1-implementation/tasks.md",
+    "docs/openspec/specs/route1-strict-layout/spec.md",
+    "docs/superpowers/plans/2026-12-25-route1-implementation.md"
+  ],
+  "sourcePaths": [
+    "docs/openspec/changes/route1-implementation/.comet/archive-requirements.json",
+    "docs/openspec/changes/route1-implementation/.comet/handoff/brainstorm-summary.md",
+    "docs/openspec/changes/route1-implementation/.openspec.yaml",
+    "docs/openspec/changes/route1-implementation/children.yaml",
+    "docs/openspec/changes/route1-implementation/design.md",
+    "docs/openspec/changes/route1-implementation/proposal.md",
+    "docs/openspec/changes/route1-implementation/specs/route1-strict-layout/spec.md",
+    "docs/openspec/changes/route1-implementation/tasks.md"
+  ]
+}

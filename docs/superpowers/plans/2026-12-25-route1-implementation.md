@@ -2,6 +2,7 @@
 change: route1-implementation
 design-doc: docs/openspec/changes/route1-implementation/design.md
 base-ref: 80f1935852d071718caee816e78348d6aabc23df
+archived-with: 2026-12-25-route1-implementation
 ---
 
 <!-- comet-task-authority: docs/openspec/changes/route1-implementation/tasks.md -->

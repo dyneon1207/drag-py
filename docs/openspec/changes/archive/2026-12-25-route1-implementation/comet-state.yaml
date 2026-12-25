@@ -2,7 +2,7 @@
 change_id: 1cc751e1-e319-46b4-838d-6a3b1ffdc96e
 workflow: full
 language: zh-CN
-phase: build
+phase: archive
 context_compression: off
 build_mode: autonomous
 build_pause: null
@@ -13,20 +13,20 @@ isolation: worktree
 verify_mode: null
 auto_transition: true
 base_ref: 80f1935852d071718caee816e78348d6aabc23df
-design_doc: docs/openspec/changes/route1-implementation/design.md
+design_doc: docs/openspec/changes/archive/2026-12-25-route1-implementation/design.md
 plan: docs/superpowers/plans/2026-12-25-route1-implementation.md
-verify_result: pending
+verify_result: pass
 verify_failures: 0
-verification_report: null
+verification_report: docs/superpowers/reports/route1-implementation-verify.md
 branch_status: pending
 created_at: 2026-12-25
-verified_at: null
-archive_confirmation: null
-archived: false
+verified_at: 2026-12-25
+archive_confirmation: confirmed
+archived: true
 bound_branch: comet/route1-implementation
 run_checkpoint:
   schema: comet.workflow-run-checkpoint.v2
-  hash: 6a2b5cf217c0319d135867a78a801910eb3a227f61e0265a1073f42e731566b3
+  hash: be1376e2f48d697ef7070abde3d79402000ad3eb317feceb5ab2b509bbe02d4e
   run:
     protocolVersion: 1
     schemaVersion: 1
@@ -89,38 +89,38 @@ run_checkpoint:
       workspaceBaseline:
         ref: a1eb7655-e266-4ae4-a0f9-0fbec368ab0c
     state:
-      archiveConfirmation: null
-      archived: false
+      archiveConfirmation: confirmed
+      archived: true
       autoTransition: true
       baseRef: 80f1935852d071718caee816e78348d6aabc23df
       boundBranch: comet/route1-implementation
       branchStatus: pending
       buildMode: autonomous
       buildPause: null
-      checkEpoch: 2
+      checkEpoch: 6
       classicMigration: null
       classicProfile: null
       contextCompression: off
       createdAt: 2026-12-25
-      designDoc: docs/openspec/changes/route1-implementation/design.md
+      designDoc: docs/openspec/changes/archive/2026-12-25-route1-implementation/design.md
       directOverride: false
-      handoffContext: docs/openspec/changes/route1-implementation/proposal.md
+      handoffContext: docs/openspec/changes/archive/2026-12-25-route1-implementation/proposal.md
       handoffHash: bd2f97fdb3cdfb23a1db102aacd58054af5e117dc026e702257183c381e5ee6d
       isolation: worktree
       language: zh-CN
-      phase: build
+      phase: archive
       plan: docs/superpowers/plans/2026-12-25-route1-implementation.md
       reviewMode: standard
       subagentDispatch: null
       tddMode: tdd
-      verificationReport: null
-      verifiedAt: null
+      verificationReport: docs/superpowers/reports/route1-implementation-verify.md
+      verifiedAt: 2026-12-25
       verifyFailures: 0
       verifyMode: null
-      verifyResult: pending
+      verifyResult: pass
       workflow: full
     status: running
-    sequence: 35
+    sequence: 42
     actions:
       - attempt: 1
         claim:
@@ -2994,6 +2994,15 @@ run_checkpoint:
         stepId: supervisor.child.archive
         type: call_tool
       - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: ses_d532c737fffenEuKirnFhBPME6
+          token: portable-c9c8ee85b9f8674c7586c0a2975a0537b832ea6bba392132df2fb5047cad5b12
+        executionOrigin:
+          workflow:
+            hash: ff8e854344208c02a00e5106a870fa28a5501144d44900cb92436cd1c3f422ac
+            id: comet-classic-full
+            version: "2"
         id: route1-implementation:35
         input:
           input:
@@ -3047,15 +3056,535 @@ run_checkpoint:
               ref: a1eb7655-e266-4ae4-a0f9-0fbec368ab0c
           outputs: {}
         inputHash: 6c3bd3efa1d6e19b480c74e33ad10a6b5c5ca6aeb28822ce7c4531c40df4dc4d
+        outcome:
+          actionId: route1-implementation:35
+          attempt: 1
+          claimToken: portable-c9c8ee85b9f8674c7586c0a2975a0537b832ea6bba392132df2fb5047cad5b12
+          inputHash: 6c3bd3efa1d6e19b480c74e33ad10a6b5c5ca6aeb28822ce7c4531c40df4dc4d
+          outcomeId: 08b32e04-64e4-4a4b-a4ac-c525dbce4263
+          output:
+            checks:
+              - name: pixi run test (parent integration worktree)
+                note: 129 passed, 2 skipped, 3 warnings；包含父级验收测试
+                  test_route1_parent_acceptance.py 4 项
+                result: passed
+              - name: pixi run compile (parent integration worktree)
+                note: python -m compileall -q . 退出码 0
+                result: passed
+              - name: 父级路线Ⅰ验收用例
+                note: 四节点角联严格四层、两条并联通路合法调层、七层网络字段与虚拟节点、固定图幅下等距失败但非等距可行均通过且无严格方向违规
+                result: passed
+              - name: I-A 至 I-H 实验归档
+                note: data/test.txt 下 I-A..I-H 全部运行成功，metadata 固定
+                  600x480/字号24/节点尺寸15/默认排序器与布线器，结果可 JSON 序列化
+                result: passed
+              - name: 小图 MILP 基准可复现
+                note: 重复运行 ranks 一致，global_optimal_claim=false，限制声明包含非统一多目标全局最优
+                result: passed
+              - name: 父级独立最终复核
+                note: 独立 Verifier 复核 80f1935..aaeba89 与 4 个 Child 归档证据，未发现 Critical/Important 问题
+                result: passed
+            event: build-complete
+          status: succeeded
         protocolVersion: 1
-        receipts: []
+        receipts:
+          - hash: fbeaad9ccc72037b2a6d187594f5625a5066abe2f347387b47c104f4d03536f7
+            outcomeId: 08b32e04-64e4-4a4b-a4ac-c525dbce4263
         reconciliations: []
         ref: comet-build
         requiredCapabilities: []
         retry: manual
         runId: route1-implementation
-        status: pending
+        status: succeeded
         stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          sessionId: ses_d531928d3ffeeKjIOiMfHbIOj2
+          token: portable-bc712a9a627654193254cee040e237a3e44957840a2eb5d067a36af1956c17b3
+        executionOrigin:
+          workflow:
+            hash: ff8e854344208c02a00e5106a870fa28a5501144d44900cb92436cd1c3f422ac
+            id: comet-classic-full
+            version: "2"
+        id: route1-implementation:36
+        input:
+          input:
+            change: route1-implementation
+            changeDir: docs/openspec/changes/route1-implementation
+            supervisor:
+              children:
+                - covers:
+                    - 含环输入返回环诊断并拒绝严格验收
+                    - 显式去环诊断模式标记 strict_direction_valid=false
+                    - 多连通分量在全局图幅和层坐标系处理或明确不可评估
+                    - 固定图幅评测与自适应扩宽记录原始/扩宽图幅和触发信息
+                    - 真实标签测量参与有效宽度并标注标签未验证
+                  depends_on: []
+                  name: route1-entry-guards-and-canvas
+                  summary: 路线Ⅰ入口守卫、全局多分量与画布/标签几何基础
+                - covers:
+                    - D_k 初筛后以 R_k 精确检查横向容量并记录端点保护区
+                    - 内部层容量超限输出 HORIZONTAL_OVERFLOW 而不缩小节点或标签
+                    - 横向坐标按目标宽度与最小/偏好/最大间距分配并保留自然留白
+                    - 横向阶段不改拓扑层号、严格方向和层内排序
+                    - 虚拟节点局部重排迁回排序阶段
+                  depends_on:
+                    - route1-entry-guards-and-canvas
+                  name: route1-two-stage-capacity-spacing
+                  summary: 两阶段容量校验、端点保护区、目标椭圆横向间距与排序边界
+                - covers:
+                    - 主流程以最长路径层号作为严格基线
+                    - 双层交叉快速计数与穷举计数一致且不误计同源同目标边
+                    - 展开 DAG 上正反向候选区域结果稳定
+                    - 局部/多源多汇边界通路内部节点不重合并记录左右标记和回退原因
+                    - 边界链轮廓目标拖动虚拟节点且不移动真实节点
+                  depends_on: []
+                  name: route1-layering-routing-analysis
+                  summary: 最长路径接入、快速交叉计数、候选区域、边界通路与轮廓目标
+                - covers:
+                    - 唯一七级词典序按布线后实际几何指标锁定并比较候选
+                    - 候选失败记录失败阶段、回退原因与排序布线前后目标分项
+                    - 结果字段覆盖层号、纵坐标、目标/需求宽度、端点容量、图幅和边界信息
+                    - I-A 至 I-H 实验在同一图幅、字号、节点尺寸、排序器和布线器下归档
+                    - 小图统一 MILP/MIQP 基准可复现并记录未求全局最优的限制
+                  depends_on:
+                    - route1-entry-guards-and-canvas
+                    - route1-two-stage-capacity-spacing
+                    - route1-layering-routing-analysis
+                  name: route1-scoring-experiments
+                  summary: 统一词典序评分与回退、结果字段、实验补齐与小图基准
+              maxParallelChildren: 1
+              mode: single-session
+            workspaceBaseline:
+              ref: a1eb7655-e266-4ae4-a0f9-0fbec368ab0c
+          outputs: {}
+        inputHash: 09d08c628687290d3fc2eba8caf014ff5c7ab02005c95851acc7d14041c8af70
+        outcome:
+          actionId: route1-implementation:36
+          attempt: 1
+          claimToken: portable-bc712a9a627654193254cee040e237a3e44957840a2eb5d067a36af1956c17b3
+          inputHash: 09d08c628687290d3fc2eba8caf014ff5c7ab02005c95851acc7d14041c8af70
+          outcomeId: 43852ed5-a4e5-4546-954b-106c4e7c608e
+          output:
+            checks:
+              - name: pixi run test (parent integration worktree)
+                note: 129 passed, 2 skipped, 3 warnings；包含 test_route1_parent_acceptance.py 4
+                  项和全部 Child 测试
+                result: passed
+              - name: pixi run compile (parent integration worktree)
+                note: python -m compileall -q . 退出码 0
+                result: passed
+              - name: 父级路线Ⅰ验收用例
+                note: 四节点角联严格四层、两条并联通路合法调层、七层网络与虚拟节点字段、固定图幅等距失败而非等距可行均通过
+                result: passed
+              - name: I-A 至 I-H 实验归档与小图基准
+                note: data/test.txt 上 I-A..I-H 全部成功归档，固定 600x480 图幅/字号24/节点尺寸15/默认排序器与布线器；小图
+                  MILP 重复运行 ranks 一致且 global_optimal_claim=false
+                result: passed
+              - name: 独立父级最终复核
+                note: 独立 Verifier 复核 80f1935..aaeba89、全部 Child 归档证据与开发方案状态表，issues=[]，无
+                  Critical/Important
+                result: passed
+            event: verification-ready
+            supervisor:
+              acceptance:
+                - child: route1-entry-guards-and-canvas
+                  id: 含环输入返回环诊断并拒绝严格验收
+                  result: passed
+                - child: route1-entry-guards-and-canvas
+                  id: 显式去环诊断模式标记 strict_direction_valid=false
+                  result: passed
+                - child: route1-entry-guards-and-canvas
+                  id: 多连通分量在全局图幅和层坐标系处理或明确不可评估
+                  result: passed
+                - child: route1-entry-guards-and-canvas
+                  id: 固定图幅评测与自适应扩宽记录原始/扩宽图幅和触发信息
+                  result: passed
+                - child: route1-entry-guards-and-canvas
+                  id: 真实标签测量参与有效宽度并标注标签未验证
+                  result: passed
+                - child: route1-two-stage-capacity-spacing
+                  id: D_k 初筛后以 R_k 精确检查横向容量并记录端点保护区
+                  result: passed
+                - child: route1-two-stage-capacity-spacing
+                  id: 内部层容量超限输出 HORIZONTAL_OVERFLOW 而不缩小节点或标签
+                  result: passed
+                - child: route1-two-stage-capacity-spacing
+                  id: 横向坐标按目标宽度与最小/偏好/最大间距分配并保留自然留白
+                  result: passed
+                - child: route1-two-stage-capacity-spacing
+                  id: 横向阶段不改拓扑层号、严格方向和层内排序
+                  result: passed
+                - child: route1-two-stage-capacity-spacing
+                  id: 虚拟节点局部重排迁回排序阶段
+                  result: passed
+                - child: route1-layering-routing-analysis
+                  id: 主流程以最长路径层号作为严格基线
+                  result: passed
+                - child: route1-layering-routing-analysis
+                  id: 双层交叉快速计数与穷举计数一致且不误计同源同目标边
+                  result: passed
+                - child: route1-layering-routing-analysis
+                  id: 展开 DAG 上正反向候选区域结果稳定
+                  result: passed
+                - child: route1-layering-routing-analysis
+                  id: 局部/多源多汇边界通路内部节点不重合并记录左右标记和回退原因
+                  result: passed
+                - child: route1-layering-routing-analysis
+                  id: 边界链轮廓目标拖动虚拟节点且不移动真实节点
+                  result: passed
+                - child: route1-scoring-experiments
+                  id: 唯一七级词典序按布线后实际几何指标锁定并比较候选
+                  result: passed
+                - child: route1-scoring-experiments
+                  id: 候选失败记录失败阶段、回退原因与排序布线前后目标分项
+                  result: passed
+                - child: route1-scoring-experiments
+                  id: 结果字段覆盖层号、纵坐标、目标/需求宽度、端点容量、图幅和边界信息
+                  result: passed
+                - child: route1-scoring-experiments
+                  id: I-A 至 I-H 实验在同一图幅、字号、节点尺寸、排序器和布线器下归档
+                  result: passed
+                - child: route1-scoring-experiments
+                  id: 小图统一 MILP/MIQP 基准可复现并记录未求全局最优的限制
+                  result: passed
+              candidateCommit: aaeba895df917e21bc6224d603459461b5ed104b
+            verificationReport: docs/superpowers/reports/route1-implementation-verify.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 3f0b9790d9f2c9c68c92950ef0b0c6a9c2baef36f60fa65f2c167b344bee3ed8
+            outcomeId: 43852ed5-a4e5-4546-954b-106c4e7c608e
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-implementation
+        status: succeeded
+        stepId: full.verify.run
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-4fe085d826bc4c56fc5ab8e6b357d2210c7a3053974189deb5cd935f3e2d378f
+        executionOrigin:
+          workflow:
+            hash: ff8e854344208c02a00e5106a870fa28a5501144d44900cb92436cd1c3f422ac
+            id: comet-classic-full
+            version: "2"
+        id: route1-implementation:38
+        input:
+          input:
+            change: route1-implementation
+            changeDir: docs/openspec/changes/route1-implementation
+            supervisor:
+              children:
+                - covers:
+                    - 含环输入返回环诊断并拒绝严格验收
+                    - 显式去环诊断模式标记 strict_direction_valid=false
+                    - 多连通分量在全局图幅和层坐标系处理或明确不可评估
+                    - 固定图幅评测与自适应扩宽记录原始/扩宽图幅和触发信息
+                    - 真实标签测量参与有效宽度并标注标签未验证
+                  depends_on: []
+                  name: route1-entry-guards-and-canvas
+                  summary: 路线Ⅰ入口守卫、全局多分量与画布/标签几何基础
+                - covers:
+                    - D_k 初筛后以 R_k 精确检查横向容量并记录端点保护区
+                    - 内部层容量超限输出 HORIZONTAL_OVERFLOW 而不缩小节点或标签
+                    - 横向坐标按目标宽度与最小/偏好/最大间距分配并保留自然留白
+                    - 横向阶段不改拓扑层号、严格方向和层内排序
+                    - 虚拟节点局部重排迁回排序阶段
+                  depends_on:
+                    - route1-entry-guards-and-canvas
+                  name: route1-two-stage-capacity-spacing
+                  summary: 两阶段容量校验、端点保护区、目标椭圆横向间距与排序边界
+                - covers:
+                    - 主流程以最长路径层号作为严格基线
+                    - 双层交叉快速计数与穷举计数一致且不误计同源同目标边
+                    - 展开 DAG 上正反向候选区域结果稳定
+                    - 局部/多源多汇边界通路内部节点不重合并记录左右标记和回退原因
+                    - 边界链轮廓目标拖动虚拟节点且不移动真实节点
+                  depends_on: []
+                  name: route1-layering-routing-analysis
+                  summary: 最长路径接入、快速交叉计数、候选区域、边界通路与轮廓目标
+                - covers:
+                    - 唯一七级词典序按布线后实际几何指标锁定并比较候选
+                    - 候选失败记录失败阶段、回退原因与排序布线前后目标分项
+                    - 结果字段覆盖层号、纵坐标、目标/需求宽度、端点容量、图幅和边界信息
+                    - I-A 至 I-H 实验在同一图幅、字号、节点尺寸、排序器和布线器下归档
+                    - 小图统一 MILP/MIQP 基准可复现并记录未求全局最优的限制
+                  depends_on:
+                    - route1-entry-guards-and-canvas
+                    - route1-two-stage-capacity-spacing
+                    - route1-layering-routing-analysis
+                  name: route1-scoring-experiments
+                  summary: 统一词典序评分与回退、结果字段、实验补齐与小图基准
+              maxParallelChildren: 1
+              mode: single-session
+            workspaceBaseline:
+              ref: a1eb7655-e266-4ae4-a0f9-0fbec368ab0c
+          outputs: {}
+        inputHash: 785160145bfee54705d33c1a2defa9b0f38666ac0a5201790fe66e62fac361f7
+        outcome:
+          actionId: route1-implementation:38
+          attempt: 1
+          claimToken: portable-4fe085d826bc4c56fc5ab8e6b357d2210c7a3053974189deb5cd935f3e2d378f
+          inputHash: 785160145bfee54705d33c1a2defa9b0f38666ac0a5201790fe66e62fac361f7
+          outcomeId: 0e97d6f1-2960-4013-916f-633420eff644
+          output:
+            summary: 本地归档 route1-implementation：4 个 Child 已分别验收归档，父级正式规格
+              route1-strict-layout 发布，验证 129 passed / 2 skipped、I-A..I-H
+              归档与小图基准可复现；仅归档并提交当前分支 comet/route1-implementation，不推送远端。
+            targetBranch: comet/route1-implementation
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: d427a63841ee49df5d1497106f4c42b0e3fc14a37a2461adaf7e889b1c2611bd
+            outcomeId: 0e97d6f1-2960-4013-916f-633420eff644
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-implementation
+        status: succeeded
+        stepId: full.archive.prepare
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-archive-preflight
+          token: portable-f399f6cd6541470986e40956a33c0fe1155cb5af782662c8b20310ca17a95f12
+        executionOrigin:
+          workflow:
+            hash: ff8e854344208c02a00e5106a870fa28a5501144d44900cb92436cd1c3f422ac
+            id: comet-classic-full
+            version: "2"
+        id: route1-implementation:40
+        input:
+          input:
+            change: route1-implementation
+            changeDir: docs/openspec/changes/route1-implementation
+            supervisor:
+              children:
+                - covers:
+                    - 含环输入返回环诊断并拒绝严格验收
+                    - 显式去环诊断模式标记 strict_direction_valid=false
+                    - 多连通分量在全局图幅和层坐标系处理或明确不可评估
+                    - 固定图幅评测与自适应扩宽记录原始/扩宽图幅和触发信息
+                    - 真实标签测量参与有效宽度并标注标签未验证
+                  depends_on: []
+                  name: route1-entry-guards-and-canvas
+                  summary: 路线Ⅰ入口守卫、全局多分量与画布/标签几何基础
+                - covers:
+                    - D_k 初筛后以 R_k 精确检查横向容量并记录端点保护区
+                    - 内部层容量超限输出 HORIZONTAL_OVERFLOW 而不缩小节点或标签
+                    - 横向坐标按目标宽度与最小/偏好/最大间距分配并保留自然留白
+                    - 横向阶段不改拓扑层号、严格方向和层内排序
+                    - 虚拟节点局部重排迁回排序阶段
+                  depends_on:
+                    - route1-entry-guards-and-canvas
+                  name: route1-two-stage-capacity-spacing
+                  summary: 两阶段容量校验、端点保护区、目标椭圆横向间距与排序边界
+                - covers:
+                    - 主流程以最长路径层号作为严格基线
+                    - 双层交叉快速计数与穷举计数一致且不误计同源同目标边
+                    - 展开 DAG 上正反向候选区域结果稳定
+                    - 局部/多源多汇边界通路内部节点不重合并记录左右标记和回退原因
+                    - 边界链轮廓目标拖动虚拟节点且不移动真实节点
+                  depends_on: []
+                  name: route1-layering-routing-analysis
+                  summary: 最长路径接入、快速交叉计数、候选区域、边界通路与轮廓目标
+                - covers:
+                    - 唯一七级词典序按布线后实际几何指标锁定并比较候选
+                    - 候选失败记录失败阶段、回退原因与排序布线前后目标分项
+                    - 结果字段覆盖层号、纵坐标、目标/需求宽度、端点容量、图幅和边界信息
+                    - I-A 至 I-H 实验在同一图幅、字号、节点尺寸、排序器和布线器下归档
+                    - 小图统一 MILP/MIQP 基准可复现并记录未求全局最优的限制
+                  depends_on:
+                    - route1-entry-guards-and-canvas
+                    - route1-two-stage-capacity-spacing
+                    - route1-layering-routing-analysis
+                  name: route1-scoring-experiments
+                  summary: 统一词典序评分与回退、结果字段、实验补齐与小图基准
+              maxParallelChildren: 1
+              mode: single-session
+            workspaceBaseline:
+              ref: a1eb7655-e266-4ae4-a0f9-0fbec368ab0c
+          outputs: {}
+        inputHash: c529c93defa2571e718c44362fe13b77507c1527a22aeb47575f68485b2e92d1
+        outcome:
+          actionId: route1-implementation:40
+          attempt: 1
+          claimToken: portable-f399f6cd6541470986e40956a33c0fe1155cb5af782662c8b20310ca17a95f12
+          inputHash: c529c93defa2571e718c44362fe13b77507c1527a22aeb47575f68485b2e92d1
+          outcomeId: 820102a9-3313-45f3-a7fe-b0f62204db01
+          output:
+            baseCommit: aaeba895df917e21bc6224d603459461b5ed104b
+            deliveryAction: local
+            deliveryPaths: []
+            targetBranch: comet/route1-implementation
+            verifiedBranch: comet/route1-implementation
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: c78cb7b5e521422559f6d25953c9b73478a2232adece78b70ac6438c6f4c6a6a
+            outcomeId: 820102a9-3313-45f3-a7fe-b0f62204db01
+        reconciliations: []
+        ref: classic-archive-preflight
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-implementation
+        status: succeeded
+        stepId: full.archive.preflight
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-archive
+          token: portable-b62da6e0b48d60a0b8fd899274b313e04e28d4565c9a49fbb5c68bc15228216e
+        executionOrigin:
+          workflow:
+            hash: ff8e854344208c02a00e5106a870fa28a5501144d44900cb92436cd1c3f422ac
+            id: comet-classic-full
+            version: "2"
+        id: route1-implementation:41
+        input:
+          input:
+            change: route1-implementation
+            changeDir: docs/openspec/changes/route1-implementation
+            supervisor:
+              children:
+                - covers:
+                    - 含环输入返回环诊断并拒绝严格验收
+                    - 显式去环诊断模式标记 strict_direction_valid=false
+                    - 多连通分量在全局图幅和层坐标系处理或明确不可评估
+                    - 固定图幅评测与自适应扩宽记录原始/扩宽图幅和触发信息
+                    - 真实标签测量参与有效宽度并标注标签未验证
+                  depends_on: []
+                  name: route1-entry-guards-and-canvas
+                  summary: 路线Ⅰ入口守卫、全局多分量与画布/标签几何基础
+                - covers:
+                    - D_k 初筛后以 R_k 精确检查横向容量并记录端点保护区
+                    - 内部层容量超限输出 HORIZONTAL_OVERFLOW 而不缩小节点或标签
+                    - 横向坐标按目标宽度与最小/偏好/最大间距分配并保留自然留白
+                    - 横向阶段不改拓扑层号、严格方向和层内排序
+                    - 虚拟节点局部重排迁回排序阶段
+                  depends_on:
+                    - route1-entry-guards-and-canvas
+                  name: route1-two-stage-capacity-spacing
+                  summary: 两阶段容量校验、端点保护区、目标椭圆横向间距与排序边界
+                - covers:
+                    - 主流程以最长路径层号作为严格基线
+                    - 双层交叉快速计数与穷举计数一致且不误计同源同目标边
+                    - 展开 DAG 上正反向候选区域结果稳定
+                    - 局部/多源多汇边界通路内部节点不重合并记录左右标记和回退原因
+                    - 边界链轮廓目标拖动虚拟节点且不移动真实节点
+                  depends_on: []
+                  name: route1-layering-routing-analysis
+                  summary: 最长路径接入、快速交叉计数、候选区域、边界通路与轮廓目标
+                - covers:
+                    - 唯一七级词典序按布线后实际几何指标锁定并比较候选
+                    - 候选失败记录失败阶段、回退原因与排序布线前后目标分项
+                    - 结果字段覆盖层号、纵坐标、目标/需求宽度、端点容量、图幅和边界信息
+                    - I-A 至 I-H 实验在同一图幅、字号、节点尺寸、排序器和布线器下归档
+                    - 小图统一 MILP/MIQP 基准可复现并记录未求全局最优的限制
+                  depends_on:
+                    - route1-entry-guards-and-canvas
+                    - route1-two-stage-capacity-spacing
+                    - route1-layering-routing-analysis
+                  name: route1-scoring-experiments
+                  summary: 统一词典序评分与回退、结果字段、实验补齐与小图基准
+              maxParallelChildren: 1
+              mode: single-session
+            workspaceBaseline:
+              ref: a1eb7655-e266-4ae4-a0f9-0fbec368ab0c
+          outputs: {}
+        inputHash: 93c58e0f4e5febd7b79805a7d7e3870a82d04c1328d28eaeefd958300f1afe41
+        outcome:
+          actionId: route1-implementation:41
+          artifacts: []
+          attempt: 1
+          claimToken: portable-b62da6e0b48d60a0b8fd899274b313e04e28d4565c9a49fbb5c68bc15228216e
+          inputHash: 93c58e0f4e5febd7b79805a7d7e3870a82d04c1328d28eaeefd958300f1afe41
+          outcomeId: c6331df3-2648-4cf5-8eea-6fd168de866f
+          output:
+            archiveDirectory: docs/openspec/changes/archive/2026-12-25-route1-implementation
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 5488b6cd597c383692112b5722fb36519627d38816ae45cd6576482c7efb65df
+            outcomeId: c6331df3-2648-4cf5-8eea-6fd168de866f
+        reconciliations: []
+        ref: classic-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-implementation
+        status: succeeded
+        stepId: full.archive.execute
+        type: call_tool
+      - attempt: 1
+        id: route1-implementation:42
+        input:
+          input:
+            change: route1-implementation
+            changeDir: docs/openspec/changes/route1-implementation
+            supervisor:
+              children:
+                - covers:
+                    - 含环输入返回环诊断并拒绝严格验收
+                    - 显式去环诊断模式标记 strict_direction_valid=false
+                    - 多连通分量在全局图幅和层坐标系处理或明确不可评估
+                    - 固定图幅评测与自适应扩宽记录原始/扩宽图幅和触发信息
+                    - 真实标签测量参与有效宽度并标注标签未验证
+                  depends_on: []
+                  name: route1-entry-guards-and-canvas
+                  summary: 路线Ⅰ入口守卫、全局多分量与画布/标签几何基础
+                - covers:
+                    - D_k 初筛后以 R_k 精确检查横向容量并记录端点保护区
+                    - 内部层容量超限输出 HORIZONTAL_OVERFLOW 而不缩小节点或标签
+                    - 横向坐标按目标宽度与最小/偏好/最大间距分配并保留自然留白
+                    - 横向阶段不改拓扑层号、严格方向和层内排序
+                    - 虚拟节点局部重排迁回排序阶段
+                  depends_on:
+                    - route1-entry-guards-and-canvas
+                  name: route1-two-stage-capacity-spacing
+                  summary: 两阶段容量校验、端点保护区、目标椭圆横向间距与排序边界
+                - covers:
+                    - 主流程以最长路径层号作为严格基线
+                    - 双层交叉快速计数与穷举计数一致且不误计同源同目标边
+                    - 展开 DAG 上正反向候选区域结果稳定
+                    - 局部/多源多汇边界通路内部节点不重合并记录左右标记和回退原因
+                    - 边界链轮廓目标拖动虚拟节点且不移动真实节点
+                  depends_on: []
+                  name: route1-layering-routing-analysis
+                  summary: 最长路径接入、快速交叉计数、候选区域、边界通路与轮廓目标
+                - covers:
+                    - 唯一七级词典序按布线后实际几何指标锁定并比较候选
+                    - 候选失败记录失败阶段、回退原因与排序布线前后目标分项
+                    - 结果字段覆盖层号、纵坐标、目标/需求宽度、端点容量、图幅和边界信息
+                    - I-A 至 I-H 实验在同一图幅、字号、节点尺寸、排序器和布线器下归档
+                    - 小图统一 MILP/MIQP 基准可复现并记录未求全局最优的限制
+                  depends_on:
+                    - route1-entry-guards-and-canvas
+                    - route1-two-stage-capacity-spacing
+                    - route1-layering-routing-analysis
+                  name: route1-scoring-experiments
+                  summary: 统一词典序评分与回退、结果字段、实验补齐与小图基准
+              maxParallelChildren: 1
+              mode: single-session
+            workspaceBaseline:
+              ref: a1eb7655-e266-4ae4-a0f9-0fbec368ab0c
+          outputs: {}
+        inputHash: b6272a20f7ef3e6d42a20060b557cd8eeed788855512fdd146b344d0b0fc784f
+        protocolVersion: 1
+        receipts: []
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-implementation
+        status: pending
+        stepId: full.archive.deliver
         type: invoke_skill
     actionContexts:
       route1-implementation:1:
@@ -3133,9 +3662,24 @@ run_checkpoint:
       route1-implementation:35:
         results: {}
         sequence: 35
+      route1-implementation:36:
+        results: {}
+        sequence: 36
+      route1-implementation:38:
+        results: {}
+        sequence: 38
       route1-implementation:4:
         results: {}
         sequence: 4
+      route1-implementation:40:
+        results: {}
+        sequence: 40
+      route1-implementation:41:
+        results: {}
+        sequence: 41
+      route1-implementation:42:
+        results: {}
+        sequence: 42
       route1-implementation:5:
         results: {}
         sequence: 5
@@ -3369,6 +3913,78 @@ run_checkpoint:
           id: bed69db1-2201-4337-bfd2-3eccd54bf21f
           choice: approved
           proposalHash: 1916ef043a43c53937dbf74ec730d14e118f99b1ef746cdcebc045749ce771a3
+      - id: route1-implementation:39
+        stepId: full.archive.confirm
+        sequence: 39
+        status: resolved
+        proposal:
+          input:
+            change: route1-implementation
+            changeDir: docs/openspec/changes/route1-implementation
+            supervisor:
+              children:
+                - covers:
+                    - 含环输入返回环诊断并拒绝严格验收
+                    - 显式去环诊断模式标记 strict_direction_valid=false
+                    - 多连通分量在全局图幅和层坐标系处理或明确不可评估
+                    - 固定图幅评测与自适应扩宽记录原始/扩宽图幅和触发信息
+                    - 真实标签测量参与有效宽度并标注标签未验证
+                  depends_on: []
+                  name: route1-entry-guards-and-canvas
+                  summary: 路线Ⅰ入口守卫、全局多分量与画布/标签几何基础
+                - covers:
+                    - D_k 初筛后以 R_k 精确检查横向容量并记录端点保护区
+                    - 内部层容量超限输出 HORIZONTAL_OVERFLOW 而不缩小节点或标签
+                    - 横向坐标按目标宽度与最小/偏好/最大间距分配并保留自然留白
+                    - 横向阶段不改拓扑层号、严格方向和层内排序
+                    - 虚拟节点局部重排迁回排序阶段
+                  depends_on:
+                    - route1-entry-guards-and-canvas
+                  name: route1-two-stage-capacity-spacing
+                  summary: 两阶段容量校验、端点保护区、目标椭圆横向间距与排序边界
+                - covers:
+                    - 主流程以最长路径层号作为严格基线
+                    - 双层交叉快速计数与穷举计数一致且不误计同源同目标边
+                    - 展开 DAG 上正反向候选区域结果稳定
+                    - 局部/多源多汇边界通路内部节点不重合并记录左右标记和回退原因
+                    - 边界链轮廓目标拖动虚拟节点且不移动真实节点
+                  depends_on: []
+                  name: route1-layering-routing-analysis
+                  summary: 最长路径接入、快速交叉计数、候选区域、边界通路与轮廓目标
+                - covers:
+                    - 唯一七级词典序按布线后实际几何指标锁定并比较候选
+                    - 候选失败记录失败阶段、回退原因与排序布线前后目标分项
+                    - 结果字段覆盖层号、纵坐标、目标/需求宽度、端点容量、图幅和边界信息
+                    - I-A 至 I-H 实验在同一图幅、字号、节点尺寸、排序器和布线器下归档
+                    - 小图统一 MILP/MIQP 基准可复现并记录未求全局最优的限制
+                  depends_on:
+                    - route1-entry-guards-and-canvas
+                    - route1-two-stage-capacity-spacing
+                    - route1-layering-routing-analysis
+                  name: route1-scoring-experiments
+                  summary: 统一词典序评分与回退、结果字段、实验补齐与小图基准
+              maxParallelChildren: 1
+              mode: single-session
+            workspaceBaseline:
+              ref: a1eb7655-e266-4ae4-a0f9-0fbec368ab0c
+          outputs:
+            full.archive.prepare:
+              summary: 本地归档 route1-implementation：4 个 Child 已分别验收归档，父级正式规格
+                route1-strict-layout 发布，验证 129 passed / 2 skipped、I-A..I-H
+                归档与小图基准可复现；仅归档并提交当前分支 comet/route1-implementation，不推送远端。
+              targetBranch: comet/route1-implementation
+        proposalHash: 1ab500f50871db46da6f583da7b56ee9ad3dccc0e3258a2b21f67ff930abdfd5
+        choices:
+          - local
+          - push
+          - pr
+          - reverify
+          - later
+        results: {}
+        decision:
+          id: classic-archive-1ab500f50871db46da6f583da7b56ee9ad3dccc0e3258a2b21f67ff930abdfd5-local
+          choice: local
+          proposalHash: 1ab500f50871db46da6f583da7b56ee9ad3dccc0e3258a2b21f67ff930abdfd5
     evidenceWaits:
       - id: route1-implementation:2
         stepId: full.open.evidence
@@ -3400,13 +4016,23 @@ run_checkpoint:
           ref: docs/superpowers/plans/2026-12-25-route1-implementation.md
           contentHash: 86898b1f83417d91dba330546d53dc96326ecb9d38428d61d411a5d2f5ec84a1
           submissionId: a5b2f057-98ac-496b-aa70-2ac300972907
+      - id: route1-implementation:37
+        stepId: full.verify.report.evidence
+        sequence: 37
+        kind: classic-verification-report
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/reports/route1-implementation-verify.md
+          contentHash: 09d08c628687290d3fc2eba8caf014ff5c7ab02005c95851acc7d14041c8af70
+          submissionId: 1fbbb7a0-97eb-4597-9762-8ba8870033b5
     ready: []
     joins: {}
     outputs: {}
     children: []
     lineage: []
-  sourceRevision: 63
-  sourceHash: 5fd7f0fcb02d406585787567e48d07a350bee91be06b177cc1b129eb9bcdf7d3
+  sourceRevision: 75
+  sourceHash: a1f8c81b8887f3e504541249cc9870a383be0f8acc78129e35cd8cbf3a0afd78
   pool:
     version: 3
     values:
@@ -4015,6 +4641,181 @@ run_checkpoint:
         candidateCommit: 0968eb97f6162ee9b87d8181e17092df839db67d
         child: route1-scoring-experiments
         integrationCommit: abffaaa49327596938239a40881e85a6c8b218ed
+      - checks:
+          - name: pixi run test (parent integration worktree)
+            note: 129 passed, 2 skipped, 3 warnings；包含父级验收测试
+              test_route1_parent_acceptance.py 4 项
+            result: passed
+          - name: pixi run compile (parent integration worktree)
+            note: python -m compileall -q . 退出码 0
+            result: passed
+          - name: 父级路线Ⅰ验收用例
+            note: 四节点角联严格四层、两条并联通路合法调层、七层网络字段与虚拟节点、固定图幅下等距失败但非等距可行均通过且无严格方向违规
+            result: passed
+          - name: I-A 至 I-H 实验归档
+            note: data/test.txt 下 I-A..I-H 全部运行成功，metadata 固定
+              600x480/字号24/节点尺寸15/默认排序器与布线器，结果可 JSON 序列化
+            result: passed
+          - name: 小图 MILP 基准可复现
+            note: 重复运行 ranks 一致，global_optimal_claim=false，限制声明包含非统一多目标全局最优
+            result: passed
+          - name: 父级独立最终复核
+            note: 独立 Verifier 复核 80f1935..aaeba89 与 4 个 Child 归档证据，未发现 Critical/Important 问题
+            result: passed
+        event: build-complete
+      - contentHash: 09d08c628687290d3fc2eba8caf014ff5c7ab02005c95851acc7d14041c8af70
+        ref: docs/superpowers/reports/route1-implementation-verify.md
+      - checks:
+          - name: pixi run test (parent integration worktree)
+            note: 129 passed, 2 skipped, 3 warnings；包含 test_route1_parent_acceptance.py 4
+              项和全部 Child 测试
+            result: passed
+          - name: pixi run compile (parent integration worktree)
+            note: python -m compileall -q . 退出码 0
+            result: passed
+          - name: 父级路线Ⅰ验收用例
+            note: 四节点角联严格四层、两条并联通路合法调层、七层网络与虚拟节点字段、固定图幅等距失败而非等距可行均通过
+            result: passed
+          - name: I-A 至 I-H 实验归档与小图基准
+            note: data/test.txt 上 I-A..I-H 全部成功归档，固定 600x480 图幅/字号24/节点尺寸15/默认排序器与布线器；小图
+              MILP 重复运行 ranks 一致且 global_optimal_claim=false
+            result: passed
+          - name: 独立父级最终复核
+            note: 独立 Verifier 复核 80f1935..aaeba89、全部 Child 归档证据与开发方案状态表，issues=[]，无
+              Critical/Important
+            result: passed
+        event: verification-ready
+        supervisor:
+          acceptance:
+            - child: route1-entry-guards-and-canvas
+              id: 含环输入返回环诊断并拒绝严格验收
+              result: passed
+            - child: route1-entry-guards-and-canvas
+              id: 显式去环诊断模式标记 strict_direction_valid=false
+              result: passed
+            - child: route1-entry-guards-and-canvas
+              id: 多连通分量在全局图幅和层坐标系处理或明确不可评估
+              result: passed
+            - child: route1-entry-guards-and-canvas
+              id: 固定图幅评测与自适应扩宽记录原始/扩宽图幅和触发信息
+              result: passed
+            - child: route1-entry-guards-and-canvas
+              id: 真实标签测量参与有效宽度并标注标签未验证
+              result: passed
+            - child: route1-two-stage-capacity-spacing
+              id: D_k 初筛后以 R_k 精确检查横向容量并记录端点保护区
+              result: passed
+            - child: route1-two-stage-capacity-spacing
+              id: 内部层容量超限输出 HORIZONTAL_OVERFLOW 而不缩小节点或标签
+              result: passed
+            - child: route1-two-stage-capacity-spacing
+              id: 横向坐标按目标宽度与最小/偏好/最大间距分配并保留自然留白
+              result: passed
+            - child: route1-two-stage-capacity-spacing
+              id: 横向阶段不改拓扑层号、严格方向和层内排序
+              result: passed
+            - child: route1-two-stage-capacity-spacing
+              id: 虚拟节点局部重排迁回排序阶段
+              result: passed
+            - child: route1-layering-routing-analysis
+              id: 主流程以最长路径层号作为严格基线
+              result: passed
+            - child: route1-layering-routing-analysis
+              id: 双层交叉快速计数与穷举计数一致且不误计同源同目标边
+              result: passed
+            - child: route1-layering-routing-analysis
+              id: 展开 DAG 上正反向候选区域结果稳定
+              result: passed
+            - child: route1-layering-routing-analysis
+              id: 局部/多源多汇边界通路内部节点不重合并记录左右标记和回退原因
+              result: passed
+            - child: route1-layering-routing-analysis
+              id: 边界链轮廓目标拖动虚拟节点且不移动真实节点
+              result: passed
+            - child: route1-scoring-experiments
+              id: 唯一七级词典序按布线后实际几何指标锁定并比较候选
+              result: passed
+            - child: route1-scoring-experiments
+              id: 候选失败记录失败阶段、回退原因与排序布线前后目标分项
+              result: passed
+            - child: route1-scoring-experiments
+              id: 结果字段覆盖层号、纵坐标、目标/需求宽度、端点容量、图幅和边界信息
+              result: passed
+            - child: route1-scoring-experiments
+              id: I-A 至 I-H 实验在同一图幅、字号、节点尺寸、排序器和布线器下归档
+              result: passed
+            - child: route1-scoring-experiments
+              id: 小图统一 MILP/MIQP 基准可复现并记录未求全局最优的限制
+              result: passed
+          candidateCommit: aaeba895df917e21bc6224d603459461b5ed104b
+        verificationReport: docs/superpowers/reports/route1-implementation-verify.md
+      - choice: local
+        proposal:
+          input:
+            change: route1-implementation
+            changeDir: docs/openspec/changes/route1-implementation
+            supervisor:
+              children:
+                - covers:
+                    - 含环输入返回环诊断并拒绝严格验收
+                    - 显式去环诊断模式标记 strict_direction_valid=false
+                    - 多连通分量在全局图幅和层坐标系处理或明确不可评估
+                    - 固定图幅评测与自适应扩宽记录原始/扩宽图幅和触发信息
+                    - 真实标签测量参与有效宽度并标注标签未验证
+                  depends_on: []
+                  name: route1-entry-guards-and-canvas
+                  summary: 路线Ⅰ入口守卫、全局多分量与画布/标签几何基础
+                - covers:
+                    - D_k 初筛后以 R_k 精确检查横向容量并记录端点保护区
+                    - 内部层容量超限输出 HORIZONTAL_OVERFLOW 而不缩小节点或标签
+                    - 横向坐标按目标宽度与最小/偏好/最大间距分配并保留自然留白
+                    - 横向阶段不改拓扑层号、严格方向和层内排序
+                    - 虚拟节点局部重排迁回排序阶段
+                  depends_on:
+                    - route1-entry-guards-and-canvas
+                  name: route1-two-stage-capacity-spacing
+                  summary: 两阶段容量校验、端点保护区、目标椭圆横向间距与排序边界
+                - covers:
+                    - 主流程以最长路径层号作为严格基线
+                    - 双层交叉快速计数与穷举计数一致且不误计同源同目标边
+                    - 展开 DAG 上正反向候选区域结果稳定
+                    - 局部/多源多汇边界通路内部节点不重合并记录左右标记和回退原因
+                    - 边界链轮廓目标拖动虚拟节点且不移动真实节点
+                  depends_on: []
+                  name: route1-layering-routing-analysis
+                  summary: 最长路径接入、快速交叉计数、候选区域、边界通路与轮廓目标
+                - covers:
+                    - 唯一七级词典序按布线后实际几何指标锁定并比较候选
+                    - 候选失败记录失败阶段、回退原因与排序布线前后目标分项
+                    - 结果字段覆盖层号、纵坐标、目标/需求宽度、端点容量、图幅和边界信息
+                    - I-A 至 I-H 实验在同一图幅、字号、节点尺寸、排序器和布线器下归档
+                    - 小图统一 MILP/MIQP 基准可复现并记录未求全局最优的限制
+                  depends_on:
+                    - route1-entry-guards-and-canvas
+                    - route1-two-stage-capacity-spacing
+                    - route1-layering-routing-analysis
+                  name: route1-scoring-experiments
+                  summary: 统一词典序评分与回退、结果字段、实验补齐与小图基准
+              maxParallelChildren: 1
+              mode: single-session
+            workspaceBaseline:
+              ref: a1eb7655-e266-4ae4-a0f9-0fbec368ab0c
+          outputs:
+            full.archive.prepare:
+              summary: 本地归档 route1-implementation：4 个 Child 已分别验收归档，父级正式规格
+                route1-strict-layout 发布，验证 129 passed / 2 skipped、I-A..I-H
+                归档与小图基准可复现；仅归档并提交当前分支 comet/route1-implementation，不推送远端。
+              targetBranch: comet/route1-implementation
+      - summary: 本地归档 route1-implementation：4 个 Child 已分别验收归档，父级正式规格
+          route1-strict-layout 发布，验证 129 passed / 2 skipped、I-A..I-H
+          归档与小图基准可复现；仅归档并提交当前分支 comet/route1-implementation，不推送远端。
+        targetBranch: comet/route1-implementation
+      - baseCommit: aaeba895df917e21bc6224d603459461b5ed104b
+        deliveryAction: local
+        deliveryPaths: []
+        targetBranch: comet/route1-implementation
+        verifiedBranch: comet/route1-implementation
+      - archiveDirectory: docs/openspec/changes/archive/2026-12-25-route1-implementation
       - sequence: 9
         value:
           boundBranch: comet/route1-implementation
@@ -4688,6 +5489,195 @@ run_checkpoint:
           candidateCommit: 0968eb97f6162ee9b87d8181e17092df839db67d
           child: route1-scoring-experiments
           integrationCommit: abffaaa49327596938239a40881e85a6c8b218ed
+      - sequence: 35
+        value:
+          checks:
+            - name: pixi run test (parent integration worktree)
+              note: 129 passed, 2 skipped, 3 warnings；包含父级验收测试
+                test_route1_parent_acceptance.py 4 项
+              result: passed
+            - name: pixi run compile (parent integration worktree)
+              note: python -m compileall -q . 退出码 0
+              result: passed
+            - name: 父级路线Ⅰ验收用例
+              note: 四节点角联严格四层、两条并联通路合法调层、七层网络字段与虚拟节点、固定图幅下等距失败但非等距可行均通过且无严格方向违规
+              result: passed
+            - name: I-A 至 I-H 实验归档
+              note: data/test.txt 下 I-A..I-H 全部运行成功，metadata 固定
+                600x480/字号24/节点尺寸15/默认排序器与布线器，结果可 JSON 序列化
+              result: passed
+            - name: 小图 MILP 基准可复现
+              note: 重复运行 ranks 一致，global_optimal_claim=false，限制声明包含非统一多目标全局最优
+              result: passed
+            - name: 父级独立最终复核
+              note: 独立 Verifier 复核 80f1935..aaeba89 与 4 个 Child 归档证据，未发现 Critical/Important 问题
+              result: passed
+          event: build-complete
+      - sequence: 37
+        value:
+          contentHash: 09d08c628687290d3fc2eba8caf014ff5c7ab02005c95851acc7d14041c8af70
+          ref: docs/superpowers/reports/route1-implementation-verify.md
+      - sequence: 36
+        value:
+          checks:
+            - name: pixi run test (parent integration worktree)
+              note: 129 passed, 2 skipped, 3 warnings；包含 test_route1_parent_acceptance.py 4
+                项和全部 Child 测试
+              result: passed
+            - name: pixi run compile (parent integration worktree)
+              note: python -m compileall -q . 退出码 0
+              result: passed
+            - name: 父级路线Ⅰ验收用例
+              note: 四节点角联严格四层、两条并联通路合法调层、七层网络与虚拟节点字段、固定图幅等距失败而非等距可行均通过
+              result: passed
+            - name: I-A 至 I-H 实验归档与小图基准
+              note: data/test.txt 上 I-A..I-H 全部成功归档，固定 600x480 图幅/字号24/节点尺寸15/默认排序器与布线器；小图
+                MILP 重复运行 ranks 一致且 global_optimal_claim=false
+              result: passed
+            - name: 独立父级最终复核
+              note: 独立 Verifier 复核 80f1935..aaeba89、全部 Child 归档证据与开发方案状态表，issues=[]，无
+                Critical/Important
+              result: passed
+          event: verification-ready
+          supervisor:
+            acceptance:
+              - child: route1-entry-guards-and-canvas
+                id: 含环输入返回环诊断并拒绝严格验收
+                result: passed
+              - child: route1-entry-guards-and-canvas
+                id: 显式去环诊断模式标记 strict_direction_valid=false
+                result: passed
+              - child: route1-entry-guards-and-canvas
+                id: 多连通分量在全局图幅和层坐标系处理或明确不可评估
+                result: passed
+              - child: route1-entry-guards-and-canvas
+                id: 固定图幅评测与自适应扩宽记录原始/扩宽图幅和触发信息
+                result: passed
+              - child: route1-entry-guards-and-canvas
+                id: 真实标签测量参与有效宽度并标注标签未验证
+                result: passed
+              - child: route1-two-stage-capacity-spacing
+                id: D_k 初筛后以 R_k 精确检查横向容量并记录端点保护区
+                result: passed
+              - child: route1-two-stage-capacity-spacing
+                id: 内部层容量超限输出 HORIZONTAL_OVERFLOW 而不缩小节点或标签
+                result: passed
+              - child: route1-two-stage-capacity-spacing
+                id: 横向坐标按目标宽度与最小/偏好/最大间距分配并保留自然留白
+                result: passed
+              - child: route1-two-stage-capacity-spacing
+                id: 横向阶段不改拓扑层号、严格方向和层内排序
+                result: passed
+              - child: route1-two-stage-capacity-spacing
+                id: 虚拟节点局部重排迁回排序阶段
+                result: passed
+              - child: route1-layering-routing-analysis
+                id: 主流程以最长路径层号作为严格基线
+                result: passed
+              - child: route1-layering-routing-analysis
+                id: 双层交叉快速计数与穷举计数一致且不误计同源同目标边
+                result: passed
+              - child: route1-layering-routing-analysis
+                id: 展开 DAG 上正反向候选区域结果稳定
+                result: passed
+              - child: route1-layering-routing-analysis
+                id: 局部/多源多汇边界通路内部节点不重合并记录左右标记和回退原因
+                result: passed
+              - child: route1-layering-routing-analysis
+                id: 边界链轮廓目标拖动虚拟节点且不移动真实节点
+                result: passed
+              - child: route1-scoring-experiments
+                id: 唯一七级词典序按布线后实际几何指标锁定并比较候选
+                result: passed
+              - child: route1-scoring-experiments
+                id: 候选失败记录失败阶段、回退原因与排序布线前后目标分项
+                result: passed
+              - child: route1-scoring-experiments
+                id: 结果字段覆盖层号、纵坐标、目标/需求宽度、端点容量、图幅和边界信息
+                result: passed
+              - child: route1-scoring-experiments
+                id: I-A 至 I-H 实验在同一图幅、字号、节点尺寸、排序器和布线器下归档
+                result: passed
+              - child: route1-scoring-experiments
+                id: 小图统一 MILP/MIQP 基准可复现并记录未求全局最优的限制
+                result: passed
+            candidateCommit: aaeba895df917e21bc6224d603459461b5ed104b
+          verificationReport: docs/superpowers/reports/route1-implementation-verify.md
+      - sequence: 39
+        value:
+          choice: local
+          proposal:
+            input:
+              change: route1-implementation
+              changeDir: docs/openspec/changes/route1-implementation
+              supervisor:
+                children:
+                  - covers:
+                      - 含环输入返回环诊断并拒绝严格验收
+                      - 显式去环诊断模式标记 strict_direction_valid=false
+                      - 多连通分量在全局图幅和层坐标系处理或明确不可评估
+                      - 固定图幅评测与自适应扩宽记录原始/扩宽图幅和触发信息
+                      - 真实标签测量参与有效宽度并标注标签未验证
+                    depends_on: []
+                    name: route1-entry-guards-and-canvas
+                    summary: 路线Ⅰ入口守卫、全局多分量与画布/标签几何基础
+                  - covers:
+                      - D_k 初筛后以 R_k 精确检查横向容量并记录端点保护区
+                      - 内部层容量超限输出 HORIZONTAL_OVERFLOW 而不缩小节点或标签
+                      - 横向坐标按目标宽度与最小/偏好/最大间距分配并保留自然留白
+                      - 横向阶段不改拓扑层号、严格方向和层内排序
+                      - 虚拟节点局部重排迁回排序阶段
+                    depends_on:
+                      - route1-entry-guards-and-canvas
+                    name: route1-two-stage-capacity-spacing
+                    summary: 两阶段容量校验、端点保护区、目标椭圆横向间距与排序边界
+                  - covers:
+                      - 主流程以最长路径层号作为严格基线
+                      - 双层交叉快速计数与穷举计数一致且不误计同源同目标边
+                      - 展开 DAG 上正反向候选区域结果稳定
+                      - 局部/多源多汇边界通路内部节点不重合并记录左右标记和回退原因
+                      - 边界链轮廓目标拖动虚拟节点且不移动真实节点
+                    depends_on: []
+                    name: route1-layering-routing-analysis
+                    summary: 最长路径接入、快速交叉计数、候选区域、边界通路与轮廓目标
+                  - covers:
+                      - 唯一七级词典序按布线后实际几何指标锁定并比较候选
+                      - 候选失败记录失败阶段、回退原因与排序布线前后目标分项
+                      - 结果字段覆盖层号、纵坐标、目标/需求宽度、端点容量、图幅和边界信息
+                      - I-A 至 I-H 实验在同一图幅、字号、节点尺寸、排序器和布线器下归档
+                      - 小图统一 MILP/MIQP 基准可复现并记录未求全局最优的限制
+                    depends_on:
+                      - route1-entry-guards-and-canvas
+                      - route1-two-stage-capacity-spacing
+                      - route1-layering-routing-analysis
+                    name: route1-scoring-experiments
+                    summary: 统一词典序评分与回退、结果字段、实验补齐与小图基准
+                maxParallelChildren: 1
+                mode: single-session
+              workspaceBaseline:
+                ref: a1eb7655-e266-4ae4-a0f9-0fbec368ab0c
+            outputs:
+              full.archive.prepare:
+                summary: 本地归档 route1-implementation：4 个 Child 已分别验收归档，父级正式规格
+                  route1-strict-layout 发布，验证 129 passed / 2 skipped、I-A..I-H
+                  归档与小图基准可复现；仅归档并提交当前分支 comet/route1-implementation，不推送远端。
+                targetBranch: comet/route1-implementation
+      - sequence: 38
+        value:
+          summary: 本地归档 route1-implementation：4 个 Child 已分别验收归档，父级正式规格
+            route1-strict-layout 发布，验证 129 passed / 2 skipped、I-A..I-H
+            归档与小图基准可复现；仅归档并提交当前分支 comet/route1-implementation，不推送远端。
+          targetBranch: comet/route1-implementation
+      - sequence: 40
+        value:
+          baseCommit: aaeba895df917e21bc6224d603459461b5ed104b
+          deliveryAction: local
+          deliveryPaths: []
+          targetBranch: comet/route1-implementation
+          verifiedBranch: comet/route1-implementation
+      - sequence: 41
+        value:
+          archiveDirectory: docs/openspec/changes/archive/2026-12-25-route1-implementation
     nodes:
       - key: full.open
         value: 0
@@ -5334,295 +6324,280 @@ run_checkpoint:
         left: 24
         right: 127
         height: 5
-      - key: full.build.configure
+      - key: full.build.execute
         value: 34
         left: null
         right: null
         height: 1
-      - key: full.design.confirm
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 129
+        height: 2
+      - key: full.build.plan.evidence
+        value: 11
+        left: null
+        right: 22
+        height: 2
+      - key: full.build.plan
+        value: 10
+        left: 130
+        right: 131
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 132
+        right: 127
+        height: 5
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 27
+        height: 3
+      - key: full.verify.report.evidence
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: supervisor.child.archive
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
         value: 36
+        left: 135
+        right: 136
+        height: 2
+      - key: supervisor.child.builder
+        value: 30
+        left: 137
+        right: 120
+        height: 3
+      - key: full.open.revalidate
+        value: 3
+        left: 134
+        right: 138
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 132
+        right: 139
+        height: 5
+      - key: full.archive.confirm
+        value: 37
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 8
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 38
+        left: 141
+        right: 142
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 143
+        right: 129
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 144
+        right: 131
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 145
+        right: 139
+        height: 5
+      - key: full.archive.preflight
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.confirm
+        value: 37
+        left: null
+        right: 147
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 142
+        right: 129
+        height: 2
+      - key: full.archive.prepare
+        value: 38
+        left: 148
+        right: 149
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 150
+        right: 131
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 151
+        right: 139
+        height: 5
+      - key: full.archive.confirm
+        value: 37
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 39
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 40
+        left: 153
+        right: 154
+        height: 2
+      - key: full.archive.prepare
+        value: 38
+        left: 155
+        right: 149
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 156
+        right: 131
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 157
+        right: 139
+        height: 5
+      - key: full.build.configure
+        value: 41
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 43
         left: null
         right: null
         height: 1
       - key: full.build.confirm
-        value: 35
-        left: 129
-        right: 130
+        value: 42
+        left: 159
+        right: 160
         height: 2
       - key: full.design.evidence
-        value: 38
+        value: 45
         left: null
         right: null
         height: 1
       - key: full.open
-        value: 40
-        left: null
-        right: null
-        height: 1
-      - key: full.design.handoff
-        value: 39
-        left: 132
-        right: 133
-        height: 2
-      - key: full.open.revalidate
-        value: 43
-        left: null
-        right: null
-        height: 1
-      - key: full.open.evidence
-        value: 42
-        left: null
-        right: 135
-        height: 2
-      - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 136
-        height: 3
-      - key: full.design.document
-        value: 37
-        left: 131
-        right: 137
-        height: 4
-      - key: full.build.plan
-        value: 44
-        left: null
-        right: null
-        height: 1
-      - key: full.design.confirm
-        value: 36
-        left: null
-        right: null
-        height: 1
-      - key: full.build.plan.evidence
-        value: 45
-        left: 139
-        right: 140
-        height: 2
-      - key: full.build.confirm
-        value: 35
-        left: 129
-        right: 141
-        height: 3
-      - key: full.design.document
-        value: 37
-        left: 142
-        right: 137
-        height: 4
-      - key: full.open.evidence
-        value: 42
-        left: null
-        right: null
-        height: 1
-      - key: supervisor.child.prepare
-        value: 46
-        left: null
-        right: null
-        height: 1
-      - key: full.open.revalidate
-        value: 43
-        left: 144
-        right: 145
-        height: 2
-      - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 146
-        height: 3
-      - key: full.design.document
-        value: 37
-        left: 142
-        right: 147
-        height: 4
-      - key: supervisor.child.builder
         value: 47
         left: null
         right: null
         height: 1
-      - key: supervisor.child.prepare
+      - key: full.design.handoff
         value: 46
-        left: 149
-        right: null
+        left: 162
+        right: 163
         height: 2
       - key: full.open.revalidate
-        value: 43
-        left: 144
-        right: 150
-        height: 3
-      - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 151
-        height: 4
-      - key: full.design.document
-        value: 37
-        left: 142
-        right: 152
-        height: 5
-      - key: supervisor.child.verifier
-        value: 48
-        left: null
-        right: null
-        height: 1
-      - key: supervisor.child.prepare
-        value: 46
-        left: 149
-        right: 154
-        height: 2
-      - key: full.open.revalidate
-        value: 43
-        left: 144
-        right: 155
-        height: 3
-      - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 156
-        height: 4
-      - key: full.design.document
-        value: 37
-        left: 142
-        right: 157
-        height: 5
-      - key: supervisor.child.builder
-        value: 49
-        left: null
-        right: null
-        height: 1
-      - key: supervisor.child.prepare
-        value: 46
-        left: 159
-        right: 154
-        height: 2
-      - key: full.open.revalidate
-        value: 43
-        left: 144
-        right: 160
-        height: 3
-      - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 161
-        height: 4
-      - key: full.design.document
-        value: 37
-        left: 142
-        right: 162
-        height: 5
-      - key: supervisor.child.verifier
         value: 50
         left: null
         right: null
         height: 1
-      - key: supervisor.child.prepare
-        value: 46
-        left: 159
-        right: 164
-        height: 2
-      - key: full.open.revalidate
-        value: 43
-        left: 144
+      - key: full.open.evidence
+        value: 49
+        left: null
         right: 165
-        height: 3
-      - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 166
-        height: 4
-      - key: full.design.document
-        value: 37
-        left: 142
-        right: 167
-        height: 5
-      - key: full.open.revalidate
-        value: 43
-        left: 144
-        right: null
         height: 2
-      - key: supervisor.child.integrate
+      - key: full.open.confirm
+        value: 48
+        left: 164
+        right: 166
+        height: 3
+      - key: full.design.document
+        value: 44
+        left: 161
+        right: 167
+        height: 4
+      - key: full.build.plan
         value: 51
         left: null
         right: null
         height: 1
-      - key: supervisor.child.prepare
-        value: 46
-        left: 170
-        right: 164
-        height: 2
-      - key: supervisor.child.builder
-        value: 49
+      - key: full.design.confirm
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 52
         left: 169
+        right: 170
+        height: 2
+      - key: full.build.confirm
+        value: 42
+        left: 159
         right: 171
         height: 3
-      - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 172
-        height: 4
       - key: full.design.document
-        value: 37
-        left: 142
-        right: 173
-        height: 5
-      - key: supervisor.child.archive
-        value: 52
+        value: 44
+        left: 172
+        right: 167
+        height: 4
+      - key: full.open.evidence
+        value: 49
+        left: null
+        right: null
+        height: 1
+      - key: supervisor.child.prepare
+        value: 53
         left: null
         right: null
         height: 1
       - key: full.open.revalidate
-        value: 43
-        left: 144
+        value: 50
+        left: 174
         right: 175
         height: 2
-      - key: supervisor.child.builder
-        value: 49
-        left: 176
-        right: 171
-        height: 3
       - key: full.open.confirm
-        value: 41
-        left: 134
+        value: 48
+        left: 164
+        right: 176
+        height: 3
+      - key: full.design.document
+        value: 44
+        left: 172
         right: 177
         height: 4
-      - key: full.design.document
-        value: 37
-        left: 142
-        right: 178
-        height: 5
+      - key: supervisor.child.builder
+        value: 54
+        left: null
+        right: null
+        height: 1
       - key: supervisor.child.prepare
         value: 53
-        left: 170
-        right: 164
+        left: 179
+        right: null
         height: 2
-      - key: supervisor.child.builder
-        value: 49
-        left: 176
+      - key: full.open.revalidate
+        value: 50
+        left: 174
         right: 180
         height: 3
       - key: full.open.confirm
-        value: 41
-        left: 134
+        value: 48
+        left: 164
         right: 181
         height: 4
       - key: full.design.document
-        value: 37
-        left: 142
+        value: 44
+        left: 172
         right: 182
-        height: 5
-      - key: supervisor.child.builder
-        value: 54
-        left: 176
-        right: 180
-        height: 3
-      - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 184
-        height: 4
-      - key: full.design.document
-        value: 37
-        left: 142
-        right: 185
         height: 5
       - key: supervisor.child.verifier
         value: 55
@@ -5631,514 +6606,1069 @@ run_checkpoint:
         height: 1
       - key: supervisor.child.prepare
         value: 53
-        left: 170
-        right: 187
+        left: 179
+        right: 184
         height: 2
-      - key: supervisor.child.builder
-        value: 54
-        left: 176
-        right: 188
+      - key: full.open.revalidate
+        value: 50
+        left: 174
+        right: 185
         height: 3
       - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 189
+        value: 48
+        left: 164
+        right: 186
         height: 4
       - key: full.design.document
-        value: 37
-        left: 142
-        right: 190
+        value: 44
+        left: 172
+        right: 187
         height: 5
-      - key: supervisor.child.integrate
+      - key: supervisor.child.builder
         value: 56
         left: null
         right: null
         height: 1
       - key: supervisor.child.prepare
         value: 53
-        left: 192
-        right: 187
+        left: 189
+        right: 184
         height: 2
-      - key: supervisor.child.builder
-        value: 54
-        left: 176
-        right: 193
+      - key: full.open.revalidate
+        value: 50
+        left: 174
+        right: 190
         height: 3
       - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 194
+        value: 48
+        left: 164
+        right: 191
         height: 4
       - key: full.design.document
-        value: 37
-        left: 142
-        right: 195
+        value: 44
+        left: 172
+        right: 192
         height: 5
-      - key: supervisor.child.archive
+      - key: supervisor.child.verifier
         value: 57
         left: null
         right: null
         height: 1
-      - key: full.open.revalidate
-        value: 43
-        left: 144
-        right: 197
-        height: 2
-      - key: supervisor.child.builder
-        value: 54
-        left: 198
-        right: 193
-        height: 3
-      - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 199
-        height: 4
-      - key: full.design.document
-        value: 37
-        left: 142
-        right: 200
-        height: 5
       - key: supervisor.child.prepare
-        value: 58
-        left: 192
-        right: 187
+        value: 53
+        left: 189
+        right: 194
         height: 2
-      - key: supervisor.child.builder
-        value: 54
-        left: 198
-        right: 202
+      - key: full.open.revalidate
+        value: 50
+        left: 174
+        right: 195
         height: 3
       - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 203
+        value: 48
+        left: 164
+        right: 196
         height: 4
       - key: full.design.document
-        value: 37
-        left: 142
-        right: 204
+        value: 44
+        left: 172
+        right: 197
         height: 5
-      - key: supervisor.child.builder
-        value: 59
-        left: 198
-        right: 202
-        height: 3
-      - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 206
-        height: 4
-      - key: full.design.document
-        value: 37
-        left: 142
-        right: 207
-        height: 5
-      - key: supervisor.child.verifier
-        value: 60
+      - key: full.open.revalidate
+        value: 50
+        left: 174
+        right: null
+        height: 2
+      - key: supervisor.child.integrate
+        value: 58
         left: null
         right: null
         height: 1
       - key: supervisor.child.prepare
-        value: 58
-        left: 192
-        right: 209
+        value: 53
+        left: 200
+        right: 194
         height: 2
       - key: supervisor.child.builder
+        value: 56
+        left: 199
+        right: 201
+        height: 3
+      - key: full.open.confirm
+        value: 48
+        left: 164
+        right: 202
+        height: 4
+      - key: full.design.document
+        value: 44
+        left: 172
+        right: 203
+        height: 5
+      - key: supervisor.child.archive
         value: 59
-        left: 198
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 50
+        left: 174
+        right: 205
+        height: 2
+      - key: supervisor.child.builder
+        value: 56
+        left: 206
+        right: 201
+        height: 3
+      - key: full.open.confirm
+        value: 48
+        left: 164
+        right: 207
+        height: 4
+      - key: full.design.document
+        value: 44
+        left: 172
+        right: 208
+        height: 5
+      - key: supervisor.child.prepare
+        value: 60
+        left: 200
+        right: 194
+        height: 2
+      - key: supervisor.child.builder
+        value: 56
+        left: 206
         right: 210
         height: 3
       - key: full.open.confirm
-        value: 41
-        left: 134
+        value: 48
+        left: 164
         right: 211
         height: 4
       - key: full.design.document
-        value: 37
-        left: 142
+        value: 44
+        left: 172
         right: 212
         height: 5
-      - key: supervisor.child.integrate
-        value: 61
-        left: null
-        right: null
-        height: 1
-      - key: supervisor.child.prepare
-        value: 58
-        left: 214
-        right: 209
-        height: 2
       - key: supervisor.child.builder
-        value: 59
-        left: 198
-        right: 215
+        value: 61
+        left: 206
+        right: 210
         height: 3
       - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 216
+        value: 48
+        left: 164
+        right: 214
         height: 4
       - key: full.design.document
-        value: 37
-        left: 142
-        right: 217
+        value: 44
+        left: 172
+        right: 215
         height: 5
-      - key: supervisor.child.archive
+      - key: supervisor.child.verifier
         value: 62
         left: null
         right: null
         height: 1
-      - key: full.open.revalidate
-        value: 43
-        left: 144
-        right: 219
-        height: 2
-      - key: supervisor.child.builder
-        value: 59
-        left: 220
-        right: 215
-        height: 3
-      - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 221
-        height: 4
-      - key: full.design.document
-        value: 37
-        left: 142
-        right: 222
-        height: 5
       - key: supervisor.child.prepare
-        value: 63
-        left: 214
-        right: 209
+        value: 60
+        left: 200
+        right: 217
         height: 2
       - key: supervisor.child.builder
-        value: 59
-        left: 220
-        right: 224
+        value: 61
+        left: 206
+        right: 218
         height: 3
       - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 225
+        value: 48
+        left: 164
+        right: 219
         height: 4
       - key: full.design.document
-        value: 37
-        left: 142
-        right: 226
+        value: 44
+        left: 172
+        right: 220
         height: 5
-      - key: supervisor.child.builder
-        value: 64
-        left: 220
-        right: 224
-        height: 3
-      - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 228
-        height: 4
-      - key: full.design.document
-        value: 37
-        left: 142
-        right: 229
-        height: 5
-      - key: supervisor.child.verifier
-        value: 65
+      - key: supervisor.child.integrate
+        value: 63
         left: null
         right: null
         height: 1
       - key: supervisor.child.prepare
-        value: 63
-        left: 214
-        right: 231
+        value: 60
+        left: 222
+        right: 217
         height: 2
       - key: supervisor.child.builder
+        value: 61
+        left: 206
+        right: 223
+        height: 3
+      - key: full.open.confirm
+        value: 48
+        left: 164
+        right: 224
+        height: 4
+      - key: full.design.document
+        value: 44
+        left: 172
+        right: 225
+        height: 5
+      - key: supervisor.child.archive
         value: 64
-        left: 220
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 50
+        left: 174
+        right: 227
+        height: 2
+      - key: supervisor.child.builder
+        value: 61
+        left: 228
+        right: 223
+        height: 3
+      - key: full.open.confirm
+        value: 48
+        left: 164
+        right: 229
+        height: 4
+      - key: full.design.document
+        value: 44
+        left: 172
+        right: 230
+        height: 5
+      - key: supervisor.child.prepare
+        value: 65
+        left: 222
+        right: 217
+        height: 2
+      - key: supervisor.child.builder
+        value: 61
+        left: 228
         right: 232
         height: 3
       - key: full.open.confirm
-        value: 41
-        left: 134
+        value: 48
+        left: 164
         right: 233
         height: 4
       - key: full.design.document
-        value: 37
-        left: 142
+        value: 44
+        left: 172
         right: 234
         height: 5
-      - key: supervisor.child.integrate
-        value: 66
-        left: null
-        right: null
-        height: 1
-      - key: supervisor.child.prepare
-        value: 63
-        left: 236
-        right: 231
-        height: 2
       - key: supervisor.child.builder
-        value: 64
-        left: 220
-        right: 237
+        value: 66
+        left: 228
+        right: 232
         height: 3
       - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 238
+        value: 48
+        left: 164
+        right: 236
         height: 4
       - key: full.design.document
-        value: 37
-        left: 142
-        right: 239
+        value: 44
+        left: 172
+        right: 237
         height: 5
-      - key: supervisor.child.archive
+      - key: supervisor.child.verifier
         value: 67
         left: null
         right: null
         height: 1
-      - key: full.open.revalidate
-        value: 43
-        left: 144
-        right: 241
+      - key: supervisor.child.prepare
+        value: 65
+        left: 222
+        right: 239
         height: 2
       - key: supervisor.child.builder
-        value: 64
-        left: 242
-        right: 237
+        value: 66
+        left: 228
+        right: 240
         height: 3
       - key: full.open.confirm
-        value: 41
-        left: 134
-        right: 243
+        value: 48
+        left: 164
+        right: 241
         height: 4
       - key: full.design.document
-        value: 37
-        left: 142
-        right: 244
+        value: 44
+        left: 172
+        right: 242
         height: 5
-      - key: full.open
-        value: 40
+      - key: supervisor.child.integrate
+        value: 68
         left: null
         right: null
         height: 1
-      - key: full.open.evidence
-        value: 42
-        left: null
-        right: null
-        height: 1
-      - key: full.open.confirm
-        value: 41
-        left: 246
-        right: 247
+      - key: supervisor.child.prepare
+        value: 65
+        left: 244
+        right: 239
         height: 2
-      - key: full.open.revalidate
-        value: 43
+      - key: supervisor.child.builder
+        value: 66
+        left: 228
+        right: 245
+        height: 3
+      - key: full.open.confirm
+        value: 48
+        left: 164
+        right: 246
+        height: 4
+      - key: full.design.document
+        value: 44
+        left: 172
+        right: 247
+        height: 5
+      - key: supervisor.child.archive
+        value: 69
         left: null
         right: null
         height: 1
-      - key: full.open.evidence
-        value: 42
-        left: null
+      - key: full.open.revalidate
+        value: 50
+        left: 174
         right: 249
         height: 2
-      - key: full.open.confirm
-        value: 41
-        left: 246
-        right: 250
-        height: 3
-      - key: full.design.confirm
-        value: 36
-        left: null
-        right: null
-        height: 1
-      - key: full.open
-        value: 40
-        left: null
-        right: null
-        height: 1
-      - key: full.design.handoff
-        value: 39
-        left: 252
-        right: 253
-        height: 2
-      - key: full.open.confirm
-        value: 41
-        left: 254
-        right: 250
-        height: 3
-      - key: full.design.confirm
-        value: 36
-        left: null
-        right: null
-        height: 1
-      - key: full.design.evidence
-        value: 38
-        left: null
-        right: null
-        height: 1
-      - key: full.design.document
-        value: 37
-        left: 256
-        right: 257
-        height: 2
-      - key: full.design.handoff
-        value: 39
-        left: 258
-        right: 253
+      - key: supervisor.child.builder
+        value: 66
+        left: 250
+        right: 245
         height: 3
       - key: full.open.confirm
-        value: 41
-        left: 259
-        right: 250
+        value: 48
+        left: 164
+        right: 251
         height: 4
-      - key: full.open.evidence
-        value: 42
+      - key: full.design.document
+        value: 44
+        left: 172
+        right: 252
+        height: 5
+      - key: supervisor.child.prepare
+        value: 70
+        left: 244
+        right: 239
+        height: 2
+      - key: supervisor.child.builder
+        value: 66
+        left: 250
+        right: 254
+        height: 3
+      - key: full.open.confirm
+        value: 48
+        left: 164
+        right: 255
+        height: 4
+      - key: full.design.document
+        value: 44
+        left: 172
+        right: 256
+        height: 5
+      - key: supervisor.child.builder
+        value: 71
+        left: 250
+        right: 254
+        height: 3
+      - key: full.open.confirm
+        value: 48
+        left: 164
+        right: 258
+        height: 4
+      - key: full.design.document
+        value: 44
+        left: 172
+        right: 259
+        height: 5
+      - key: supervisor.child.verifier
+        value: 72
         left: null
         right: null
         height: 1
-      - key: full.open
-        value: 40
-        left: null
+      - key: supervisor.child.prepare
+        value: 70
+        left: 244
         right: 261
         height: 2
-      - key: full.design.handoff
-        value: 39
-        left: null
-        right: null
-        height: 1
+      - key: supervisor.child.builder
+        value: 71
+        left: 250
+        right: 262
+        height: 3
       - key: full.open.confirm
-        value: 41
-        left: null
-        right: null
-        height: 1
-      - key: full.open.revalidate
-        value: 43
-        left: null
-        right: null
-        height: 1
-      - key: full.open.evidence
-        value: 42
-        left: 264
-        right: 265
-        height: 2
-      - key: full.open
-        value: 40
-        left: 263
-        right: 266
-        height: 3
-      - key: full.build.configure
-        value: 34
-        left: null
-        right: null
-        height: 1
-      - key: full.design.document
-        value: 37
-        left: null
-        right: null
-        height: 1
-      - key: full.design.handoff
-        value: 39
-        left: null
-        right: null
-        height: 1
-      - key: full.design.evidence
-        value: 38
-        left: 269
-        right: 270
-        height: 2
-      - key: full.design.confirm
-        value: 36
-        left: 268
-        right: 271
-        height: 3
-      - key: full.open
-        value: 40
-        left: 272
-        right: 266
+        value: 48
+        left: 164
+        right: 263
         height: 4
-      - key: full.open
-        value: 40
-        left: null
-        right: null
-        height: 1
-      - key: full.design.confirm
-        value: 36
-        left: null
-        right: null
-        height: 1
-      - key: full.design.handoff
-        value: 39
-        left: null
-        right: null
-        height: 1
       - key: full.design.document
-        value: 37
-        left: 275
-        right: 276
+        value: 44
+        left: 172
+        right: 264
+        height: 5
+      - key: supervisor.child.integrate
+        value: 73
+        left: null
+        right: null
+        height: 1
+      - key: supervisor.child.prepare
+        value: 70
+        left: 266
+        right: 261
         height: 2
+      - key: supervisor.child.builder
+        value: 71
+        left: 250
+        right: 267
+        height: 3
       - key: full.open.confirm
-        value: 41
+        value: 48
+        left: 164
+        right: 268
+        height: 4
+      - key: full.design.document
+        value: 44
+        left: 172
+        right: 269
+        height: 5
+      - key: supervisor.child.archive
+        value: 74
         left: null
         right: null
         height: 1
       - key: full.open.revalidate
-        value: 43
-        left: null
-        right: null
-        height: 1
-      - key: full.open.evidence
-        value: 42
-        left: 278
-        right: 279
+        value: 50
+        left: 174
+        right: 271
         height: 2
-      - key: full.open
-        value: 40
-        left: 277
-        right: 280
+      - key: supervisor.child.builder
+        value: 71
+        left: 272
+        right: 267
         height: 3
-      - key: full.build.configure
-        value: 34
-        left: null
-        right: null
-        height: 1
-      - key: full.build.plan
+      - key: full.open.confirm
+        value: 48
+        left: 164
+        right: 273
+        height: 4
+      - key: full.design.document
         value: 44
+        left: 172
+        right: 274
+        height: 5
+      - key: full.build.execute
+        value: 75
         left: null
         right: null
         height: 1
       - key: full.build.confirm
-        value: 35
+        value: 42
+        left: 159
+        right: 276
+        height: 2
+      - key: full.build.plan.evidence
+        value: 52
+        left: null
+        right: 170
+        height: 2
+      - key: full.build.plan
+        value: 51
+        left: 277
+        right: 278
+        height: 3
+      - key: full.design.document
+        value: 44
+        left: 279
+        right: 274
+        height: 5
+      - key: full.open.confirm
+        value: 48
+        left: 164
+        right: 174
+        height: 3
+      - key: full.verify.report.evidence
+        value: 76
+        left: null
+        right: null
+        height: 1
+      - key: supervisor.child.archive
+        value: 74
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 77
         left: 282
         right: 283
         height: 2
+      - key: supervisor.child.builder
+        value: 71
+        left: 284
+        right: 267
+        height: 3
+      - key: full.open.revalidate
+        value: 50
+        left: 281
+        right: 285
+        height: 4
       - key: full.design.document
-        value: 37
+        value: 44
+        left: 279
+        right: 286
+        height: 5
+      - key: full.open
+        value: 47
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 49
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 48
+        left: 288
+        right: 289
+        height: 2
+      - key: full.archive.confirm
+        value: 78
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 41
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 79
+        left: 291
+        right: 292
+        height: 2
+      - key: full.build.execute
+        value: 75
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 42
+        left: 293
+        right: 294
+        height: 3
+      - key: full.build.plan.evidence
+        value: 52
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 44
         left: null
         right: null
         height: 1
       - key: full.design.handoff
-        value: 39
+        value: 46
         left: null
         right: null
         height: 1
       - key: full.design.evidence
-        value: 38
-        left: 285
-        right: 286
+        value: 45
+        left: 297
+        right: 298
         height: 2
       - key: full.design.confirm
-        value: 36
-        left: 284
-        right: 287
+        value: 43
+        left: 296
+        right: 299
+        height: 3
+      - key: full.build.plan
+        value: 51
+        left: 295
+        right: 300
+        height: 4
+      - key: full.open.confirm
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 50
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 49
+        left: 302
+        right: 303
+        height: 2
+      - key: full.verify.run
+        value: 77
+        left: null
+        right: null
+        height: 1
+      - key: supervisor.child.builder
+        value: 71
+        left: null
+        right: null
+        height: 1
+      - key: supervisor.child.archive
+        value: 74
+        left: 305
+        right: 306
+        height: 2
+      - key: supervisor.child.verifier
+        value: 72
+        left: null
+        right: null
+        height: 1
+      - key: supervisor.child.prepare
+        value: 70
+        left: null
+        right: 308
+        height: 2
+      - key: supervisor.child.integrate
+        value: 73
+        left: 307
+        right: 309
+        height: 3
+      - key: full.verify.report.evidence
+        value: 76
+        left: 304
+        right: 310
+        height: 4
+      - key: full.open
+        value: 47
+        left: 301
+        right: 311
+        height: 5
+      - key: full.archive.preflight
+        value: 80
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.confirm
+        value: 78
+        left: null
+        right: 313
+        height: 2
+      - key: full.build.confirm
+        value: 42
+        left: 292
+        right: 294
+        height: 2
+      - key: full.archive.prepare
+        value: 79
+        left: 314
+        right: 315
+        height: 3
+      - key: full.build.plan
+        value: 51
+        left: 316
+        right: 300
+        height: 4
+      - key: full.open
+        value: 47
+        left: 317
+        right: 311
+        height: 5
+      - key: full.archive.confirm
+        value: 78
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 80
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 81
+        left: 319
+        right: 320
+        height: 2
+      - key: full.archive.prepare
+        value: 79
+        left: 321
+        right: 315
+        height: 3
+      - key: full.build.plan
+        value: 51
+        left: 322
+        right: 300
+        height: 4
+      - key: full.open
+        value: 47
+        left: 323
+        right: 311
+        height: 5
+      - key: full.open
+        value: 47
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 50
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 49
+        left: null
+        right: 326
+        height: 2
+      - key: full.open.confirm
+        value: 48
+        left: 325
+        right: 327
+        height: 3
+      - key: full.design.confirm
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 47
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 46
+        left: 329
+        right: 330
+        height: 2
+      - key: full.open.confirm
+        value: 48
+        left: 331
+        right: 327
+        height: 3
+      - key: full.design.confirm
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 45
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 44
+        left: 333
+        right: 334
+        height: 2
+      - key: full.design.handoff
+        value: 46
+        left: 335
+        right: 330
+        height: 3
+      - key: full.open.confirm
+        value: 48
+        left: 336
+        right: 327
+        height: 4
+      - key: full.open.evidence
+        value: 49
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 47
+        left: null
+        right: 338
+        height: 2
+      - key: full.design.handoff
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 50
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 49
+        left: 341
+        right: 342
+        height: 2
+      - key: full.open
+        value: 47
+        left: 340
+        right: 343
+        height: 3
+      - key: full.build.configure
+        value: 41
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 44
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 45
+        left: 346
+        right: 347
+        height: 2
+      - key: full.design.confirm
+        value: 43
+        left: 345
+        right: 348
         height: 3
       - key: full.open
-        value: 40
-        left: 288
-        right: 280
+        value: 47
+        left: 349
+        right: 343
         height: 4
+      - key: full.archive.prepare
+        value: 79
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 42
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 41
+        left: 351
+        right: 352
+        height: 2
+      - key: full.build.plan.evidence
+        value: 52
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 51
+        left: null
+        right: 354
+        height: 2
+      - key: full.build.execute
+        value: 75
+        left: 353
+        right: 355
+        height: 3
+      - key: full.open.revalidate
+        value: 50
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 49
+        left: 341
+        right: 357
+        height: 2
+      - key: full.open
+        value: 47
+        left: 348
+        right: 358
+        height: 3
+      - key: full.verify.run
+        value: 77
+        left: null
+        right: null
+        height: 1
+      - key: supervisor.child.builder
+        value: 71
+        left: null
+        right: null
+        height: 1
+      - key: supervisor.child.archive
+        value: 74
+        left: 360
+        right: 361
+        height: 2
+      - key: supervisor.child.verifier
+        value: 72
+        left: null
+        right: null
+        height: 1
+      - key: supervisor.child.prepare
+        value: 70
+        left: null
+        right: 363
+        height: 2
+      - key: supervisor.child.integrate
+        value: 73
+        left: 362
+        right: 364
+        height: 3
+      - key: full.verify.report.evidence
+        value: 76
+        left: 359
+        right: 365
+        height: 4
+      - key: full.design.confirm
+        value: 43
+        left: 356
+        right: 366
+        height: 5
+      - key: full.open
+        value: 47
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 43
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 44
+        left: 369
+        right: 370
+        height: 2
+      - key: full.open.confirm
+        value: 48
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 50
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 49
+        left: 372
+        right: 373
+        height: 2
+      - key: full.open
+        value: 47
+        left: 371
+        right: 374
+        height: 3
+      - key: full.build.configure
+        value: 41
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 51
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 42
+        left: 376
+        right: 377
+        height: 2
+      - key: full.design.document
+        value: 44
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 46
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 45
+        left: 379
+        right: 380
+        height: 2
+      - key: full.design.confirm
+        value: 43
+        left: 378
+        right: 381
+        height: 3
+      - key: full.open
+        value: 47
+        left: 382
+        right: 374
+        height: 4
+      - key: full.build.execute
+        value: 75
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 52
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 51
+        left: 384
+        right: 385
+        height: 2
+      - key: full.build.confirm
+        value: 42
+        left: 376
+        right: 386
+        height: 3
+      - key: full.open.revalidate
+        value: 50
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 49
+        left: 372
+        right: 388
+        height: 2
+      - key: full.open
+        value: 47
+        left: 381
+        right: 389
+        height: 3
+      - key: supervisor.child.archive
+        value: 74
+        left: null
+        right: null
+        height: 1
+      - key: supervisor.child.integrate
+        value: 73
+        left: null
+        right: null
+        height: 1
+      - key: supervisor.child.verifier
+        value: 72
+        left: null
+        right: null
+        height: 1
+      - key: supervisor.child.prepare
+        value: 70
+        left: 392
+        right: 393
+        height: 2
+      - key: supervisor.child.builder
+        value: 71
+        left: 391
+        right: 394
+        height: 3
+      - key: full.verify.run
+        value: 77
+        left: 390
+        right: 395
+        height: 4
+      - key: full.design.confirm
+        value: 43
+        left: 387
+        right: 396
+        height: 5
     maps:
       - null
       - 2
@@ -6169,40 +7699,52 @@ run_checkpoint:
       - 118
       - 123
       - 128
-      - 138
-      - 143
-      - 148
-      - 153
+      - 133
+      - 140
+      - 146
+      - 152
       - 158
-      - 163
       - 168
-      - 174
-      - 179
+      - 173
+      - 178
       - 183
-      - 186
-      - 191
-      - 196
-      - 201
-      - 205
-      - 208
+      - 188
+      - 193
+      - 198
+      - 204
+      - 209
       - 213
-      - 218
-      - 223
-      - 227
-      - 230
+      - 216
+      - 221
+      - 226
+      - 231
       - 235
-      - 240
-      - 245
+      - 238
+      - 243
       - 248
-      - 251
-      - 255
+      - 253
+      - 257
       - 260
-      - 262
-      - 267
-      - 273
-      - 274
-      - 281
-      - 289
+      - 265
+      - 270
+      - 275
+      - 280
+      - 287
+      - 290
+      - 312
+      - 318
+      - 324
+      - 328
+      - 332
+      - 337
+      - 339
+      - 344
+      - 350
+      - 367
+      - 368
+      - 375
+      - 383
+      - 397
     bindings:
       - path:
           - actions
@@ -6379,6 +7921,36 @@ run_checkpoint:
           - outputs
         map: 28
       - path:
+          - actions
+          - "29"
+          - input
+          - outputs
+        map: 29
+      - path:
+          - actions
+          - "30"
+          - input
+          - outputs
+        map: 30
+      - path:
+          - actions
+          - "31"
+          - input
+          - outputs
+        map: 31
+      - path:
+          - actions
+          - "32"
+          - input
+          - outputs
+        map: 32
+      - path:
+          - actions
+          - "33"
+          - input
+          - outputs
+        map: 33
+      - path:
           - actionContexts
           - route1-implementation:1
           - results
@@ -6387,179 +7959,214 @@ run_checkpoint:
           - actionContexts
           - route1-implementation:11
           - results
-        map: 29
+        map: 34
       - path:
           - actionContexts
           - route1-implementation:13
           - results
-        map: 30
+        map: 35
       - path:
           - actionContexts
           - route1-implementation:14
           - results
-        map: 31
+        map: 36
       - path:
           - actionContexts
           - route1-implementation:15
           - results
-        map: 32
+        map: 37
       - path:
           - actionContexts
           - route1-implementation:16
           - results
-        map: 33
+        map: 38
       - path:
           - actionContexts
           - route1-implementation:17
           - results
-        map: 34
+        map: 39
       - path:
           - actionContexts
           - route1-implementation:18
           - results
-        map: 35
+        map: 40
       - path:
           - actionContexts
           - route1-implementation:19
           - results
-        map: 36
+        map: 41
       - path:
           - actionContexts
           - route1-implementation:20
           - results
-        map: 37
+        map: 42
       - path:
           - actionContexts
           - route1-implementation:21
           - results
-        map: 38
+        map: 43
       - path:
           - actionContexts
           - route1-implementation:22
           - results
-        map: 39
+        map: 44
       - path:
           - actionContexts
           - route1-implementation:23
           - results
-        map: 40
+        map: 45
       - path:
           - actionContexts
           - route1-implementation:24
           - results
-        map: 41
+        map: 46
       - path:
           - actionContexts
           - route1-implementation:25
           - results
-        map: 42
+        map: 47
       - path:
           - actionContexts
           - route1-implementation:26
           - results
-        map: 43
+        map: 48
       - path:
           - actionContexts
           - route1-implementation:27
           - results
-        map: 44
+        map: 49
       - path:
           - actionContexts
           - route1-implementation:28
           - results
-        map: 45
+        map: 50
       - path:
           - actionContexts
           - route1-implementation:29
           - results
-        map: 46
+        map: 51
       - path:
           - actionContexts
           - route1-implementation:30
           - results
-        map: 47
+        map: 52
       - path:
           - actionContexts
           - route1-implementation:31
           - results
-        map: 48
+        map: 53
       - path:
           - actionContexts
           - route1-implementation:32
           - results
-        map: 49
+        map: 54
       - path:
           - actionContexts
           - route1-implementation:33
           - results
-        map: 50
+        map: 55
       - path:
           - actionContexts
           - route1-implementation:34
           - results
-        map: 51
+        map: 56
       - path:
           - actionContexts
           - route1-implementation:35
           - results
-        map: 52
+        map: 57
+      - path:
+          - actionContexts
+          - route1-implementation:36
+          - results
+        map: 58
+      - path:
+          - actionContexts
+          - route1-implementation:38
+          - results
+        map: 59
       - path:
           - actionContexts
           - route1-implementation:4
           - results
-        map: 53
+        map: 60
+      - path:
+          - actionContexts
+          - route1-implementation:40
+          - results
+        map: 61
+      - path:
+          - actionContexts
+          - route1-implementation:41
+          - results
+        map: 62
+      - path:
+          - actionContexts
+          - route1-implementation:42
+          - results
+        map: 63
       - path:
           - actionContexts
           - route1-implementation:5
           - results
-        map: 54
+        map: 64
       - path:
           - actionContexts
           - route1-implementation:7
           - results
-        map: 55
+        map: 65
       - path:
           - actionContexts
           - route1-implementation:9
           - results
-        map: 56
+        map: 66
       - path:
           - outputs
-        map: 52
+        map: 63
       - path:
           - waits
           - "0"
           - results
-        map: 57
+        map: 67
       - path:
           - waits
           - "1"
           - results
-        map: 58
+        map: 68
       - path:
           - waits
           - "2"
           - results
-        map: 59
+        map: 69
+      - path:
+          - waits
+          - "3"
+          - results
+        map: 70
       - path:
           - evidenceWaits
           - "0"
           - results
-        map: 60
+        map: 71
       - path:
           - evidenceWaits
           - "1"
           - results
-        map: 61
+        map: 72
       - path:
           - evidenceWaits
           - "2"
           - results
-        map: 62
-  storageHash: b692a4c023b1354c737586c619b715726993a0ff613a9f1273b623f422936ba3
+        map: 73
+      - path:
+          - evidenceWaits
+          - "3"
+          - results
+        map: 74
+  storageHash: 8d09859041bb646b707fc0cfdc7eb4f94f58e8483ea52ab20ba539b426aaa2e9
 direct_override: false
-handoff_context: docs/openspec/changes/route1-implementation/proposal.md
+handoff_context: docs/openspec/changes/archive/2026-12-25-route1-implementation/proposal.md
 handoff_hash: bd2f97fdb3cdfb23a1db102aacd58054af5e117dc026e702257183c381e5ee6d
 classic_profile: null
 classic_migration: null
-check_epoch: 2
+check_epoch: 6

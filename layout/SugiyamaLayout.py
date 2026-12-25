@@ -20,9 +20,21 @@ from vec2 import vec2
 from cycle import CycleRemoval, DfsCycleRemoval, RevEdges
 from layering import Layering, NetworkSimpleLayering
 from crossing import BarycentricHeuristic, CrossingReduction
-from positioning import FastAndSimplePositioning, Positioning, BoundingBox
+from positioning import (
+    FastAndSimplePositioning,
+    Positioning,
+    BoundingBox,
+    label_validation_summary,
+    measure_graph_labels,
+)
 from router import SimpleEdgeRouter, EdgeRouter
 from layering import calculate_metrics
+from .Route1Config import (
+    Route1Config,
+    ROUTE1_MODE_CYCLE_REMOVED,
+    ROUTE1_MODE_STRICT,
+)
+from .Route1Cycle import Route1CycleError, diagnose_cycles
 from .Route1Validation import validate_route1_layout
 from typing import Optional, Sequence, Union
 
@@ -42,7 +54,12 @@ class SugiyamaLayout:
     positioning_module: Optional[Positioning]
     routing_module: Optional[EdgeRouter]
 
-    def __init__(self, g: Graph, attrs: GraphAttr = None):
+    def __init__(
+        self,
+        g: Graph,
+        attrs: GraphAttr = None,
+        route1_config: Optional[Route1Config] = None,
+    ):
         self.g = g
         self.original_vertex_count = self.g.node_count()
         self.boxes = vertex_map(self.g, "boxes", lambda: BoundingBox())
@@ -51,6 +68,9 @@ class SugiyamaLayout:
         self.layout_metrics = []
         self.conflicts = []
         self.route1_components = []
+        self.route1_config = route1_config
+        self.route1_diagnostics = {}
+        self.label_geometries = {}
         self.run_time = 0.0
         self.size = vec2()
         if attrs is None:
@@ -122,6 +142,11 @@ class SugiyamaLayout:
                 use_nonuniform_y=getattr(options, "use_nonuniform_y", True),
                 optimize_horizontal=getattr(options, "optimize_horizontal", True),
                 use_target_widths=getattr(options, "use_target_widths", True),
+                canvas_config=(
+                    self.route1_config.canvas
+                    if self.route1_config is not None
+                    else None
+                ),
             )
         if self.routing_module is None:
             self.routing_module = SimpleEdgeRouter(self.attrs, self.nodes, self.paths)
@@ -131,7 +156,79 @@ class SugiyamaLayout:
         run_start = time.perf_counter()
         self.__init_module_before_run__()
 
+        route1_config = self.route1_config
+        cycle_diagnostics = None
+        original_edges = None
+        isolated_nodes = []
+        component_count = 0
+        non_isolated_count = 0
+        if route1_config is not None:
+            cycle_diagnostics = diagnose_cycles(self.g)
+            self.route1_diagnostics = {
+                "mode": route1_config.mode,
+                "is_dag": cycle_diagnostics["is_dag"],
+                "cycle_diagnostics": cycle_diagnostics,
+                "strict_direction_valid": False,
+                "strict_acceptance_eligible": False,
+                "global_multicomponent_evaluable": True,
+                "evaluation_status": "pending",
+                "unevaluable_reason": None,
+                "label_validation_status": "标签未验证",
+                "labels_verified": False,
+                "label_unverified_nodes": [],
+            }
+            if (
+                route1_config.mode == ROUTE1_MODE_STRICT
+                and not cycle_diagnostics["is_dag"]
+            ):
+                self.route1_diagnostics["unevaluable_reason"] = (
+                    "cyclic input rejected in strict Route-I mode"
+                )
+                self.route1_diagnostics["evaluation_status"] = "rejected_cycle"
+                raise Route1CycleError(cycle_diagnostics)
+            if route1_config.mode == ROUTE1_MODE_CYCLE_REMOVED:
+                original_edges = [
+                    (edge.source, edge.target, dict(edge.attributes()))
+                    for edge in self.g.g.es
+                ]
+            if route1_config.measure_labels:
+                self.label_geometries = measure_graph_labels(
+                    self.g,
+                    font_family=route1_config.label_font_family,
+                    font_size=route1_config.label_font_size,
+                    rotation=route1_config.label_rotation,
+                    measure_fn=route1_config.label_measure_fn,
+                )
+            else:
+                self.label_geometries = {}
+            setattr(
+                self.positioning_module,
+                "label_geometries",
+                self.label_geometries,
+            )
+            setattr(
+                self.positioning_module,
+                "canvas_config",
+                route1_config.canvas,
+            )
+
         subgraphs = split_graph(self.g)
+        if route1_config is not None:
+            isolated_set = {
+                u
+                for u in self.g.get_all_nodes()
+                if self.g.in_degree(u) == 0 and self.g.out_degree(u) == 0
+            }
+            isolated_nodes = sorted(isolated_set)
+            component_count = len(subgraphs)
+            non_isolated_count = sum(
+                1
+                for subgraph in subgraphs
+                if any(
+                    u not in isolated_set
+                    for u in subgraph.get_all_nodes()
+                )
+            )
         self.init_nodes()
         self.layout_metrics = []
         self.route1_components = []
@@ -162,11 +259,145 @@ class SugiyamaLayout:
                 self.size.y = max(self.size.y, dim.y)
         if isolated_x is None:
             self.size.x -= self.attrs.node_dist
+        if original_edges is not None:
+            self._restore_original_edges(original_edges)
         self._adapt_shape_aware_width()
+        if route1_config is not None:
+            self._finalize_route1_diagnostics(
+                cycle_diagnostics,
+                isolated_nodes,
+                component_count,
+                non_isolated_count,
+            )
         self.run_time = time.perf_counter() - run_start
         return cross
 
+    def _restore_original_edges(self, original_edges):
+        original_count = self.original_vertex_count
+        dummy_vertex_ids = [
+            v.index
+            for v in self.g.g.vs
+            if v.index >= original_count
+        ]
+        if dummy_vertex_ids:
+            self.g.g.delete_vertices(dummy_vertex_ids)
+        edge_ids = list(range(self.g.g.ecount()))
+        if edge_ids:
+            self.g.g.delete_edges(edge_ids)
+        for u, v, attrs in original_edges:
+            edge = self.g.g.add_edge(u, v)
+            for key, value in attrs.items():
+                self.g.g.es[edge.index][key] = value
+
+    def _finalize_route1_diagnostics(
+        self,
+        cycle_diagnostics,
+        isolated_nodes,
+        component_count,
+        non_isolated_count,
+    ):
+        config = self.route1_config
+        if config is None:
+            return
+        reports = self.route1_components
+        first_report = reports[0] if reports else {}
+        real_nodes = [
+            u for u in self.g.get_all_nodes() if u < self.original_vertex_count
+        ]
+        label_status, unverified_nodes = label_validation_summary(
+            self.label_geometries, real_nodes
+        )
+        multi_evaluable = non_isolated_count <= 1
+        strict_direction_valid = bool(reports) and all(
+            report.get("strict_direction_valid") for report in reports
+        )
+        if config.mode == ROUTE1_MODE_CYCLE_REMOVED:
+            strict_direction_valid = False
+        strict_acceptance_eligible = bool(
+            config.mode == ROUTE1_MODE_STRICT
+            and cycle_diagnostics is not None
+            and cycle_diagnostics.get("is_dag")
+            and multi_evaluable
+            and strict_direction_valid
+        )
+        if not multi_evaluable:
+            evaluation_status = "not_evaluable"
+            unevaluable_reason = (
+                "multiple non-isolated connected components require a unified "
+                "global canvas and layer coordinate system; per-component "
+                "layout is diagnostic only"
+            )
+        elif config.mode == ROUTE1_MODE_CYCLE_REMOVED:
+            evaluation_status = "diagnostic"
+            unevaluable_reason = None
+        else:
+            evaluation_status = "evaluated"
+            unevaluable_reason = None
+        component_canvas_diagnostics = [
+            {
+                "component": index,
+                "canvas_config": report.get("canvas_config"),
+                "original_canvas": report.get("original_canvas"),
+                "expanded_canvas": report.get("expanded_canvas"),
+                "width_expansion_applied": report.get(
+                    "width_expansion_applied", False
+                ),
+                "width_expansion_trigger_layer": report.get(
+                    "width_expansion_trigger_layer"
+                ),
+                "pre_expansion_overflow": report.get(
+                    "pre_expansion_overflow", []
+                ),
+            }
+            for index, report in enumerate(reports)
+        ]
+        self.route1_diagnostics.update(
+            {
+                "mode": config.mode,
+                "is_dag": bool(
+                    cycle_diagnostics and cycle_diagnostics.get("is_dag")
+                ),
+                "cycle_diagnostics": cycle_diagnostics,
+                "strict_direction_valid": bool(strict_direction_valid),
+                "strict_acceptance_eligible": strict_acceptance_eligible,
+                "global_multicomponent_evaluable": multi_evaluable,
+                "evaluation_status": evaluation_status,
+                "unevaluable_reason": unevaluable_reason,
+                "component_count": component_count,
+                "non_isolated_component_count": non_isolated_count,
+                "isolated_nodes": isolated_nodes,
+                "isolated_node_records": [
+                    {
+                        "node": u,
+                        "excluded_from_source_sink_alignment": True,
+                    }
+                    for u in isolated_nodes
+                ],
+                "label_validation_status": label_status,
+                "labels_verified": label_status == "verified",
+                "label_unverified_nodes": unverified_nodes,
+                "canvas_config": first_report.get("canvas_config"),
+                "original_canvas": first_report.get("original_canvas"),
+                "expanded_canvas": first_report.get("expanded_canvas"),
+                "width_expansion_applied": first_report.get(
+                    "width_expansion_applied", False
+                ),
+                "width_expansion_trigger_layer": first_report.get(
+                    "width_expansion_trigger_layer"
+                ),
+                "pre_expansion_overflow": first_report.get(
+                    "pre_expansion_overflow", []
+                ),
+                "component_canvas_diagnostics": component_canvas_diagnostics,
+            }
+        )
+
     def _adapt_shape_aware_width(self):
+        if (
+            self.route1_config is not None
+            and self.route1_config.canvas.mode == "fixed"
+        ):
+            return
         if getattr(self.positioning_module, "target_widths", None):
             return  # 9.3-9.5 已在定位阶段按目标椭圆宽度分配
         options = getattr(self.layering_module, "options", None)
@@ -288,6 +519,13 @@ class SugiyamaLayout:
             run_time=time.perf_counter() - component_start,
             rev_edges=reversed_edges,
         )
+        if (
+            self.route1_config is not None
+            and self.route1_config.mode == ROUTE1_MODE_CYCLE_REMOVED
+        ):
+            report["strict_direction_valid"] = False
+            report["acceptance"]["strict_direction"] = False
+            report["accepted"] = all(report["acceptance"].values())
         self.route1_components.append(report)
         return dimensions, cross
 

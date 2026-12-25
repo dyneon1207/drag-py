@@ -142,6 +142,8 @@ class SugiyamaLayout:
                 use_nonuniform_y=getattr(options, "use_nonuniform_y", True),
                 optimize_horizontal=getattr(options, "optimize_horizontal", True),
                 use_target_widths=getattr(options, "use_target_widths", True),
+                real_spacing=getattr(options, "real_spacing", None),
+                dummy_spacing=getattr(options, "dummy_spacing", None),
                 canvas_config=(
                     self.route1_config.canvas
                     if self.route1_config is not None

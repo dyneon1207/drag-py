@@ -171,7 +171,9 @@ def test_shape_aware_compacts_empty_layers_without_breaking_edges():
 
 def test_positioning_applies_target_widths_in_layer_order():
     h = ShapeAwareLayering().run(make_graph())
-    positioning = FastAndSimplePositioning(GraphAttr, nodes=None, boxes=None)
+    positioning = FastAndSimplePositioning(
+        GraphAttr, nodes=None, boxes=None, preferred_gap=1000.0
+    )
     positioning.run(h, vec2())
     before = [u for u in h.layers[1]]
     positioning.apply_target_layer_widths(h, [100, 300, 100], 150)

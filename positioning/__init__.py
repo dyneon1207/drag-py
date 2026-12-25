@@ -10,4 +10,9 @@ from .LabelGeometry import (
     measure_text_cairo,
 )
 from .Positioning import Positioning
+from .TargetEllipseSpacingOptimizer import (
+    SpacingConfig,
+    TargetEllipseSpacingOptimizer,
+    compute_spacing_weights,
+)
 from .FastAndSimplePositioning import FastAndSimplePositioning

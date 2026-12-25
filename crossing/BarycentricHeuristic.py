@@ -3,6 +3,7 @@
 import random
 from graph import Hierarchy, vertex_t, vertex_map, T
 from .CrossingReduction import CrossingReduction
+from .VirtualNodeOrdering import reorder_virtual_nodes
 
 """
  * Barycentric heurictic for crossing reduction.
@@ -59,6 +60,7 @@ class BarycentricHeuristic(CrossingReduction):
             h.get_layer(u)[self.best_order[u]] = u
 
         h.update_all_nodes_pos()
+        reorder_virtual_nodes(h)
         # TODO  测试的结果值
         # for u in h.layers:
         #     print(u)  # 打印出每层有哪些节点

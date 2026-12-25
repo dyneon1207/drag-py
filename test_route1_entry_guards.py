@@ -47,8 +47,9 @@ def test_route1_strict_mode_rejects_cycle_with_diagnostic():
 
 
 def test_route1_cycle_removed_mode_marks_invalid_without_mutating_graph():
-    graph = make_graph([(0, 1), (1, 0)])
+    graph = make_graph([(0, 1), (1, 2), (2, 0)])
     before = graph_edges(graph)
+    before_nodes = graph.node_count()
     layout = SugiyamaLayout(
         graph, route1_config=Route1Config(mode="cycle_removed")
     )
@@ -59,7 +60,11 @@ def test_route1_cycle_removed_mode_marks_invalid_without_mutating_graph():
     assert diagnostics["strict_direction_valid"] is False
     assert diagnostics["strict_acceptance_eligible"] is False
     assert diagnostics["cycle_diagnostics"]["cycle_count"] >= 1
+    assert graph.node_count() == before_nodes
     assert graph_edges(graph) == before
+    report = layout.route1_components[0]
+    assert report["strict_direction_valid"] is False
+    assert report["accepted"] is False
 
 
 def test_route1_dag_in_cycle_removed_mode_is_not_strict_acceptance():

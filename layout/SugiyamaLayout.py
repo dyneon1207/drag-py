@@ -274,19 +274,17 @@ class SugiyamaLayout:
 
     def _restore_original_edges(self, original_edges):
         original_count = self.original_vertex_count
-        dummy_edges = [
-            (edge.source, edge.target, dict(edge.attributes()))
-            for edge in self.g.g.es
-            if edge.source >= original_count or edge.target >= original_count
+        dummy_vertex_ids = [
+            v.index
+            for v in self.g.g.vs
+            if v.index >= original_count
         ]
+        if dummy_vertex_ids:
+            self.g.g.delete_vertices(dummy_vertex_ids)
         edge_ids = list(range(self.g.g.ecount()))
         if edge_ids:
             self.g.g.delete_edges(edge_ids)
         for u, v, attrs in original_edges:
-            edge = self.g.g.add_edge(u, v)
-            for key, value in attrs.items():
-                self.g.g.es[edge.index][key] = value
-        for u, v, attrs in dummy_edges:
             edge = self.g.g.add_edge(u, v)
             for key, value in attrs.items():
                 self.g.g.es[edge.index][key] = value

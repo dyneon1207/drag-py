@@ -2,6 +2,12 @@
 
 from .BoundingBox import BoundingBox
 from .CanvasConfig import CanvasConfig, binary_search_canvas_height
+from .ChainTargets import (
+    arc_x,
+    build_chain_data,
+    compute_chain_targets,
+    linear_x,
+)
 from .LabelGeometry import (
     LabelGeometry,
     UNVERIFIED_LABEL_STATUS,

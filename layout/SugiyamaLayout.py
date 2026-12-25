@@ -18,7 +18,7 @@ from graph import (
 from router.SimpleEdgeRouter import SimpleEdgeRouter
 from vec2 import vec2
 from cycle import CycleRemoval, DfsCycleRemoval, RevEdges
-from layering import Layering, NetworkSimpleLayering
+from layering import Layering, LpmLayering, NetworkSimpleLayering
 from crossing import BarycentricHeuristic, CrossingReduction
 from positioning import (
     FastAndSimplePositioning,
@@ -124,7 +124,11 @@ class SugiyamaLayout:
         if self.cycle_module is None:
             self.cycle_module = DfsCycleRemoval()
         if self.layering_module is None:
-            self.layering_module = NetworkSimpleLayering()
+            self.layering_module = (
+                LpmLayering()
+                if self.route1_config is not None
+                else NetworkSimpleLayering()
+            )
         if self.crossing_module is None:
             self.crossing_module = BarycentricHeuristic()
         if self.positioning_module is None:

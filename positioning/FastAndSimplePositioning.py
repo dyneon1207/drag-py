@@ -6,11 +6,19 @@ from stl4py import nth_element
 from vec2 import vec2
 from graph import Hierarchy, vertex_t, vertex_map, edge_set, NodeAttr, GraphAttr
 from layering.Route1Analysis import (
+    boundary_path_analysis,
     layer_capacity_model,
     min_guaranteed_gap,
     vertical_y_bounds,
 )
+from crossing.FastCrossingCounter import count_hierarchy_crossings
 from .CanvasConfig import CanvasConfig
+from .ChainTargets import (
+    arc_x,
+    build_chain_data,
+    compute_chain_targets,
+    linear_x,
+)
 from .TargetEllipseSpacingOptimizer import (
     SpacingConfig,
     TargetEllipseSpacingOptimizer,
@@ -1020,9 +1028,6 @@ class FastAndSimplePositioning(Positioning):
         radius = self.attr.node_size
         min_gap = self.attr.node_dist
         real_nodes = {u for u in g.get_all_nodes() if not g.is_dummy_node(u)}
-        real_by_layer = [
-            [u for u in layer if not g.is_dummy_node(u)] for layer in h.layers
-        ]
         q_by_node = {
             u: q
             for demand in demands
@@ -1032,62 +1037,17 @@ class FastAndSimplePositioning(Positioning):
             self.effective_layer_width(demand, float(target))
             for demand, target in zip(demands, target_widths)
         ]
-        chains = []
-        for u in g.get_all_nodes():
-            if g.is_dummy_node(u):
-                continue
-            for v in g.out_neighbours(u):
-                chain = [u]
-                cur = u
-                while g.is_dummy_node(v):
-                    chain.append(v)
-                    cur = v
-                    v = next(iter(g.out_neighbours(cur)))
-                chain.append(v)
-                if len(chain) > 2:
-                    chains.append(chain)
-        chain_segments = []
-        for chain in chains:
-            start, end = chain[0], chain[-1]
-            span = h.get_rank(end) - h.get_rank(start)
-            segments = []
-            for i in range(len(chain) - 1):
-                lo_rank = min(h.get_rank(chain[i]), h.get_rank(chain[i + 1]))
-                hi_rank = max(h.get_rank(chain[i]), h.get_rank(chain[i + 1]))
-                centers = [
-                    r
-                    for rk in range(lo_rank, hi_rank + 1)
-                    for r in real_by_layer[rk]
-                    if r not in (start, end)
-                ]
-                segments.append((chain[i], chain[i + 1], centers))
-            t_values = [
-                (h.get_rank(d) - h.get_rank(start)) / span for d in chain[1:-1]
-            ]
-            chain_segments.append((chain, span, segments, t_values))
+        self.boundary_analysis_diagnostics = boundary_path_analysis(g)
+        chain_data = build_chain_data(h)
 
-        bulges = []
-        for chain, span, segments, t_values in chain_segments:
-            u_x = self.nodes[chain[0]].pos.x
-            v_x = self.nodes[chain[-1]].pos.x
-            outward = 1.0 if (u_x + v_x) / 2 >= center else -1.0
-            bulges.append(outward * 0.15 * abs(v_x - u_x))
-
-        def arc_x(u_x, v_x, t, bulge):
-            mid = (u_x + v_x) / 2
-            ctrl = mid + bulge
-            return (1 - t) ** 2 * u_x + 2 * t * (1 - t) * ctrl + t**2 * v_x
-
-        def arc_targets():
-            targets = {}
-            for c_idx, (chain, span, segments, t_values) in enumerate(
-                chain_segments
-            ):
-                u_x = self.nodes[chain[0]].pos.x
-                v_x = self.nodes[chain[-1]].pos.x
-                for dummy, t in zip(chain[1:-1], t_values):
-                    targets[dummy] = arc_x(u_x, v_x, t, bulges[c_idx])
-            return targets
+        def chain_targets_now():
+            return compute_chain_targets(
+                h,
+                self.nodes,
+                center,
+                chain_data=chain_data,
+                boundary_analysis=self.boundary_analysis_diagnostics,
+            )
 
         def project_layer(layer_idx: int, targets: dict):
             layer = h.layers[layer_idx]
@@ -1165,7 +1125,9 @@ class FastAndSimplePositioning(Positioning):
                     idx += 1
 
         def project_all():
-            targets = arc_targets()
+            targets_info = chain_targets_now()
+            self.chain_target_diagnostics = targets_info
+            targets = targets_info["targets"]
             for layer_idx in range(h.size()):
                 project_layer(layer_idx, targets)
 
@@ -1176,26 +1138,33 @@ class FastAndSimplePositioning(Positioning):
             detour = 0.0
             curvature = 0.0
             pos = {u: self.nodes[u].pos for u in g.get_all_nodes()}
-            for c_idx, (chain, span, segments, t_values) in enumerate(
-                chain_segments
-            ):
+            targets_info = chain_targets_now()
+            for data, info in zip(chain_data, targets_info["chains"]):
+                chain = data["chain"]
                 start, end = chain[0], chain[-1]
                 u_x = pos[start].x
                 v_x = pos[end].x
-                bulge = bulges[c_idx]
-                for a_id, b_id, centers in segments:
+                bulge = info["bulge"]
+                kind = info["kind"]
+                for segment in data["segments"]:
                     penetration += self._segment_node_penetration(
-                        pos[a_id],
-                        pos[b_id],
-                        [pos[r] for r in centers],
+                        pos[segment["a"]],
+                        pos[segment["b"]],
+                        [pos[r] for r in segment["centers"]],
                         radius,
                     )
-                xs = [u_x] + [pos[d].x for d in chain[1:-1]] + [v_x]
-                for i, t in enumerate(t_values):
-                    detour += abs(xs[i + 1] - arc_x(u_x, v_x, t, bulge))
+                dummies = chain[1:-1]
+                xs = [u_x] + [pos[d].x for d in dummies] + [v_x]
+                for dummy in dummies:
+                    t = data["t_values"][dummy]
+                    if kind == "boundary_arc":
+                        expected = arc_x(u_x, v_x, t, bulge)
+                    else:
+                        expected = linear_x(u_x, v_x, t)
+                    detour += abs(pos[dummy].x - expected)
                 for i in range(1, len(xs) - 1):
                     curvature += abs(xs[i + 1] - 2 * xs[i] + xs[i - 1])
-            crossings = h.count_crossings()
+            crossings = count_hierarchy_crossings(h)
 
             gap_deficit = 0.0
             fill_error = 0.0

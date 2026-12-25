@@ -6,7 +6,12 @@ from .LpmLayering import LpmLayering
 from .NetworkSimpleLayering import NetworkSimpleLayering
 from .ShapeAwareLayering import ShapeAwareLayering, ShapeAwareLayeringOptions
 from .Route1Analysis import (
+    backward_reachable,
+    boundary_path_analysis,
     boundary_paths,
+    candidate_region,
+    candidate_regions,
+    forward_reachable,
     layer_capacity_model,
     layer_intervals,
     min_guaranteed_gap,

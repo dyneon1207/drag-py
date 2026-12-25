@@ -43,7 +43,7 @@ pixi run compile
 pixi run run
 ```
 
-`main.py` 默认读取 `data/test.txt`，并生成根目录 `test.svg`。
+`main.py` 合并了示例绘图入口：运行配置集中在文件顶部常量中，默认读取 `data/test.txt` 并生成 `out/test.svg`/`out/test.png`；修改 `INPUT_PATH` 即可切换测试数据，输出文件名自动跟随输入文件名。
 
 `ShapeAwareLayering` 不替换默认布局器。需要实验路线1时，通过 `SugiyamaLayout.reg_module(ShapeAwareLayering())` 显式注册。
 

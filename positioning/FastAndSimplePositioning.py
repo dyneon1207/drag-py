@@ -5,6 +5,7 @@ from typing import Optional, Sequence
 from stl4py import nth_element
 from vec2 import vec2
 from graph import Hierarchy, vertex_t, vertex_map, edge_set, NodeAttr, GraphAttr
+from layering.Route1Analysis import min_guaranteed_gap, vertical_y_bounds
 from .Positioning import Positioning
 from .BoundingBox import BoundingBox
 
@@ -29,6 +30,14 @@ class FastAndSimplePositioning(Positioning):
         target_aspect_ratio: float = None,
         max_width_scale: float = None,
         min_layer_gap: float = None,
+        preferred_gap: float = None,
+        max_gap: float = None,
+        ellipse_eta: float = 0.0,
+        label_reserve: float = None,
+        arrow_reserve: float = None,
+        use_nonuniform_y: bool = True,
+        optimize_horizontal: bool = True,
+        use_target_widths: bool = True,
     ):
         self.attr = attr
         self.nodes = nodes
@@ -36,9 +45,19 @@ class FastAndSimplePositioning(Positioning):
         self.target_aspect_ratio = target_aspect_ratio
         self.max_width_scale = max_width_scale
         self.min_layer_gap = min_layer_gap if min_layer_gap is not None else attr.layer_dist
+        self.preferred_gap = preferred_gap
+        self.max_gap = max_gap
+        self.ellipse_eta = ellipse_eta
+        self.label_reserve = label_reserve
+        self.arrow_reserve = arrow_reserve
+        self.use_nonuniform_y = use_nonuniform_y
+        self.optimize_horizontal = optimize_horizontal
+        self.use_target_widths = use_target_widths
         self.conflicts = []
         self.layer_y = []
         self.target_widths = []
+        self.vertical_diagnostics = {}
+        self.horizontal_diagnostics = {}
 
     def init(self, h: Hierarchy):
         # TODO 初始值如何定的呢
@@ -65,8 +84,12 @@ class FastAndSimplePositioning(Positioning):
 
         radius = self.attr.node_size
         node_width = 2 * radius
-        label_reserve = node_width
-        arrow_reserve = radius
+        label_reserve = (
+            self.label_reserve if self.label_reserve is not None else node_width
+        )
+        arrow_reserve = (
+            self.arrow_reserve if self.arrow_reserve is not None else radius
+        )
         gap_min = self.attr.node_dist
         border = self.attr.node_dist / 2
         g = h.graph()
@@ -94,32 +117,121 @@ class FastAndSimplePositioning(Positioning):
         return demands
 
     @staticmethod
+    def ellipse_target_width(
+        y: float, width: float, height: float, eta: float = 0.0
+    ) -> float:
+        """9.2: standard or egg-shaped ellipse target width at y."""
+
+        if height <= 0:
+            return width
+        t = 2.0 * y / height - 1.0
+        radicand = max(0.0, 1.0 - t * t)
+        return max(0.0, width * math.sqrt(radicand) * (1.0 + eta * t))
+
+    @staticmethod
     def layer_target_widths(
         y_positions: Sequence[float],
         width: float,
         height: float,
         minimums: Sequence[float] = None,
+        eta: float = 0.0,
     ) -> Sequence[float]:
-        """9.2: ellipse target width A_k at each layer y_k, clamped to R_k."""
+        """9.2: ellipse target width A_k at each layer y_k.
 
-        if height <= 0:
-            values = [width] * len(y_positions)
-        else:
-            values = [
-                width * math.sqrt(max(0.0, 1.0 - (2.0 * y / height - 1.0) ** 2))
-                for y in y_positions
-            ]
+        ``minimums`` is only applied when explicitly supplied; the default
+        keeps raw A_k so horizontal capacity conflicts are not masked.
+        """
+
+        values = [
+            FastAndSimplePositioning.ellipse_target_width(y, width, height, eta)
+            for y in y_positions
+        ]
         if minimums is None:
             return values
         return [max(a_k, r_k) for a_k, r_k in zip(values, minimums)]
 
+    @staticmethod
+    def _solve_vertical_rhythm(
+        count: int,
+        height: float,
+        a: Sequence[float],
+        b: Sequence[float],
+        gap_lo: float,
+        gap_hi: float,
+        equal_step: float,
+    ) -> Optional[Sequence[float]]:
+        """A.9 second stage: min sum |g_k - g_bar| under box/gap constraints."""
+
+        try:
+            from ortools.linear_solver import pywraplp
+
+            solver = pywraplp.Solver.CreateSolver("GLOP")
+        except Exception:
+            solver = None
+        if solver is not None:
+            y = [solver.NumVar(a[k], b[k], f"y_{k}") for k in range(count)]
+            solver.Add(y[0] == 0.0)
+            solver.Add(y[-1] == height)
+            deviation = []
+            for k in range(count - 1):
+                gap = y[k + 1] - y[k]
+                solver.Add(gap >= gap_lo)
+                solver.Add(gap <= gap_hi)
+                d = solver.NumVar(0.0, solver.infinity(), f"d_{k}")
+                solver.Add(d >= gap - equal_step)
+                solver.Add(d >= equal_step - gap)
+                deviation.append(d)
+            solver.Minimize(sum(deviation))
+            if solver.Solve() in (
+                pywraplp.Solver.OPTIMAL,
+                pywraplp.Solver.FEASIBLE,
+            ):
+                return [float(var.solution_value()) for var in y]
+
+        # Fallback: clamp equal spacing into [a_k, b_k] then propagate gaps.
+        ys = [min(b[k], max(a[k], k * equal_step)) for k in range(count)]
+        for k in range(count - 2, -1, -1):
+            ys[k] = min(ys[k], ys[k + 1] - gap_lo)
+        for k in range(1, count):
+            ys[k] = max(ys[k], ys[k - 1] + gap_lo)
+        return ys if all(a[k] <= ys[k] <= b[k] for k in range(count)) else None
+
+    @staticmethod
+    def _vertical_feasible(
+        count: int,
+        height: float,
+        a: Sequence[float],
+        b: Sequence[float],
+        gap_lo: float,
+        gap_hi: float,
+    ) -> bool:
+        lo = a[0]
+        hi = a[0]
+        for k in range(1, count - 1):
+            lo = max(a[k], lo + gap_lo)
+            hi = min(b[k], hi + gap_hi)
+            if lo > hi + 1e-7:
+                return False
+        return (
+            lo + gap_lo <= height + 1e-7
+            and height <= hi + gap_hi + 1e-7
+        )
+
     def nonuniform_layer_y(
         self, h: Hierarchy, width: float, height: float, gap_min: float
     ) -> Sequence[float]:
-        """4.3: choose y_k with y_1=0, y_h=H, gaps>=g0 and R_k<=A_k."""
+        """4.3 + A.8/A.9: feasible nonuniform y minimizing gap deviation."""
 
         count = h.size()
+        self.vertical_diagnostics = {}
         if count <= 1:
+            self.vertical_diagnostics = {
+                "feasible": True,
+                "equal_spacing_feasible": True,
+                "layer_y": [0.0],
+                "layer_gaps": [],
+                "capacity_overflow_per_layer": [0.0],
+            }
             return [0.0]
         if height < (count - 1) * gap_min:
             self.conflicts.append(
@@ -127,37 +239,159 @@ class FastAndSimplePositioning(Positioning):
                     "type": "height_infeasible",
                     "height": height,
                     "min_required": (count - 1) * gap_min,
+                    "min_guaranteed_gap": 0.0,
                 }
             )
+            self.vertical_diagnostics = {
+                "feasible": False,
+                "equal_spacing_feasible": False,
+                "layer_y": [k * gap_min for k in range(count)],
+                "layer_gaps": [gap_min] * (count - 1),
+                "capacity_overflow_per_layer": [0.0] * count,
+            }
             return [k * gap_min for k in range(count)]
 
         demands = self.layer_demand(h)
-        equal_step = height / (count - 1)
-        ys = [k * equal_step for k in range(count)]
-
         minimums = [demand["R"] for demand in demands]
+        equal_step = height / (count - 1)
+        equal_ys = [k * equal_step for k in range(count)]
+        bounds = vertical_y_bounds(minimums, width, height)
+        guaranteed_gap = min_guaranteed_gap(minimums, width, height)
+        if bounds is None:
+            # Some layer needs more width than the ellipse can provide.
+            infeasible_layers = [
+                k
+                for k in range(1, count - 1)
+                if width <= 0 or minimums[k] > width + 1e-9
+            ]
+            for k in infeasible_layers:
+                self.conflicts.append(
+                    {
+                        "type": "capacity_width_infeasible",
+                        "layer": k,
+                        "R_k": minimums[k],
+                        "width": width,
+                    }
+                )
+            self.vertical_diagnostics = {
+                "feasible": False,
+                "equal_spacing_feasible": False,
+                "layer_y": list(equal_ys),
+                "layer_gaps": [equal_step] * (count - 1),
+                "capacity_overflow_per_layer": [
+                    0.0 if k in (0, count - 1) else max(0.0, minimums[k] - width)
+                    for k in range(count)
+                ],
+                "min_guaranteed_gap": guaranteed_gap,
+            }
+            return equal_ys
+        a, b = bounds
 
-        def overflows(positions):
-            targets = self.layer_target_widths(positions, width, height, minimums)
-            return [max(0.0, demands[k]["R"] - targets[k]) for k in range(count)]
+        if guaranteed_gap is None or guaranteed_gap < gap_min - 1e-7:
+            self.conflicts.append(
+                {
+                    "type": "height_infeasible",
+                    "height": height,
+                    "min_required": (count - 1) * gap_min,
+                    "min_guaranteed_gap": guaranteed_gap,
+                }
+            )
+            self.vertical_diagnostics = {
+                "feasible": False,
+                "equal_spacing_feasible": False,
+                "layer_y": list(equal_ys),
+                "layer_gaps": [equal_step] * (count - 1),
+                "capacity_overflow_per_layer": [
+                    0.0
+                    if k in (0, count - 1)
+                    else max(
+                        0.0,
+                        minimums[k]
+                        - self.ellipse_target_width(
+                            equal_ys[k], width, height, self.ellipse_eta
+                        ),
+                    )
+                    for k in range(count)
+                ],
+                "min_guaranteed_gap": guaranteed_gap,
+            }
+            return equal_ys
 
-        for _ in range(count):
-            over = overflows(ys)
-            k = max(range(count), key=lambda i: over[i])
-            if over[k] <= 1e-6 or k == 0 or k == count - 1:
-                break
-            ratio = demands[k]["R"] / width if width > 0 else 1.0
-            span = math.sqrt(max(0.0, 1.0 - min(1.0, ratio) ** 2))
-            low = height * (1.0 - span) / 2.0
-            high = height * (1.0 + span) / 2.0
-            target = min(max(ys[k], low), high)
-            upper = ys[k + 1] - ys[k] - gap_min
-            lower = ys[k] - ys[k - 1] - gap_min
-            delta = max(-lower, min(upper, (target - ys[k]) * 0.5))
-            if abs(delta) <= 1e-6:
-                break
-            ys[k] += delta
+        low_delta = 0.0
+        high_delta = max(equal_step - gap_min, height)
+        if self._vertical_feasible(
+            count, height, a, b, max(gap_min, equal_step - high_delta),
+            equal_step + high_delta,
+        ):
+            for _ in range(60):
+                mid = (low_delta + high_delta) / 2.0
+                if self._vertical_feasible(
+                    count,
+                    height,
+                    a,
+                    b,
+                    max(gap_min, equal_step - mid),
+                    equal_step + mid,
+                ):
+                    high_delta = mid
+                else:
+                    low_delta = mid
+            gap_lo = max(gap_min, equal_step - high_delta)
+            gap_hi = equal_step + high_delta
+            ys = self._solve_vertical_rhythm(
+                count, height, a, b, gap_lo, gap_hi, equal_step
+            )
+            if ys is None:
+                ys = list(equal_ys)
+        else:
+            ys = list(equal_ys)
+            self.conflicts.append(
+                {
+                    "type": "height_infeasible",
+                    "height": height,
+                    "min_required": (count - 1) * gap_min,
+                    "min_guaranteed_gap": guaranteed_gap,
+                }
+            )
 
+        ys = list(ys)
+        ys[0] = 0.0
+        ys[-1] = height
+        gaps = [ys[k + 1] - ys[k] for k in range(count - 1)]
+        eq_overflows = [
+            0.0
+            if k in (0, count - 1)
+            else max(
+                0.0,
+                minimums[k]
+                - self.ellipse_target_width(equal_ys[k], width, height, self.ellipse_eta),
+            )
+            for k in range(count)
+        ]
+        overflows = [
+            0.0
+            if k in (0, count - 1)
+            else max(
+                0.0,
+                minimums[k]
+                - self.ellipse_target_width(ys[k], width, height, self.ellipse_eta),
+            )
+            for k in range(count)
+        ]
+        self.vertical_diagnostics = {
+            "feasible": all(o <= 1e-6 for o in overflows),
+            "equal_spacing_feasible": all(o <= 1e-6 for o in eq_overflows),
+            "equal_spacing_baseline": list(equal_ys),
+            "layer_y": list(ys),
+            "layer_gaps": gaps,
+            "max_gap_deviation": max(
+                (abs(g - equal_step) for g in gaps), default=0.0
+            ),
+            "total_gap_deviation": sum(abs(g - equal_step) for g in gaps),
+            "min_guaranteed_gap": guaranteed_gap,
+            "capacity_overflow_per_layer": overflows,
+            "equal_spacing_overflow_per_layer": eq_overflows,
+        }
         return ys
 
     def run(self, h: Hierarchy, origin: vec2) -> vec2:
@@ -196,21 +430,90 @@ class FastAndSimplePositioning(Positioning):
         self.conflicts = []
         self.layer_y = []
         self.target_widths = []
+        self.vertical_diagnostics = {}
+        self.horizontal_diagnostics = {}
         if self.target_aspect_ratio is not None and h.size() > 1:
             demands = self.layer_demand(h)
             natural_width = max((demand["R"] for demand in demands), default=2 * radius)
-            # 9.7：间距达到偏好后停止继续拉伸，上限仍受 max_width_scale 约束
-            scale = min(1.5, self.max_width_scale or 1.0)
-            target_width = min(
-                self.target_aspect_ratio * span, scale * natural_width
+            max_scale = max(1.0, self.max_width_scale or 1.0)
+            # 9.7：未指定 preferred_gap 时按目标宽高比自适应扩宽，仅受最大倍率约束；
+            # 指定 preferred_gap 时保持 1.5 倍起始，由间距上限自然截断。
+            base_scale = 1.5 if self.preferred_gap is not None else max_scale
+            base_scale = min(base_scale, max_scale)
+            initial_width = min(
+                self.target_aspect_ratio * span, base_scale * natural_width
             )
-            demands = self.layer_demand(h)
-            self.layer_y = self.nonuniform_layer_y(
-                h, target_width, span, self.min_layer_gap
-            )
-            self.target_widths = self.layer_target_widths(
-                self.layer_y, target_width, span, [d["R"] for d in demands]
-            )
+            upper_width = max(initial_width, max_scale * natural_width)
+            if abs(upper_width - initial_width) <= 1e-9:
+                candidate_widths = [initial_width]
+            else:
+                candidate_widths = [initial_width]
+                candidate_widths.extend(
+                    initial_width + (upper_width - initial_width) * f
+                    for f in (0.25, 0.5, 0.75)
+                )
+                candidate_widths.append(upper_width)
+
+            minimums = [d["R"] for d in demands]
+            if self.use_nonuniform_y:
+                chosen = None
+                for attempt_idx, candidate_width in enumerate(candidate_widths):
+                    self.conflicts = []
+                    ys = self.nonuniform_layer_y(
+                        h, candidate_width, span, self.min_layer_gap
+                    )
+                    raw_targets = self.layer_target_widths(
+                        ys, candidate_width, span, eta=self.ellipse_eta
+                    )
+                    internal_overflow = [
+                        max(0.0, minimums[k] - raw_targets[k])
+                        for k in range(1, h.size() - 1)
+                    ]
+                    feasible = not any(
+                        c.get("type")
+                        in ("height_infeasible", "capacity_width_infeasible")
+                        for c in self.conflicts
+                    ) and all(o <= 1e-6 for o in internal_overflow)
+                    if feasible:
+                        chosen = (candidate_width, ys, raw_targets, attempt_idx)
+                        break
+                    chosen = (candidate_width, ys, raw_targets, attempt_idx)
+
+                selected_width, self.layer_y, raw_targets, attempt_idx = chosen
+                self.vertical_diagnostics["selected_target_width"] = selected_width
+                self.vertical_diagnostics["feedback_widened"] = attempt_idx > 0
+            else:
+                count = h.size()
+                equal_step = span / (count - 1)
+                self.layer_y = [k * equal_step for k in range(count)]
+                raw_targets = self.layer_target_widths(
+                    self.layer_y, initial_width, span, eta=self.ellipse_eta
+                )
+                gaps = [equal_step] * (count - 1)
+                overflows = [
+                    0.0
+                    if k in (0, count - 1)
+                    else max(0.0, minimums[k] - raw_targets[k])
+                    for k in range(count)
+                ]
+                self.vertical_diagnostics = {
+                    "feasible": all(o <= 1e-6 for o in overflows),
+                    "equal_spacing_feasible": all(o <= 1e-6 for o in overflows),
+                    "equal_spacing_baseline": list(self.layer_y),
+                    "layer_y": list(self.layer_y),
+                    "layer_gaps": gaps,
+                    "max_gap_deviation": 0.0,
+                    "total_gap_deviation": 0.0,
+                    "capacity_overflow_per_layer": overflows,
+                    "selected_target_width": initial_width,
+                    "feedback_widened": False,
+                }
+            # Endpoint layers are fixed at y=0,H by 4.3/A.8; keep them usable.
+            targets = list(raw_targets)
+            if targets:
+                targets[0] = max(targets[0], demands[0]["R"])
+                targets[-1] = max(targets[-1], demands[-1]["R"])
+            self.target_widths = targets
             layer_centers = [radius + y for y in self.layer_y]
 
         vals: Sequence[float] = []
@@ -313,6 +616,113 @@ class FastAndSimplePositioning(Positioning):
                 score += radius - d
         return score
 
+    def spacing_cap(self) -> Optional[float]:
+        caps = [
+            value
+            for value in (self.preferred_gap, self.max_gap)
+            if value is not None
+        ]
+        return min(caps) if caps else None
+
+    def effective_layer_width(self, demand: dict, a_k: float) -> float:
+        """Cap the usable width when preferred/max gap is reached (9.7)."""
+
+        ordered = demand["objects"]
+        if len(ordered) <= 1:
+            return min(a_k, demand["R"])
+        cap = self.spacing_cap()
+        if cap is None:
+            return a_k
+        target_gap = max(demand["g_min"], cap)
+        required = (
+            demand["b_left"]
+            + demand["b_right"]
+            + sum(demand["q"])
+            + target_gap * (len(ordered) - 1)
+        )
+        return min(a_k, required)
+
+    def _record_horizontal_diagnostics(
+        self,
+        h: Hierarchy,
+        demands: Sequence[dict],
+        target_widths: Sequence[float],
+        center: float,
+        conflicts: Sequence[dict],
+    ) -> None:
+        """9.9/8.9: per-layer target, required, occupied width and gaps."""
+
+        current = self.layer_demand(h)
+        q_by_node = {
+            u: q
+            for demand in current
+            for u, q in zip(demand["objects"], demand["q"])
+        }
+        targets = []
+        required = []
+        occupied_widths = []
+        utilization = []
+        gap_values = []
+        gap_minimums = []
+        overflows = []
+        left_deviation = []
+        right_deviation = []
+        deficit_total = 0.0
+        gap_total = 0
+        preferred_deviation = 0.0
+        for idx, (demand, layer) in enumerate(zip(current, h.layers)):
+            ordered = demand["objects"]
+            qs = [q_by_node[u] for u in ordered]
+            a_k = float(target_widths[idx])
+            targets.append(a_k)
+            required.append(demand["R"])
+            overflows.append(max(0.0, demand["R"] - a_k))
+            xs = [self.nodes[u].pos.x for u in ordered]
+            if xs:
+                left = min(x - q / 2 for x, q in zip(xs, qs))
+                right = max(x + q / 2 for x, q in zip(xs, qs))
+                occupied = right - left
+                target_left = center - a_k / 2 + demand["b_left"]
+                target_right = center + a_k / 2 - demand["b_right"]
+                left_deviation.append(left - target_left)
+                right_deviation.append(right - target_right)
+            else:
+                occupied = 0.0
+                left_deviation.append(0.0)
+                right_deviation.append(0.0)
+            occupied_widths.append(occupied)
+            utilization.append(occupied / a_k if a_k > 0 else 0.0)
+            gaps = [
+                xs[i + 1] - xs[i] - (qs[i] + qs[i + 1]) / 2
+                for i in range(len(xs) - 1)
+            ]
+            gap_values.append(gaps)
+            gap_minimums.append([demand["g_min"]] * len(gaps))
+            for gap in gaps:
+                gap_total += 1
+                if gap < demand["g_min"] - 1e-6:
+                    deficit_total += demand["g_min"] - gap
+                if self.preferred_gap is not None:
+                    preferred_deviation += abs(gap - self.preferred_gap)
+        self.horizontal_diagnostics = {
+            "layer_target_widths": targets,
+            "layer_required_widths": required,
+            "layer_occupied_widths": occupied_widths,
+            "layer_utilization": utilization,
+            "layer_gap_values": gap_values,
+            "layer_gap_minimums": gap_minimums,
+            "layer_overflow_values": overflows,
+            "layer_left_boundary_deviation": left_deviation,
+            "layer_right_boundary_deviation": right_deviation,
+            "min_gap_deficit_rate": deficit_total / max(1, gap_total),
+            "preferred_gap_deviation": preferred_deviation,
+            "horizontal_adjustment_status": (
+                "overflow" if any(o > 1e-6 for o in overflows) else "feasible"
+            ),
+            "horizontal_adjustment_applied": True,
+            "conflict_count": len(conflicts),
+        }
+
     def lexicographic_optimize(
         self,
         h: Hierarchy,
@@ -334,6 +744,10 @@ class FastAndSimplePositioning(Positioning):
             for demand in demands
             for u, q in zip(demand["objects"], demand["q"])
         }
+        effective_widths = [
+            self.effective_layer_width(demand, float(target))
+            for demand, target in zip(demands, target_widths)
+        ]
         chains = []
         for u in g.get_all_nodes():
             if g.is_dummy_node(u):
@@ -404,7 +818,7 @@ class FastAndSimplePositioning(Positioning):
                     + demand["g_min"]
                     + (qs[i - 1] + qs[i]) / 2
                 )
-            a_k = float(target_widths[layer_idx])
+            a_k = float(effective_widths[layer_idx])
             lo = (
                 center
                 - a_k / 2
@@ -440,14 +854,9 @@ class FastAndSimplePositioning(Positioning):
                 ys.append(min(hi, max(lo, y)))
                 weights.append(4.0 if u in real_nodes else 1.0)
             if len(layer) > 1:
-                # 9.7 优先级3：两侧对象继续贴合目标椭圆宽度，弧线目标只作内侧修正
-                boundary_weight = 8.0
-                w0 = weights[0]
-                weights[0] = w0 + boundary_weight
-                ys[0] = (ys[0] * w0 + lo * boundary_weight) / weights[0]
-                wn = weights[-1]
-                weights[-1] = wn + boundary_weight
-                ys[-1] = (ys[-1] * wn + hi * boundary_weight) / weights[-1]
+                # 9.7 优先级3：外侧对象贴住目标椭圆/偏好间距边界
+                ys[0] = lo
+                ys[-1] = hi
             blocks = []
             for y, w in zip(ys, weights):
                 blocks.append([y * w, w, 1])
@@ -476,9 +885,9 @@ class FastAndSimplePositioning(Positioning):
             for layer_idx in range(h.size()):
                 project_layer(layer_idx, targets)
 
-        crossing_weight = 16.0 * min_gap
+        def score():
+            """9.7 lexicographic tuple (hard, gap, ellipse, edges, boundary, pref)."""
 
-        def score() -> float:
             penetration = 0.0
             detour = 0.0
             curvature = 0.0
@@ -503,11 +912,50 @@ class FastAndSimplePositioning(Positioning):
                 for i in range(1, len(xs) - 1):
                     curvature += abs(xs[i + 1] - 2 * xs[i] + xs[i - 1])
             crossings = h.count_crossings()
+
+            gap_deficit = 0.0
+            fill_error = 0.0
+            boundary_continuity = 0.0
+            preferred_deviation = 0.0
+            previous_extents = None
+            for layer_idx, layer in enumerate(h.layers):
+                if not layer:
+                    previous_extents = None
+                    continue
+                qs = [q_by_node[u] for u in layer]
+                xs = [pos[u].x for u in layer]
+                gaps = [
+                    xs[i + 1] - xs[i] - (qs[i] + qs[i + 1]) / 2
+                    for i in range(len(xs) - 1)
+                ]
+                for gap in gaps:
+                    gap_deficit += max(0.0, min_gap - gap)
+                    if self.preferred_gap is not None:
+                        preferred_deviation += abs(gap - self.preferred_gap)
+                left = min(x - q / 2 for x, q in zip(xs, qs))
+                right = max(x + q / 2 for x, q in zip(xs, qs))
+                target_inner = max(
+                    0.0,
+                    effective_widths[layer_idx]
+                    - demands[layer_idx]["b_left"]
+                    - demands[layer_idx]["b_right"],
+                )
+                fill_error += abs(target_inner - (right - left))
+                extents = (left, right)
+                if previous_extents is not None:
+                    boundary_continuity += abs(
+                        extents[0] - previous_extents[0]
+                    ) + abs(extents[1] - previous_extents[1])
+                previous_extents = extents
+
             return (
-                10.0 * penetration
-                + detour
-                + 2.0 * curvature
-                + crossing_weight * crossings
+                round(penetration, 4),
+                round(gap_deficit, 4),
+                round(fill_error, 1),
+                int(crossings),
+                round(detour + 2.0 * curvature, 2),
+                round(boundary_continuity, 2),
+                round(preferred_deviation, 2),
             )
 
         for _ in range(4):
@@ -529,7 +977,7 @@ class FastAndSimplePositioning(Positioning):
                     h.update_all_nodes_pos()
                     project_layer(layer_idx, arc_targets())
                     candidate = score()
-                    if candidate < best_score - 1e-6:
+                    if candidate < best_score:
                         best_score = candidate
                         accepted = True
                     else:
@@ -560,6 +1008,8 @@ class FastAndSimplePositioning(Positioning):
 
         g = h.graph()
         demands = self.layer_demand(h)
+        spacing_cap = self.spacing_cap()
+        layer_conflicts = []
         for idx, (layer, target) in enumerate(zip(h.layers, target_widths)):
             demand = demands[idx]
             ordered = demand["objects"]
@@ -569,17 +1019,25 @@ class FastAndSimplePositioning(Positioning):
             a_k = float(target)
             s_k = a_k - demand["R"]
             if s_k < 0:
-                self.conflicts.append(
-                    {
-                        "type": "horizontal_capacity",
-                        "layer": idx,
-                        "A_k": a_k,
-                        "R_k": demand["R"],
-                        "overflow": -s_k,
-                    }
-                )
+                conflict = {
+                    "type": "horizontal_capacity",
+                    "layer": idx,
+                    "A_k": a_k,
+                    "R_k": demand["R"],
+                    "target_width": a_k,
+                    "required_width": demand["R"],
+                    "overflow": -s_k,
+                    "object_widths": list(qs),
+                    "minimum_gaps": [demand["g_min"]] * max(0, len(qs) - 1),
+                }
+                self.conflicts.append(conflict)
+                layer_conflicts.append(conflict)
                 s_k = 0.0
-            gap = demand["g_min"] + (s_k / (len(ordered) - 1) if len(ordered) > 1 else 0.0)
+            gap = demand["g_min"] + (
+                s_k / (len(ordered) - 1) if len(ordered) > 1 else 0.0
+            )
+            if spacing_cap is not None:
+                gap = min(gap, max(demand["g_min"], spacing_cap))
             occupied = (
                 demand["b_left"]
                 + demand["b_right"]
@@ -591,7 +1049,11 @@ class FastAndSimplePositioning(Positioning):
                 self.nodes[u].pos.x = x + q / 2
                 x += q + gap
 
-        self.lexicographic_optimize(h, demands, target_widths, center)
+        if self.optimize_horizontal:
+            self.lexicographic_optimize(h, demands, target_widths, center)
+        self._record_horizontal_diagnostics(
+            h, demands, target_widths, center, layer_conflicts
+        )
 
         lefts = [
             self.nodes[u].pos.x - self.boxes[u].center.x
@@ -645,24 +1107,26 @@ class FastAndSimplePositioning(Positioning):
                                 #       upper[i], u, upper[s], v)
         # print("存在虚拟节点时的交叉边", cross_edge)
         # ---------------------------------------------------------
-        # DOTO
-        real_nodes = list(range(187))  # 真实节点的范围是0到99
-        # real_nodes = list(range(28))
+        real_nodes = {
+            u for u in h.g.get_all_nodes() if not h.g.is_dummy_node(u)
+        }
         for i in range(len(cross_edge)):
 
             if cross_edge[i] not in real_nodes:  # 如果节点是虚拟的
 
-                if i % 2 == 0:  # 如果节点在奇数位
+                if i % 2 == 0:
                     j = h.g.in_neighbours(cross_edge[i])
 
-                    while j[0] not in real_nodes:
+                    while j and j[0] not in real_nodes:
                         j = h.g.in_neighbours(j[0])
-                    cross_edge[i] = j[0]  # 找到上一个真实节点并替换掉虚拟节点
-                else:  # 如果节点在偶数位
+                    if j:
+                        cross_edge[i] = j[0]  # 找到上一个真实节点并替换掉虚拟节点
+                else:
                     j = h.g.out_neighbours(cross_edge[i])
-                    while j[0] not in real_nodes:
+                    while j and j[0] not in real_nodes:
                         j = h.g.out_neighbours(j[0])
-                    cross_edge[i] = j[0]  # 找到下一个真实节点并替换掉虚拟节点
+                    if j:
+                        cross_edge[i] = j[0]  # 找到下一个真实节点并替换掉虚拟节点
 
         return cross_edge
 

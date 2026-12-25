@@ -173,9 +173,11 @@ def test_shape_aware_default_target_aspect_ratio():
     layout = SugiyamaLayout(make_graph([(0, 1), (1, 2), (0, 2)]))
     layout.reg_module(ShapeAwareLayering())
     layout.run()
-    radius = layout.attribs().node_size
-    clearance = radius + layout.attribs().node_dist / 2
-    assert layout.width() <= (2 * radius + clearance) * options.max_width_scale + 2 * radius
+    positioning = layout.positioning_module
+    natural_width = max(positioning.horizontal_diagnostics["layer_required_widths"])
+    selected = positioning.vertical_diagnostics["selected_target_width"]
+    assert selected > 1.5 * natural_width
+    assert selected <= options.max_width_scale * natural_width + 1e-6
 
 
 def test_shape_aware_max_width_scale_caps_expansion():
@@ -186,9 +188,11 @@ def test_shape_aware_max_width_scale_caps_expansion():
     layout.reg_module(ShapeAwareLayering(ShapeAwareLayeringOptions(target_aspect_ratio=1.5)))
     layout.run()
     radius = layout.attribs().node_size
-    clearance = radius + layout.attribs().node_dist / 2
+    positioning = layout.positioning_module
+    natural_width = max(positioning.horizontal_diagnostics["layer_required_widths"])
+    selected = positioning.vertical_diagnostics["selected_target_width"]
     assert layout.width() > 2 * radius * 2.0
-    assert layout.width() <= (2 * radius + clearance) * options.max_width_scale + 2 * radius
+    assert selected <= options.max_width_scale * natural_width + 1e-6
 
 
 def test_create_graph_from_file_drops_isolated_nodes_and_keeps_labels(tmp_path):

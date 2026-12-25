@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 import math
+import time
 
 from graph import (
     Graph,
@@ -22,6 +23,7 @@ from crossing import BarycentricHeuristic, CrossingReduction
 from positioning import FastAndSimplePositioning, Positioning, BoundingBox
 from router import SimpleEdgeRouter, EdgeRouter
 from layering import calculate_metrics
+from .Route1Validation import validate_route1_layout
 from typing import Optional, Sequence, Union
 
 
@@ -48,6 +50,8 @@ class SugiyamaLayout:
         self.paths = []
         self.layout_metrics = []
         self.conflicts = []
+        self.route1_components = []
+        self.run_time = 0.0
         self.size = vec2()
         if attrs is None:
             self.attrs = GraphAttr()
@@ -111,17 +115,26 @@ class SugiyamaLayout:
                 self.boxes,
                 target_aspect_ratio=getattr(options, "target_aspect_ratio", None),
                 max_width_scale=getattr(options, "max_width_scale", None),
+                min_layer_gap=getattr(options, "min_layer_gap", None),
+                preferred_gap=getattr(options, "preferred_gap", None),
+                max_gap=getattr(options, "max_gap", None),
+                ellipse_eta=getattr(options, "ellipse_eta", 0.0),
+                use_nonuniform_y=getattr(options, "use_nonuniform_y", True),
+                optimize_horizontal=getattr(options, "optimize_horizontal", True),
+                use_target_widths=getattr(options, "use_target_widths", True),
             )
         if self.routing_module is None:
             self.routing_module = SimpleEdgeRouter(self.attrs, self.nodes, self.paths)
 
     def run(self):
         # 执行前初始化module,确保module可以正常执行
+        run_start = time.perf_counter()
         self.__init_module_before_run__()
 
         subgraphs = split_graph(self.g)
         self.init_nodes()
         self.layout_metrics = []
+        self.route1_components = []
 
         start: vec2 = vec2()
         isolated_x = None
@@ -150,6 +163,7 @@ class SugiyamaLayout:
         if isolated_x is None:
             self.size.x -= self.attrs.node_dist
         self._adapt_shape_aware_width()
+        self.run_time = time.perf_counter() - run_start
         return cross
 
     def _adapt_shape_aware_width(self):
@@ -198,6 +212,7 @@ class SugiyamaLayout:
         self.size.x = max(self.size.x, content_width * factor)
 
     def process_subgraph(self, g: Subgraph, start) -> vec2:
+        component_start = time.perf_counter()
         # 1-去环
         reversed_edges = self.cycle_module.run(g)
         # 2-分层
@@ -217,9 +232,12 @@ class SugiyamaLayout:
         dimensions, cross = self.positioning_module.run(h, start)
         target_widths = getattr(self.positioning_module, "target_widths", None)
         apply_widths = getattr(self.positioning_module, "apply_target_layer_widths", None)
+        use_target_widths = getattr(self.positioning_module, "use_target_widths", True)
+        if not use_target_widths:
+            target_widths = []
         if not target_widths:
             layering_widths = getattr(self.layering_module, "target_layer_widths", None)
-            if layering_widths is not None:
+            if layering_widths is not None and use_target_widths:
                 target_widths = layering_widths(
                     h, self.attrs.node_size, self.attrs.node_dist
                 )
@@ -253,6 +271,24 @@ class SugiyamaLayout:
         self.layout_metrics.append(structural_metrics)
         # 5-分支路由(也叫做: "绘制")
         self.routing_module.run(h, reversed_edges)
+        component_nodes = set(h.graph().get_all_nodes())
+        component_paths = [
+            path
+            for path in self.paths
+            if path.u in component_nodes or path.v in component_nodes
+        ]
+        report = validate_route1_layout(
+            h,
+            self.nodes,
+            self.boxes,
+            component_paths,
+            positioning=self.positioning_module,
+            attr=self.attrs,
+            layering=self.layering_module,
+            run_time=time.perf_counter() - component_start,
+            rev_edges=reversed_edges,
+        )
+        self.route1_components.append(report)
         return dimensions, cross
 
     def update_dummy_nodes(self):

@@ -1,0 +1,41 @@
+schema: comet.classic.children.v1
+children:
+  - name: route1-entry-guards-and-canvas
+    summary: 路线Ⅰ入口守卫、全局多分量与画布/标签几何基础
+    depends_on: []
+    covers:
+      - 含环输入返回环诊断并拒绝严格验收
+      - 显式去环诊断模式标记 strict_direction_valid=false
+      - 多连通分量在全局图幅和层坐标系处理或明确不可评估
+      - 固定图幅评测与自适应扩宽记录原始/扩宽图幅和触发信息
+      - 真实标签测量参与有效宽度并标注标签未验证
+  - name: route1-two-stage-capacity-spacing
+    summary: 两阶段容量校验、端点保护区、目标椭圆横向间距与排序边界
+    depends_on: [route1-entry-guards-and-canvas]
+    covers:
+      - D_k 初筛后以 R_k 精确检查横向容量并记录端点保护区
+      - 内部层容量超限输出 HORIZONTAL_OVERFLOW 而不缩小节点或标签
+      - 横向坐标按目标宽度与最小/偏好/最大间距分配并保留自然留白
+      - 横向阶段不改拓扑层号、严格方向和层内排序
+      - 虚拟节点局部重排迁回排序阶段
+  - name: route1-layering-routing-analysis
+    summary: 最长路径接入、快速交叉计数、候选区域、边界通路与轮廓目标
+    depends_on: []
+    covers:
+      - 主流程以最长路径层号作为严格基线
+      - 双层交叉快速计数与穷举计数一致且不误计同源同目标边
+      - 展开 DAG 上正反向候选区域结果稳定
+      - 局部/多源多汇边界通路内部节点不重合并记录左右标记和回退原因
+      - 边界链轮廓目标拖动虚拟节点且不移动真实节点
+  - name: route1-scoring-experiments
+    summary: 统一词典序评分与回退、结果字段、实验补齐与小图基准
+    depends_on:
+      - route1-entry-guards-and-canvas
+      - route1-two-stage-capacity-spacing
+      - route1-layering-routing-analysis
+    covers:
+      - 唯一七级词典序按布线后实际几何指标锁定并比较候选
+      - 候选失败记录失败阶段、回退原因与排序布线前后目标分项
+      - 结果字段覆盖层号、纵坐标、目标/需求宽度、端点容量、图幅和边界信息
+      - I-A 至 I-H 实验在同一图幅、字号、节点尺寸、排序器和布线器下归档
+      - 小图统一 MILP/MIQP 基准可复现并记录未求全局最优的限制

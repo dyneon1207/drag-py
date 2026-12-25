@@ -251,6 +251,15 @@ def validate_route1_layout(
         "capacity_overflow_peak": overflow_peak,
         "capacity_overflow_total": overflow_sum,
         "capacity_overflow_per_layer": list(overflow_values),
+        "d_k_screening_values": vertical.get("d_k_screening_values", []),
+        "d_k_screening": vertical.get("d_k_screening", {}),
+        "endpoint_capacity": horizontal.get("endpoint_capacity"),
+        "endpoint_capacity_mode": horizontal.get(
+            "endpoint_capacity_mode", "endpoint_protection"
+        ),
+        "horizontal_overflow_diagnostics": horizontal.get(
+            "horizontal_overflow_diagnostics", []
+        ),
         "layer_target_widths": horizontal.get(
             "layer_target_widths", target_widths
         ),

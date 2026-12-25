@@ -230,13 +230,18 @@ def layer_capacity_model(
     count = h.size()
     g = h.graph()
     n = [sum(1 for u in layer if not g.is_dummy_node(u)) for layer in h.layers]
-    d = [0] * count
+    d = [
+        sum(1 for u in layer if g.is_dummy_node(u))
+        for layer in h.layers
+    ]
     for k in range(1, count):
+        crossing = 0
         for u in g.get_all_nodes():
             ru = h.get_rank(u)
             for v in g.out_neighbours(u):
                 if ru < k < h.get_rank(v):
-                    d[k] += 1
+                    crossing += 1
+        d[k] = max(d[k], crossing)
     demands = [real_spacing * max(0, value - 1) + dummy_spacing * d[k] for k, value in enumerate(n)]
     if width is None:
         targets = [None] * count

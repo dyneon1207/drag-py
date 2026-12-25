@@ -5,8 +5,16 @@ from typing import Optional, Sequence
 from stl4py import nth_element
 from vec2 import vec2
 from graph import Hierarchy, vertex_t, vertex_map, edge_set, NodeAttr, GraphAttr
-from layering.Route1Analysis import min_guaranteed_gap, vertical_y_bounds
+from layering.Route1Analysis import (
+    layer_capacity_model,
+    min_guaranteed_gap,
+    vertical_y_bounds,
+)
 from .CanvasConfig import CanvasConfig
+from .TargetEllipseSpacingOptimizer import (
+    SpacingConfig,
+    TargetEllipseSpacingOptimizer,
+)
 from .LabelGeometry import (
     LabelGeometry,
     UNVERIFIED_LABEL_STATUS,
@@ -46,6 +54,8 @@ class FastAndSimplePositioning(Positioning):
         use_target_widths: bool = True,
         label_geometries: Optional[dict[int, LabelGeometry]] = None,
         canvas_config: Optional[CanvasConfig] = None,
+        real_spacing: Optional[float] = None,
+        dummy_spacing: Optional[float] = None,
     ):
         self.attr = attr
         self.nodes = nodes
@@ -63,9 +73,16 @@ class FastAndSimplePositioning(Positioning):
         self.use_target_widths = use_target_widths
         self.label_geometries = label_geometries or {}
         self.canvas_config = canvas_config
+        self.real_spacing = (
+            real_spacing if real_spacing is not None else attr.node_dist
+        )
+        self.dummy_spacing = (
+            dummy_spacing if dummy_spacing is not None else attr.node_size
+        )
         self.label_validation_status = UNVERIFIED_LABEL_STATUS
         self.label_unverified_nodes = []
         self.canvas_diagnostics = {}
+        self.horizontal_overflow_diagnostics = []
         self.conflicts = []
         self.layer_y = []
         self.target_widths = []
@@ -250,6 +267,50 @@ class FastAndSimplePositioning(Positioning):
             and height <= hi + gap_hi + 1e-7
         )
 
+    def screen_vertical_with_d_k(
+        self, h: Hierarchy, width: float, height: float
+    ) -> dict:
+        """Initial vertical screening with approximate capacity D_k."""
+
+        g = h.graph()
+        count = h.size()
+        model = layer_capacity_model(
+            h, self.real_spacing, self.dummy_spacing, width
+        )
+        dense = [float(value) for value in model["D"]]
+        if count > 1:
+            equal_ys = [k * height / (count - 1) for k in range(count)]
+        else:
+            equal_ys = [0.0]
+        ellipse = [
+            self.ellipse_target_width(y, width, height, self.ellipse_eta)
+            for y in equal_ys
+        ]
+        overflow = [
+            0.0
+            if k in (0, count - 1)
+            else max(0.0, dense[k] - ellipse[k])
+            for k in range(count)
+        ]
+        bounds = vertical_y_bounds(dense, width, height) if count else []
+        feasible = bounds is not None and all(
+            value <= 1e-6 for value in overflow
+        )
+        record = {
+            "n": list(model["n"]),
+            "d": list(model["d"]),
+            "D_k": dense,
+            "A_k": ellipse,
+            "overflow": overflow,
+            "bounds": bounds,
+            "feasible": feasible,
+            "real_spacing": self.real_spacing,
+            "dummy_spacing": self.dummy_spacing,
+        }
+        self.vertical_diagnostics["d_k_screening"] = record
+        self.vertical_diagnostics["d_k_screening_values"] = list(dense)
+        return record
+
     def nonuniform_layer_y(
         self, h: Hierarchy, width: float, height: float, gap_min: float
     ) -> Sequence[float]:
@@ -257,14 +318,17 @@ class FastAndSimplePositioning(Positioning):
 
         count = h.size()
         self.vertical_diagnostics = {}
+        self.screen_vertical_with_d_k(h, width, height)
         if count <= 1:
-            self.vertical_diagnostics = {
-                "feasible": True,
-                "equal_spacing_feasible": True,
-                "layer_y": [0.0],
-                "layer_gaps": [],
-                "capacity_overflow_per_layer": [0.0],
-            }
+            self.vertical_diagnostics.update(
+                {
+                    "feasible": True,
+                    "equal_spacing_feasible": True,
+                    "layer_y": [0.0],
+                    "layer_gaps": [],
+                    "capacity_overflow_per_layer": [0.0],
+                }
+            )
             return [0.0]
         if height < (count - 1) * gap_min:
             self.conflicts.append(
@@ -275,13 +339,15 @@ class FastAndSimplePositioning(Positioning):
                     "min_guaranteed_gap": 0.0,
                 }
             )
-            self.vertical_diagnostics = {
-                "feasible": False,
-                "equal_spacing_feasible": False,
-                "layer_y": [k * gap_min for k in range(count)],
-                "layer_gaps": [gap_min] * (count - 1),
-                "capacity_overflow_per_layer": [0.0] * count,
-            }
+            self.vertical_diagnostics.update(
+                {
+                    "feasible": False,
+                    "equal_spacing_feasible": False,
+                    "layer_y": [k * gap_min for k in range(count)],
+                    "layer_gaps": [gap_min] * (count - 1),
+                    "capacity_overflow_per_layer": [0.0] * count,
+                }
+            )
             return [k * gap_min for k in range(count)]
 
         demands = self.layer_demand(h)
@@ -306,17 +372,21 @@ class FastAndSimplePositioning(Positioning):
                         "width": width,
                     }
                 )
-            self.vertical_diagnostics = {
-                "feasible": False,
-                "equal_spacing_feasible": False,
-                "layer_y": list(equal_ys),
-                "layer_gaps": [equal_step] * (count - 1),
-                "capacity_overflow_per_layer": [
-                    0.0 if k in (0, count - 1) else max(0.0, minimums[k] - width)
-                    for k in range(count)
-                ],
-                "min_guaranteed_gap": guaranteed_gap,
-            }
+            self.vertical_diagnostics.update(
+                {
+                    "feasible": False,
+                    "equal_spacing_feasible": False,
+                    "layer_y": list(equal_ys),
+                    "layer_gaps": [equal_step] * (count - 1),
+                    "capacity_overflow_per_layer": [
+                        0.0
+                        if k in (0, count - 1)
+                        else max(0.0, minimums[k] - width)
+                        for k in range(count)
+                    ],
+                    "min_guaranteed_gap": guaranteed_gap,
+                }
+            )
             return equal_ys
         a, b = bounds
 
@@ -329,25 +399,27 @@ class FastAndSimplePositioning(Positioning):
                     "min_guaranteed_gap": guaranteed_gap,
                 }
             )
-            self.vertical_diagnostics = {
-                "feasible": False,
-                "equal_spacing_feasible": False,
-                "layer_y": list(equal_ys),
-                "layer_gaps": [equal_step] * (count - 1),
-                "capacity_overflow_per_layer": [
-                    0.0
-                    if k in (0, count - 1)
-                    else max(
-                        0.0,
-                        minimums[k]
-                        - self.ellipse_target_width(
-                            equal_ys[k], width, height, self.ellipse_eta
-                        ),
-                    )
-                    for k in range(count)
-                ],
-                "min_guaranteed_gap": guaranteed_gap,
-            }
+            self.vertical_diagnostics.update(
+                {
+                    "feasible": False,
+                    "equal_spacing_feasible": False,
+                    "layer_y": list(equal_ys),
+                    "layer_gaps": [equal_step] * (count - 1),
+                    "capacity_overflow_per_layer": [
+                        0.0
+                        if k in (0, count - 1)
+                        else max(
+                            0.0,
+                            minimums[k]
+                            - self.ellipse_target_width(
+                                equal_ys[k], width, height, self.ellipse_eta
+                            ),
+                        )
+                        for k in range(count)
+                    ],
+                    "min_guaranteed_gap": guaranteed_gap,
+                }
+            )
             return equal_ys
 
         low_delta = 0.0
@@ -411,20 +483,22 @@ class FastAndSimplePositioning(Positioning):
             )
             for k in range(count)
         ]
-        self.vertical_diagnostics = {
-            "feasible": all(o <= 1e-6 for o in overflows),
-            "equal_spacing_feasible": all(o <= 1e-6 for o in eq_overflows),
-            "equal_spacing_baseline": list(equal_ys),
-            "layer_y": list(ys),
-            "layer_gaps": gaps,
-            "max_gap_deviation": max(
-                (abs(g - equal_step) for g in gaps), default=0.0
-            ),
-            "total_gap_deviation": sum(abs(g - equal_step) for g in gaps),
-            "min_guaranteed_gap": guaranteed_gap,
-            "capacity_overflow_per_layer": overflows,
-            "equal_spacing_overflow_per_layer": eq_overflows,
-        }
+        self.vertical_diagnostics.update(
+            {
+                "feasible": all(o <= 1e-6 for o in overflows),
+                "equal_spacing_feasible": all(o <= 1e-6 for o in eq_overflows),
+                "equal_spacing_baseline": list(equal_ys),
+                "layer_y": list(ys),
+                "layer_gaps": gaps,
+                "max_gap_deviation": max(
+                    (abs(g - equal_step) for g in gaps), default=0.0
+                ),
+                "total_gap_deviation": sum(abs(g - equal_step) for g in gaps),
+                "min_guaranteed_gap": guaranteed_gap,
+                "capacity_overflow_per_layer": overflows,
+                "equal_spacing_overflow_per_layer": eq_overflows,
+            }
+        )
         return ys
 
     def run(self, h: Hierarchy, origin: vec2) -> vec2:
@@ -510,19 +584,25 @@ class FastAndSimplePositioning(Positioning):
                 )
                 gaps = [equal_step] * (count - 1)
                 overflows = _overflow_list(minimums, raw_targets, count)
-                self.vertical_diagnostics = {
-                    "feasible": all(o <= 1e-6 for o in overflows),
-                    "equal_spacing_feasible": all(o <= 1e-6 for o in overflows),
-                    "equal_spacing_baseline": list(self.layer_y),
-                    "layer_y": list(self.layer_y),
-                    "layer_gaps": gaps,
-                    "max_gap_deviation": 0.0,
-                    "total_gap_deviation": 0.0,
-                    "capacity_overflow_per_layer": overflows,
-                    "selected_target_width": width,
-                    "feedback_widened": False,
-                    "canvas_mode": "fixed",
-                }
+                self.vertical_diagnostics = {}
+                self.screen_vertical_with_d_k(h, width, span)
+                self.vertical_diagnostics.update(
+                    {
+                        "feasible": all(o <= 1e-6 for o in overflows),
+                        "equal_spacing_feasible": all(
+                            o <= 1e-6 for o in overflows
+                        ),
+                        "equal_spacing_baseline": list(self.layer_y),
+                        "layer_y": list(self.layer_y),
+                        "layer_gaps": gaps,
+                        "max_gap_deviation": 0.0,
+                        "total_gap_deviation": 0.0,
+                        "capacity_overflow_per_layer": overflows,
+                        "selected_target_width": width,
+                        "feedback_widened": False,
+                        "canvas_mode": "fixed",
+                    }
+                )
             targets = list(raw_targets)
             if targets:
                 targets[0] = max(targets[0], demands[0]["R"])
@@ -616,18 +696,26 @@ class FastAndSimplePositioning(Positioning):
                 overflows = _overflow_list(minimums, raw_targets, count)
                 first_overflow = list(overflows)
                 selected_width = initial_width
-                self.vertical_diagnostics = {
-                    "feasible": all(o <= 1e-6 for o in overflows),
-                    "equal_spacing_feasible": all(o <= 1e-6 for o in overflows),
-                    "equal_spacing_baseline": list(self.layer_y),
-                    "layer_y": list(self.layer_y),
-                    "layer_gaps": gaps,
-                    "max_gap_deviation": 0.0,
-                    "total_gap_deviation": 0.0,
-                    "capacity_overflow_per_layer": overflows,
-                    "selected_target_width": initial_width,
-                    "feedback_widened": False,
-                }
+                self.vertical_diagnostics = {}
+                self.screen_vertical_with_d_k(
+                    h, initial_width, span
+                )
+                self.vertical_diagnostics.update(
+                    {
+                        "feasible": all(o <= 1e-6 for o in overflows),
+                        "equal_spacing_feasible": all(
+                            o <= 1e-6 for o in overflows
+                        ),
+                        "equal_spacing_baseline": list(self.layer_y),
+                        "layer_y": list(self.layer_y),
+                        "layer_gaps": gaps,
+                        "max_gap_deviation": 0.0,
+                        "total_gap_deviation": 0.0,
+                        "capacity_overflow_per_layer": overflows,
+                        "selected_target_width": initial_width,
+                        "feedback_widened": False,
+                    }
+                )
             # Endpoint layers are fixed at y=0,H by 4.3/A.8; keep them usable.
             targets = list(raw_targets)
             if targets:
@@ -792,7 +880,8 @@ class FastAndSimplePositioning(Positioning):
             return min(a_k, demand["R"])
         cap = self.spacing_cap()
         if cap is None:
-            return a_k
+            # A_k is an upper bound, not a fill target: keep natural whitespace.
+            return min(a_k, demand["R"])
         target_gap = max(demand["g_min"], cap)
         required = (
             demand["b_left"]
@@ -830,20 +919,38 @@ class FastAndSimplePositioning(Positioning):
         deficit_total = 0.0
         gap_total = 0
         preferred_deviation = 0.0
+        layer_count = len(current)
+        endpoint_indices = {0, layer_count - 1} if layer_count else set()
+        endpoint_layers = []
         for idx, (demand, layer) in enumerate(zip(current, h.layers)):
             ordered = demand["objects"]
             qs = [q_by_node[u] for u in ordered]
             a_k = float(target_widths[idx])
+            is_endpoint = idx in endpoint_indices
+            effective_a = max(a_k, demand["R"]) if is_endpoint else a_k
+            if is_endpoint:
+                endpoint_layers.append(
+                    {
+                        "layer_index": idx,
+                        "mode": "endpoint_protection",
+                        "required_width": demand["R"],
+                        "target_width": a_k,
+                        "protected_width": effective_a,
+                        "protected": True,
+                    }
+                )
             targets.append(a_k)
             required.append(demand["R"])
-            overflows.append(max(0.0, demand["R"] - a_k))
+            overflows.append(
+                0.0 if is_endpoint else max(0.0, demand["R"] - a_k)
+            )
             xs = [self.nodes[u].pos.x for u in ordered]
             if xs:
                 left = min(x - q / 2 for x, q in zip(xs, qs))
                 right = max(x + q / 2 for x, q in zip(xs, qs))
                 occupied = right - left
-                target_left = center - a_k / 2 + demand["b_left"]
-                target_right = center + a_k / 2 - demand["b_right"]
+                target_left = center - effective_a / 2 + demand["b_left"]
+                target_right = center + effective_a / 2 - demand["b_right"]
                 left_deviation.append(left - target_left)
                 right_deviation.append(right - target_right)
             else:
@@ -851,7 +958,7 @@ class FastAndSimplePositioning(Positioning):
                 left_deviation.append(0.0)
                 right_deviation.append(0.0)
             occupied_widths.append(occupied)
-            utilization.append(occupied / a_k if a_k > 0 else 0.0)
+            utilization.append(occupied / effective_a if effective_a > 0 else 0.0)
             gaps = [
                 xs[i + 1] - xs[i] - (qs[i] + qs[i + 1]) / 2
                 for i in range(len(xs) - 1)
@@ -864,6 +971,7 @@ class FastAndSimplePositioning(Positioning):
                     deficit_total += demand["g_min"] - gap
                 if self.preferred_gap is not None:
                     preferred_deviation += abs(gap - self.preferred_gap)
+        overflowed = any(o > 1e-6 for o in overflows)
         self.horizontal_diagnostics = {
             "layer_target_widths": targets,
             "layer_required_widths": required,
@@ -877,8 +985,24 @@ class FastAndSimplePositioning(Positioning):
             "min_gap_deficit_rate": deficit_total / max(1, gap_total),
             "preferred_gap_deviation": preferred_deviation,
             "horizontal_adjustment_status": (
-                "overflow" if any(o > 1e-6 for o in overflows) else "feasible"
+                "overflow" if overflowed else "feasible"
             ),
+            "horizontal_adjustment_status_code": (
+                "HORIZONTAL_OVERFLOW" if overflowed else None
+            ),
+            "horizontal_overflow_diagnostics": list(
+                getattr(self, "horizontal_overflow_diagnostics", [])
+            ),
+            "endpoint_capacity_mode": "endpoint_protection",
+            "endpoint_capacity": {
+                "mode": "endpoint_protection",
+                "layers": endpoint_layers,
+                "feasible": all(
+                    layer["protected_width"]
+                    >= layer["required_width"] - 1e-9
+                    for layer in endpoint_layers
+                ),
+            },
             "horizontal_adjustment_applied": True,
             "conflict_count": len(conflicts),
         }
@@ -890,7 +1014,7 @@ class FastAndSimplePositioning(Positioning):
         target_widths: Sequence[float],
         center: float,
     ) -> None:
-        """9.7: hard-constrained projection plus virtual-node layer order search."""
+        """9.7: hard-constrained horizontal projection without reordering."""
 
         g = h.graph()
         radius = self.attr.node_size
@@ -1121,37 +1245,6 @@ class FastAndSimplePositioning(Positioning):
         for _ in range(4):
             project_all()
 
-        for _ in range(2):
-            best_score = score()
-            accepted = False
-            for layer_idx in range(h.size()):
-                layer = h.layers[layer_idx]
-                i = 0
-                while i < len(layer) - 1:
-                    if layer[i] in real_nodes and layer[i + 1] in real_nodes:
-                        i += 1
-                        continue
-                    old_order = list(layer)
-                    old_x = {u: self.nodes[u].pos.x for u in layer}
-                    layer[i], layer[i + 1] = layer[i + 1], layer[i]
-                    h.update_all_nodes_pos()
-                    project_layer(layer_idx, arc_targets())
-                    candidate = score()
-                    if candidate < best_score:
-                        best_score = candidate
-                        accepted = True
-                    else:
-                        h.layers[layer_idx] = old_order
-                        layer = old_order
-                        for u, x in old_x.items():
-                            self.nodes[u].pos.x = x
-                        h.update_all_nodes_pos()
-                    i += 1
-            for _ in range(2):
-                project_all()
-            if not accepted:
-                break
-
         for demand, layer in zip(demands, h.layers):
             demand["objects"] = list(layer)
             demand["q"] = [q_by_node[u] for u in layer]
@@ -1168,8 +1261,17 @@ class FastAndSimplePositioning(Positioning):
 
         g = h.graph()
         demands = self.layer_demand(h)
-        spacing_cap = self.spacing_cap()
+        optimizer = TargetEllipseSpacingOptimizer(
+            SpacingConfig(
+                min_gap=self.attr.node_dist,
+                preferred_gap=self.preferred_gap,
+                max_gap=self.max_gap,
+            ),
+            canvas_config=self.canvas_config,
+        )
         layer_conflicts = []
+        self.horizontal_overflow_diagnostics = []
+        layer_count = len(h.layers)
         for idx, (layer, target) in enumerate(zip(h.layers, target_widths)):
             demand = demands[idx]
             ordered = demand["objects"]
@@ -1177,37 +1279,49 @@ class FastAndSimplePositioning(Positioning):
             if not ordered:
                 continue
             a_k = float(target)
-            s_k = a_k - demand["R"]
-            if s_k < 0:
+            is_endpoint = idx in (0, layer_count - 1)
+            min_gaps = [demand["g_min"]] * max(0, len(qs) - 1)
+            result = optimizer.allocate_layer(
+                layer_index=idx,
+                target_width=a_k,
+                object_widths=qs,
+                min_gaps=min_gaps,
+                left_margin=demand["b_left"],
+                right_margin=demand["b_right"],
+                center_x=center,
+                objects=ordered,
+                is_endpoint=is_endpoint,
+            )
+            for u, x in zip(ordered, result["positions"]):
+                self.nodes[u].pos.x = x
+            diagnostic = result["overflow_diagnostic"]
+            if diagnostic is not None:
                 conflict = {
                     "type": "horizontal_capacity",
+                    "category": "horizontal_capacity",
+                    "code": "HORIZONTAL_OVERFLOW",
+                    "diagnostic": "HORIZONTAL_OVERFLOW",
+                    "status": "HORIZONTAL_OVERFLOW",
                     "layer": idx,
+                    "layer_index": idx,
                     "A_k": a_k,
                     "R_k": demand["R"],
                     "target_width": a_k,
                     "required_width": demand["R"],
-                    "overflow": -s_k,
+                    "overflow": result["overflow"],
                     "object_widths": list(qs),
-                    "minimum_gaps": [demand["g_min"]] * max(0, len(qs) - 1),
+                    "minimum_gaps": list(min_gaps),
                 }
                 self.conflicts.append(conflict)
                 layer_conflicts.append(conflict)
-                s_k = 0.0
-            gap = demand["g_min"] + (
-                s_k / (len(ordered) - 1) if len(ordered) > 1 else 0.0
-            )
-            if spacing_cap is not None:
-                gap = min(gap, max(demand["g_min"], spacing_cap))
-            occupied = (
-                demand["b_left"]
-                + demand["b_right"]
-                + sum(qs)
-                + gap * max(0, len(qs) - 1)
-            )
-            x = center - occupied / 2 + demand["b_left"]
-            for u, q in zip(ordered, qs):
-                self.nodes[u].pos.x = x + q / 2
-                x += q + gap
+                self.horizontal_overflow_diagnostics.append(
+                    {
+                        **diagnostic,
+                        "layer": idx,
+                        "A_k": a_k,
+                        "R_k": demand["R"],
+                    }
+                )
 
         if self.optimize_horizontal:
             self.lexicographic_optimize(h, demands, target_widths, center)

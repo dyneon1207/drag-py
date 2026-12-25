@@ -251,7 +251,9 @@ def test_target_width_allocation_respects_min_gap_and_reports_conflicts():
 
     graph = make_graph([(0, 1), (1, 3), (2, 3), (0, 2)])
     h = ShapeAwareLayering().run(Subgraph(graph))
-    positioning = FastAndSimplePositioning(GraphAttr, nodes=None, boxes=None)
+    positioning = FastAndSimplePositioning(
+        GraphAttr, nodes=None, boxes=None, preferred_gap=1000.0
+    )
     positioning.run(h, vec2())
     demand = positioning.layer_demand(h)[1]
 
@@ -317,7 +319,7 @@ def test_lexicographic_optimize_preserves_hard_constraints():
             assert gap >= demand["g_min"] - 1e-6
 
 
-def test_lexicographic_optimize_reorders_virtual_nodes_only():
+def test_lexicographic_optimize_does_not_reorder_virtual_nodes():
     from graph import GraphAttr, Subgraph
     from crossing import BarycentricHeuristic
     from positioning import FastAndSimplePositioning
@@ -337,11 +339,7 @@ def test_lexicographic_optimize_reorders_virtual_nodes_only():
         h, positioning.target_widths, dimensions.x / 2
     )
 
-    assert any(before != after for before, after in zip(original, h.layers))
-    for before, after in zip(original, h.layers):
-        assert [u for u in before if not h.graph().is_dummy_node(u)] == [
-            u for u in after if not h.graph().is_dummy_node(u)
-        ]
+    assert [list(layer) for layer in h.layers] == original
 
 
 def test_dummy_chain_arc_smoothness():

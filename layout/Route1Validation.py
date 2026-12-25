@@ -10,6 +10,7 @@ from typing import Optional, Sequence
 from graph import GraphAttr, Hierarchy, NodeAttr, vertex_map
 from layering.Route1Analysis import boundary_path_analysis, section_pressure
 from crossing.FastCrossingCounter import count_hierarchy_crossings
+from .Route1Scoring import objective_submetrics as compute_objective_submetrics
 
 
 def _orientation(a, b, c) -> float:
@@ -135,6 +136,7 @@ def validate_route1_layout(
     layer_occupied = []
     layer_min_gap = float("inf")
     gap_deficit = 0.0
+    max_gap_deficit = 0.0
     gap_count = 0
     boundary_continuity = 0.0
     previous = None
@@ -166,7 +168,9 @@ def validate_route1_layout(
             layer_min_gap = min(layer_min_gap, gap)
             gap_count += 1
             if gap < g_min - 1e-6:
-                gap_deficit += g_min - gap
+                deficit = g_min - gap
+                gap_deficit += deficit
+                max_gap_deficit = max(max_gap_deficit, deficit)
         if previous is not None:
             boundary_continuity += abs(left - previous[0]) + abs(
                 right - previous[1]
@@ -235,6 +239,62 @@ def validate_route1_layout(
 
     sources_aligned = _aligned(source_nodes)
     sinks_aligned = _aligned(sink_nodes)
+    layer_assignment = {
+        u: h.get_rank(u) + 1 for u in all_nodes if not g.is_dummy_node(u)
+    }
+    layer_ordering = [list(layer) for layer in h.layers]
+    layer_y = list(getattr(positioning, "layer_y", []) or [])
+    ordering_consistent = all(
+        h.get_rank(u) == layer_idx and h.get_pos(u) == position
+        for layer_idx, layer in enumerate(h.layers)
+        for position, u in enumerate(layer)
+    ) and all(
+        0 <= h.get_rank(u) < len(h.layers) for u in all_nodes
+    )
+    chain_diagnostics = (
+        getattr(positioning, "chain_target_diagnostics", {}) or {}
+    )
+    dummy_chain_curvature = 0.0
+    dummy_chain_target_deviation = 0.0
+    for info in chain_diagnostics.get("chains", []):
+        chain = info.get("chain", [])
+        xs = [nodes[u].pos.x for u in chain]
+        for i in range(1, len(xs) - 1):
+            dummy_chain_curvature += abs(xs[i + 1] - 2 * xs[i] + xs[i - 1])
+        for dummy, target in (info.get("targets") or {}).items():
+            dummy_chain_target_deviation += abs(
+                nodes[dummy].pos.x - target
+            )
+    failure_stage = None
+    failure_reason = None
+    fallback_reason = None
+    if overflow_peak > 1e-6:
+        failure_stage = "horizontal_capacity_check"
+        failure_reason = (
+            "HORIZONTAL_OVERFLOW"
+            if horizontal.get("horizontal_adjustment_status_code")
+            == "HORIZONTAL_OVERFLOW"
+            else "capacity_overflow"
+        )
+        fallback_reason = "horizontal_capacity_overflow"
+    elif (
+        overlaps
+        or penetration_count
+        or not strict_direction
+        or not ordering_consistent
+    ):
+        failure_stage = "geometry_validation"
+        reasons = []
+        if overlaps:
+            reasons.append(f"overlap_count={overlaps}")
+        if penetration_count:
+            reasons.append(f"penetration_count={penetration_count}")
+        if not strict_direction:
+            reasons.append("strict_direction_invalid")
+        if not ordering_consistent:
+            reasons.append("ordering_inconsistent")
+        failure_reason = ",".join(reasons)
+        fallback_reason = "geometry_validation_failed"
     acceptance = {
         "strict_direction": strict_direction,
         "no_node_overlap": overlaps == 0,
@@ -244,16 +304,18 @@ def validate_route1_layout(
         "sources_aligned": sources_aligned,
         "sinks_aligned": sinks_aligned,
     }
-    return {
+    result = {
         "topological_layer_count": diagnostics.get(
             "topological_layer_count", h.size()
         ),
         "layer_count": h.size(),
-        "layer_assignment": {
-            u: h.get_rank(u) + 1 for u in all_nodes if not g.is_dummy_node(u)
-        },
-        "ordering": [list(layer) for layer in h.layers],
-        "layer_y": list(getattr(positioning, "layer_y", []) or []),
+        "layer_assignment": layer_assignment,
+        "layer_assignments": dict(layer_assignment),
+        "ordering": layer_ordering,
+        "layer_ordering": [list(layer) for layer in layer_ordering],
+        "layer_y": layer_y,
+        "vertical_coordinates": list(layer_y),
+        "y_coordinates": list(layer_y),
         "layer_gaps": vertical.get("layer_gaps", []),
         "equal_spacing_baseline": vertical.get("equal_spacing_baseline", []),
         "capacity_overflow_peak": overflow_peak,
@@ -280,8 +342,14 @@ def validate_route1_layout(
         ),
         "layer_utilization": horizontal.get("layer_utilization", []),
         "layer_gap_values": horizontal.get("layer_gap_values", []),
+        "layer_gap_minimums": horizontal.get("layer_gap_minimums", []),
+        "layer_overflow_values": horizontal.get(
+            "layer_overflow_values", list(overflow_values)
+        ),
         "layer_min_gap": 0.0 if layer_min_gap == float("inf") else layer_min_gap,
         "min_gap_deficit_rate": gap_deficit / max(1, gap_count),
+        "max_gap_deficit": max_gap_deficit,
+        "total_gap_deficit": gap_deficit,
         "left_boundary_deviation": horizontal.get(
             "layer_left_boundary_deviation", []
         ),
@@ -291,6 +359,19 @@ def validate_route1_layout(
         "boundary_continuity": boundary_continuity,
         "outer_contour_error": contour_error,
         "shape_error": contour_error,
+        "dummy_chain_curvature": dummy_chain_curvature,
+        "dummy_chain_target_deviation": dummy_chain_target_deviation,
+        "preferred_gap_deviation": horizontal.get(
+            "preferred_gap_deviation", 0.0
+        ),
+        "equal_spacing_deviation": vertical.get("total_gap_deviation", 0.0),
+        "ordering_consistent": ordering_consistent,
+        "horizontal_adjustment_applied": horizontal.get(
+            "horizontal_adjustment_applied", False
+        ),
+        "horizontal_adjustment_status": horizontal.get(
+            "horizontal_adjustment_status"
+        ),
         "section_pressure": list(section_pressure(h)),
         "boundary_paths": contour_paths,
         "boundary_candidates": contour_analysis["candidates"],
@@ -338,10 +419,19 @@ def validate_route1_layout(
         "label_validation_status": label_validation_status,
         "labels_verified": label_validation_status == "verified",
         "label_unverified_nodes": label_unverified_nodes,
+        "failure_stage": failure_stage,
+        "failure_reason": failure_reason,
+        "fallback_reason": fallback_reason,
+        "objective_submetrics_before_order": {},
+        "objective_submetrics_after_route": {},
         "acceptance": acceptance,
         "accepted": all(acceptance.values()),
         "run_time": run_time,
     }
+    result["objective_submetrics_after_route"] = compute_objective_submetrics(
+        result
+    )
+    return result
 
 
 __all__ = [

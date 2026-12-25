@@ -17,9 +17,39 @@ from layering import (
     ShapeAwareLayeringOptions,
     ScyllaLayering,
 )
-from layout import SugiyamaLayout
+from layout import (
+    Route1Config,
+    SugiyamaLayout,
+    run_small_graph_benchmark as run_small_graph_benchmark_layout,
+)
 from main import create_graph_from_file
-from positioning import FastAndSimplePositioning
+from positioning import CanvasConfig, FastAndSimplePositioning
+
+
+EXPERIMENT_CANVAS = CanvasConfig.fixed(600.0, 480.0)
+EXPERIMENT_FONT_SIZE = 24.0
+EXPERIMENT_NODE_SIZE = 15.0
+EXPERIMENT_NODE_DIST = 50.0
+
+
+def experiment_metadata() -> dict:
+    return {
+        "canvas": EXPERIMENT_CANVAS.to_dict(),
+        "font_size": EXPERIMENT_FONT_SIZE,
+        "node_size": EXPERIMENT_NODE_SIZE,
+        "node_dist": EXPERIMENT_NODE_DIST,
+        "crossing_reduction": "BarycentricHeuristic",
+        "edge_router": "SimpleEdgeRouter",
+        "label_measurement": "cairo",
+        "global_optimal_claim": False,
+    }
+
+
+def _experiment_attrs() -> GraphAttr:
+    attrs = GraphAttr()
+    attrs.node_size = EXPERIMENT_NODE_SIZE
+    attrs.node_dist = EXPERIMENT_NODE_DIST
+    return attrs
 
 
 class NoOpCrossing(CrossingReduction):
@@ -39,8 +69,25 @@ class NarrowTargetPositioning(FastAndSimplePositioning):
         return dims, cross
 
 
-def _layout(input_path, layering=None, crossing=None, positioning=None, attrs=None):
-    layout = SugiyamaLayout(create_graph_from_file(input_path), attrs or GraphAttr())
+def _layout(
+    input_path,
+    layering=None,
+    crossing=None,
+    positioning=None,
+    attrs=None,
+    canvas_config=None,
+):
+    canvas = canvas_config or EXPERIMENT_CANVAS
+    route1_config = Route1Config(
+        canvas=canvas,
+        measure_labels=True,
+        label_font_size=EXPERIMENT_FONT_SIZE,
+    )
+    layout = SugiyamaLayout(
+        create_graph_from_file(input_path),
+        attrs or _experiment_attrs(),
+        route1_config=route1_config,
+    )
     if layering is not None:
         layout.reg_module(layering)
     if crossing is not None:
@@ -49,6 +96,7 @@ def _layout(input_path, layering=None, crossing=None, positioning=None, attrs=No
         if getattr(positioning, "nodes", None) is None:
             positioning.nodes = layout.nodes
             positioning.boxes = layout.boxes
+        positioning.canvas_config = canvas
         layout.reg_module(positioning)
     layout.run()
     return layout
@@ -56,7 +104,14 @@ def _layout(input_path, layering=None, crossing=None, positioning=None, attrs=No
 
 def _summary(layout) -> dict:
     components = getattr(layout, "route1_components", [])
+    first = components[0] if components else {}
     return {
+        "experiment_metadata": experiment_metadata(),
+        "canvas_config": first.get("canvas_config"),
+        "original_canvas": first.get("original_canvas"),
+        "expanded_canvas": first.get("expanded_canvas"),
+        "endpoint_capacity_mode": first.get("endpoint_capacity_mode"),
+        "boundary_fallback_reason": first.get("boundary_fallback_reason"),
         "dimensions": {"width": layout.width(), "height": layout.height()},
         "conflict_count": len(layout.conflicts),
         "conflicts": layout.conflicts,
@@ -230,8 +285,15 @@ def experiment_f(input_path: str) -> dict:
 def experiment_g(input_path: str, narrow_factor: float = 0.5) -> dict:
     """I-G report horizontal capacity conflicts and compare repair paths."""
 
-    attrs = GraphAttr()
-    narrow_layout = SugiyamaLayout(create_graph_from_file(input_path), attrs)
+    attrs = _experiment_attrs()
+    route1_config = Route1Config(
+        canvas=EXPERIMENT_CANVAS,
+        measure_labels=True,
+        label_font_size=EXPERIMENT_FONT_SIZE,
+    )
+    narrow_layout = SugiyamaLayout(
+        create_graph_from_file(input_path), attrs, route1_config=route1_config
+    )
     narrow_layout.reg_module(ShapeAwareLayering(ShapeAwareLayeringOptions()))
     narrow_layout.reg_module(
         NarrowTargetPositioning(
@@ -241,6 +303,7 @@ def experiment_g(input_path: str, narrow_factor: float = 0.5) -> dict:
             target_aspect_ratio=1.5,
             max_width_scale=3.0,
             narrow_factor=narrow_factor,
+            canvas_config=EXPERIMENT_CANVAS,
         )
     )
     narrow_layout.run()
@@ -352,6 +415,45 @@ def run_experiment(input_path: str, experiment: str) -> dict:
     if experiment not in EXPERIMENTS:
         raise ValueError(f"Unknown experiment: {experiment}")
     return EXPERIMENTS[experiment](input_path)
+
+
+def archive_experiments(input_path: str, output_path: str = None) -> dict:
+    """Run and archive I-A .. I-H under one shared fixed experiment configuration."""
+
+    metadata = experiment_metadata()
+    results = {}
+    for name in EXPERIMENTS:
+        try:
+            results[name] = run_experiment(input_path, name)
+        except Exception as error:
+            results[name] = {
+                "error": str(error),
+                "failure_stage": "experiment_archive",
+                "failure_reason": str(error),
+                "fallback_reason": None,
+            }
+    record = {
+        "metadata": metadata,
+        "experiments": list(EXPERIMENTS.keys()),
+        "results": results,
+        "reproducible": True,
+    }
+    if output_path is not None:
+        Path(output_path).write_text(
+            json.dumps(record, ensure_ascii=False, indent=2, default=str),
+            encoding="utf-8",
+        )
+    return record
+
+
+def run_small_graph_benchmark(input_path: str, width: float = 400.0, **kwargs) -> dict:
+    """Small-graph fixed-layer MILP benchmark wrapper for file inputs."""
+
+    graph = create_graph_from_file(input_path)
+    return run_small_graph_benchmark_layout(graph, width=width, **kwargs)
+
+
+small_graph_milp_benchmark = run_small_graph_benchmark
 
 
 def main() -> None:

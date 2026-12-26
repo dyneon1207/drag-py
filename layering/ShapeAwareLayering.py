@@ -51,6 +51,11 @@ class ShapeAwareLayeringOptions:
     use_nonuniform_y: bool = True
     optimize_horizontal: bool = True
     use_target_widths: bool = True
+    enable_smoothing: bool = True
+    smoothing_w1: float = 1.0
+    smoothing_w2: float = 1.0
+    smoothing_w3: float = 1.0
+    smoothing_max_iterations: int = 20
 
 
 class ShapeAwareLayering(Layering):

@@ -19,6 +19,10 @@ from .ChainTargets import (
     compute_chain_targets,
     linear_x,
 )
+from .RestrictedSmoothing import (
+    RestrictedSmoothingOptimizer,
+    SmoothingConfig,
+)
 from .TargetEllipseSpacingOptimizer import (
     SpacingConfig,
     TargetEllipseSpacingOptimizer,
@@ -64,6 +68,11 @@ class FastAndSimplePositioning(Positioning):
         canvas_config: Optional[CanvasConfig] = None,
         real_spacing: Optional[float] = None,
         dummy_spacing: Optional[float] = None,
+        enable_smoothing: bool = True,
+        smoothing_w1: float = 1.0,
+        smoothing_w2: float = 1.0,
+        smoothing_w3: float = 1.0,
+        smoothing_max_iterations: int = 20,
     ):
         self.attr = attr
         self.nodes = nodes
@@ -87,6 +96,15 @@ class FastAndSimplePositioning(Positioning):
         self.dummy_spacing = (
             dummy_spacing if dummy_spacing is not None else attr.node_size
         )
+        self.enable_smoothing = enable_smoothing
+        self.smoothing_config = SmoothingConfig(
+            w1=smoothing_w1,
+            w2=smoothing_w2,
+            w3=smoothing_w3,
+            max_iterations=smoothing_max_iterations,
+        )
+        self.smoothing_diagnostics = {}
+        self._smoothing_contexts = []
         self.label_validation_status = UNVERIFIED_LABEL_STATUS
         self.label_unverified_nodes = []
         self.canvas_diagnostics = {}
@@ -548,6 +566,7 @@ class FastAndSimplePositioning(Positioning):
         self.target_widths = []
         self.vertical_diagnostics = {}
         self.horizontal_diagnostics = {}
+        self.smoothing_diagnostics = {}
         self.canvas_diagnostics = {}
 
         canvas = self.canvas_config
@@ -1013,6 +1032,31 @@ class FastAndSimplePositioning(Positioning):
             },
             "horizontal_adjustment_applied": True,
             "conflict_count": len(conflicts),
+            "smoothing_status": (self.smoothing_diagnostics or {}).get(
+                "smoothing_status", "skipped"
+            ),
+            "smoothing_iterations": (self.smoothing_diagnostics or {}).get(
+                "smoothing_iterations", 0
+            ),
+            "max_curvature_before": (self.smoothing_diagnostics or {}).get(
+                "max_curvature_before", 0.0
+            ),
+            "max_curvature_after": (self.smoothing_diagnostics or {}).get(
+                "max_curvature_after", 0.0
+            ),
+            "max_target_deviation": (self.smoothing_diagnostics or {}).get(
+                "max_target_deviation", 0.0
+            ),
+            "smoothing_fallback_reason": (
+                self.smoothing_diagnostics or {}
+            ).get("smoothing_fallback_reason"),
+            "smoothing_original_canvas": (self.smoothing_diagnostics or {}).get(
+                "original_canvas"
+            ),
+            "smoothing_expanded_canvas": (self.smoothing_diagnostics or {}).get(
+                "expanded_canvas"
+            ),
+            "smoothing_diagnostics": dict(self.smoothing_diagnostics or {}),
         }
 
     def lexicographic_optimize(
@@ -1215,6 +1259,239 @@ class FastAndSimplePositioning(Positioning):
             demand["q"] = [q_by_node[u] for u in layer]
         h.update_all_nodes_pos()
 
+    def _smoothing_usable_widths(
+        self,
+        demands: Sequence[dict],
+        target_widths: Sequence[float],
+    ) -> list[float]:
+        layer_count = len(target_widths)
+        usable_widths = []
+        for idx, (demand, target) in enumerate(
+            zip(demands, target_widths)
+        ):
+            a_k = float(target)
+            if idx in (0, layer_count - 1):
+                usable_widths.append(max(a_k, demand["R"]))
+            elif self.spacing_cap() is not None:
+                usable_widths.append(self.effective_layer_width(demand, a_k))
+            else:
+                # A_k is the usable space bound, not a fill target.
+                usable_widths.append(a_k)
+        return usable_widths
+
+    def apply_restricted_smoothing(
+        self,
+        h: Hierarchy,
+        demands: Sequence[dict],
+        target_widths: Sequence[float],
+        center: float,
+    ):
+        """9.7.1: smooth virtual-node x coordinates after horizontal optimization."""
+
+        if not self.enable_smoothing:
+            original_canvas = (
+                self.canvas_diagnostics.get("original_canvas")
+                or self.canvas_diagnostics.get("expanded_canvas")
+            )
+            expanded_canvas = self.canvas_diagnostics.get("expanded_canvas")
+            self.smoothing_diagnostics = {
+                "smoothing_status": "skipped",
+                "smoothing_iterations": 0,
+                "max_curvature_before": 0.0,
+                "max_curvature_after": 0.0,
+                "max_target_deviation": 0.0,
+                "smoothing_fallback_reason": None,
+                "original_canvas": dict(original_canvas or {}),
+                "expanded_canvas": dict(expanded_canvas or {}),
+                "width_expansion_applied": False,
+                "expansion_factor": 1.0,
+                "expanded_layer_widths": [
+                    float(value) for value in target_widths
+                ],
+                "edges": [],
+            }
+            return self.smoothing_diagnostics
+
+        usable_widths = self._smoothing_usable_widths(
+            demands, target_widths
+        )
+        optimizer = RestrictedSmoothingOptimizer(self.smoothing_config)
+        fixed_canvas = (
+            self.canvas_config is not None
+            and self.canvas_config.mode == "fixed"
+        )
+        diagnostics = optimizer.smooth(
+            h,
+            self.nodes,
+            demands,
+            target_widths,
+            center,
+            boundary_analysis=getattr(
+                self, "boundary_analysis_diagnostics", None
+            ),
+            fixed_canvas=fixed_canvas,
+            original_canvas=self.canvas_diagnostics.get("original_canvas"),
+            current_canvas=self.canvas_diagnostics.get("expanded_canvas"),
+            max_width_scale=self.max_width_scale,
+            layer_widths=usable_widths,
+        )
+        self.smoothing_diagnostics = diagnostics
+        if self._smoothing_contexts:
+            self._smoothing_contexts[-1]["diagnostics"] = diagnostics
+        expansion_factor = float(
+            diagnostics.get("expansion_factor", 1.0) or 1.0
+        )
+        if (
+            expansion_factor > 1.0 + 1e-9
+            and self._smoothing_contexts
+        ):
+            context = self._smoothing_contexts[-1]
+            context["target_widths"] = [
+                float(value) * expansion_factor
+                for value in context["target_widths"]
+            ]
+        if diagnostics.get("width_expansion_applied"):
+            self.canvas_diagnostics = dict(self.canvas_diagnostics or {})
+            self.canvas_diagnostics["original_canvas"] = diagnostics[
+                "original_canvas"
+            ]
+            self.canvas_diagnostics["expanded_canvas"] = diagnostics[
+                "expanded_canvas"
+            ]
+            self.canvas_diagnostics["width_expansion_applied"] = True
+            if self.canvas_diagnostics.get("width_expansion_trigger_layer") is None:
+                self.canvas_diagnostics["width_expansion_trigger_layer"] = (
+                    diagnostics.get("width_expansion_trigger_layer")
+                )
+        return diagnostics
+
+    def resmooth_after_width_scaling(
+        self,
+        minimum: float,
+        factor: float,
+        node_size: float,
+        paths=None,
+        original_canvas=None,
+        current_canvas=None,
+    ):
+        """Reapply 9.7.1 smoothing after post-layout horizontal scaling."""
+
+        contexts = getattr(self, "_smoothing_contexts", None) or []
+        if (
+            not contexts
+            or not self.enable_smoothing
+            or factor <= 1.0 + 1e-9
+        ):
+            return None
+        last_diagnostics = None
+        for context in contexts:
+            h = context["h"]
+            demands = context["demands"]
+            center = (float(context["center"]) - float(minimum)) * float(
+                factor
+            ) + float(node_size)
+            target_widths = [
+                float(value) * float(factor)
+                for value in context["target_widths"]
+            ]
+            usable_widths = self._smoothing_usable_widths(
+                demands, target_widths
+            )
+            optimizer = RestrictedSmoothingOptimizer(self.smoothing_config)
+            diagnostics = optimizer.smooth(
+                h,
+                self.nodes,
+                demands,
+                target_widths,
+                center,
+                boundary_analysis=getattr(
+                    self, "boundary_analysis_diagnostics", None
+                ),
+                fixed_canvas=True,
+                original_canvas=(
+                    original_canvas
+                    if original_canvas is not None
+                    else self.canvas_diagnostics.get("original_canvas")
+                ),
+                current_canvas=(
+                    current_canvas
+                    if current_canvas is not None
+                    else self.canvas_diagnostics.get("expanded_canvas")
+                ),
+                max_width_scale=self.max_width_scale,
+                layer_widths=usable_widths,
+            )
+            self.smoothing_diagnostics = diagnostics
+            context["diagnostics"] = diagnostics
+            last_diagnostics = diagnostics
+            if paths:
+                chain_data = build_chain_data(h)
+                g = h.graph()
+                pair_to_dummies = {}
+                for data in chain_data:
+                    dummies = [
+                        u for u in data["chain"] if g.is_dummy_node(u)
+                    ]
+                    if dummies:
+                        pair_to_dummies[
+                            (data["start"], data["end"])
+                        ] = dummies
+                for path in paths:
+                    dummies = pair_to_dummies.get((path.u, path.v))
+                    if dummies is None:
+                        dummies = pair_to_dummies.get((path.v, path.u))
+                        if dummies is not None:
+                            dummies = list(reversed(dummies))
+                    if not dummies:
+                        continue
+                    points = path.points
+                    if len(points) == len(dummies) + 2:
+                        for idx, dummy in enumerate(dummies, start=1):
+                            points[idx].x = self.nodes[dummy].pos.x
+                    else:
+                        y_to_dummy = {
+                            round(self.nodes[dummy].pos.y, 6): dummy
+                            for dummy in dummies
+                        }
+                        for idx in range(1, len(points) - 1):
+                            dummy = y_to_dummy.get(
+                                round(points[idx].y, 6)
+                            )
+                            if dummy is not None:
+                                points[idx].x = self.nodes[dummy].pos.x
+        if last_diagnostics is not None and self.horizontal_diagnostics:
+            diagnostics = last_diagnostics
+            self.horizontal_diagnostics.update(
+                {
+                    "smoothing_status": diagnostics.get(
+                        "smoothing_status", "skipped"
+                    ),
+                    "smoothing_iterations": diagnostics.get(
+                        "smoothing_iterations", 0
+                    ),
+                    "max_curvature_before": diagnostics.get(
+                        "max_curvature_before", 0.0
+                    ),
+                    "max_curvature_after": diagnostics.get(
+                        "max_curvature_after", 0.0
+                    ),
+                    "max_target_deviation": diagnostics.get(
+                        "max_target_deviation", 0.0
+                    ),
+                    "smoothing_fallback_reason": diagnostics.get(
+                        "smoothing_fallback_reason"
+                    ),
+                    "smoothing_original_canvas": diagnostics.get(
+                        "original_canvas"
+                    ),
+                    "smoothing_expanded_canvas": diagnostics.get(
+                        "expanded_canvas"
+                    ),
+                    "smoothing_diagnostics": dict(diagnostics),
+                }
+            )
+        return last_diagnostics
+
     def apply_target_layer_widths(
         self,
         h: Hierarchy,
@@ -1226,6 +1503,15 @@ class FastAndSimplePositioning(Positioning):
 
         g = h.graph()
         demands = self.layer_demand(h)
+        target_widths = [float(value) for value in target_widths]
+        self._smoothing_contexts.append(
+            {
+                "h": h,
+                "demands": demands,
+                "target_widths": list(target_widths),
+                "center": float(center),
+            }
+        )
         optimizer = TargetEllipseSpacingOptimizer(
             SpacingConfig(
                 min_gap=self.attr.node_dist,
@@ -1290,6 +1576,9 @@ class FastAndSimplePositioning(Positioning):
 
         if self.optimize_horizontal:
             self.lexicographic_optimize(h, demands, target_widths, center)
+            self.apply_restricted_smoothing(
+                h, demands, target_widths, center
+            )
         self._record_horizontal_diagnostics(
             h, demands, target_widths, center, layer_conflicts
         )

@@ -1,0 +1,48 @@
+{
+  "schema": "comet.classic.archive-manifest.v2",
+  "execution": {
+    "workflow": {
+      "id": "comet-classic-full",
+      "version": "2",
+      "hash": "7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe"
+    },
+    "runId": "route1-restricted-smoothing",
+    "actionId": "route1-restricted-smoothing:19",
+    "attempt": 1,
+    "inputHash": "7415745a3a02dac9a3d61c0f8b5c125ecfc61b6069f5017357fe7d76e18462fb",
+    "claimToken": "portable-b4a4171ace9a77da310c621f934cc68866ea8b48ffe608beab5a90d85b009e83"
+  },
+  "activeRef": "docs/openspec/changes/route1-restricted-smoothing",
+  "archiveRef": "docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing",
+  "stateRef": "docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/comet-state.yaml",
+  "paths": [
+    "docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/.comet/archive-requirements.json",
+    "docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/.comet/build-checks.json",
+    "docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/.comet/build-config.json",
+    "docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/.comet/coordination-input.json",
+    "docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/.comet/handoff/brainstorm-summary.md",
+    "docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/.comet/verify-checks.json",
+    "docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/.openspec.yaml",
+    "docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/design.md",
+    "docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/proposal.md",
+    "docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/specs/route1-strict-layout/spec.md",
+    "docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/tasks.md",
+    "docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/walkthrough.html",
+    "docs/openspec/specs/route1-strict-layout/spec.md",
+    "docs/superpowers/plans/2026-12-26-route1-restricted-smoothing.md"
+  ],
+  "sourcePaths": [
+    "docs/openspec/changes/route1-restricted-smoothing/.comet/archive-requirements.json",
+    "docs/openspec/changes/route1-restricted-smoothing/.comet/build-checks.json",
+    "docs/openspec/changes/route1-restricted-smoothing/.comet/build-config.json",
+    "docs/openspec/changes/route1-restricted-smoothing/.comet/coordination-input.json",
+    "docs/openspec/changes/route1-restricted-smoothing/.comet/handoff/brainstorm-summary.md",
+    "docs/openspec/changes/route1-restricted-smoothing/.comet/verify-checks.json",
+    "docs/openspec/changes/route1-restricted-smoothing/.openspec.yaml",
+    "docs/openspec/changes/route1-restricted-smoothing/design.md",
+    "docs/openspec/changes/route1-restricted-smoothing/proposal.md",
+    "docs/openspec/changes/route1-restricted-smoothing/specs/route1-strict-layout/spec.md",
+    "docs/openspec/changes/route1-restricted-smoothing/tasks.md",
+    "docs/openspec/changes/route1-restricted-smoothing/walkthrough.html"
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "checks": [
+    {
+      "name": "pixi run compile (route1-restricted-smoothing worktree)",
+      "result": "passed",
+      "note": "python -m compileall -q .; exit 0"
+    },
+    {
+      "name": "pixi run python -m pytest test_route1_restricted_smoothing.py -q",
+      "result": "passed",
+      "note": "9 passed, 3 warnings"
+    },
+    {
+      "name": "pixi run test (route1-restricted-smoothing worktree)",
+      "result": "passed",
+      "note": "138 passed, 2 skipped, 3 warnings"
+    },
+    {
+      "name": "独立最终集成审查",
+      "result": "passed",
+      "note": "4 轮独立审查后 0 Critical / 0 Important；修复项已复验，测试通过"
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>变更说明 · 路线Ⅰ现有横向优化后增加受限平滑阶段：只调整长边虚拟节点横坐标，使其贴近内部线性目标或边界圆弧目标，同时保持真实节点、纵坐标、层号和层内顺序不变。</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #fafbfc;
+  --ink: #202a35;
+  --muted: #566575;
+  --line: #dbe2e8;
+  --accent: #245b85;
+  --highlight: #edf3f7;
+  --hover: #e9eef3;
+  --code-bg: #edf0f4;
+  --code-ink: #263443;
+  --success: #236d4f;
+  --failure: #a83131;
+  --text: 15px;
+  --small: 13px;
+  --label: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #181d23;
+    --ink: #e4eaf0;
+    --muted: #a4b1be;
+    --line: #35404b;
+    --accent: #94c6ec;
+    --highlight: #222e39;
+    --hover: #27323d;
+    --code-bg: #10161d;
+    --code-ink: #e0e8f0;
+    --success: #8ed8b5;
+    --failure: #ffb0a8;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: var(--text)/1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+main { max-width: 1040px; margin: auto; padding: 32px 32px 48px; }
+.eyebrow { color: var(--accent); font-size: var(--label); font-weight: 500; letter-spacing: .08em; }
+h1 { margin: 8px 0 12px; max-width: 32em; font-size: 28px; font-weight: 500; line-height: 1.4; letter-spacing: -.02em; overflow-wrap: anywhere; }
+h2 { margin: 0; font-size: 18px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+h3 { margin: 0 0 4px; color: var(--muted); font-size: var(--label); font-weight: 500; }
+p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+strong { font-weight: 500; }
+.meta { margin-bottom: 24px; color: var(--muted); font-size: var(--small); overflow-wrap: anywhere; }
+.meta p + p { margin-top: 2px; }
+article { padding: 20px 0 12px; border-top: 1px solid var(--line); }
+article header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.number { color: var(--muted); font: var(--label)/1.5 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+.comparison { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+.comparison section { min-width: 0; padding: 12px; }
+.after { background: var(--highlight); border-radius: 4px; }
+.after h3 { color: var(--accent); }
+.reason { margin-top: 12px; font-size: var(--small); color: var(--muted); }
+.reason strong { margin-right: 8px; color: var(--ink); }
+summary { min-height: 44px; padding: 10px 4px; cursor: pointer; font-size: var(--small); font-weight: 500; border-radius: 4px; }
+summary:hover { background: var(--hover); }
+summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.count, .tag { color: var(--muted); font-size: var(--label); font-weight: 400; }
+.count { margin-left: 4px; font-variant-numeric: tabular-nums; }
+.file { min-width: 0; padding: 0 0 16px; scroll-margin-top: 20px; }
+.file:target { outline: 2px solid var(--accent); outline-offset: 4px; }
+.file-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.file-heading code { min-width: 0; font-size: var(--small); overflow-wrap: anywhere; }
+.tag { white-space: nowrap; }
+pre { margin: 8px 0 0; padding: 12px 16px; overflow: auto; background: var(--code-bg); color: var(--code-ink); border-radius: 4px; font: var(--small)/1.65 ui-monospace, Consolas, monospace; tab-size: 2; }
+footer { margin-top: 12px; padding-top: 20px; border-top: 1px solid var(--line); }
+footer h2 { margin-bottom: 8px; }
+.check { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.status { padding-top: 2px; font-size: var(--label); font-weight: 500; }
+.passed { color: var(--success); }
+.failed { color: var(--failure); }
+.not-run, .unknown { color: var(--muted); }
+.check p { margin-top: 2px; color: var(--muted); font-size: var(--small); }
+.more { border-top: 1px solid var(--line); }
+.more > summary { padding-block: 12px; }
+.diagram { margin: 0; padding: 20px 0; border-top: 1px solid var(--line); }
+.diagram figcaption { margin-bottom: 12px; font-size: 18px; font-weight: 500; overflow-wrap: anywhere; }
+.diagram-svg { display: block; max-width: 100%; height: auto; margin: auto; overflow: visible; font: 13px system-ui, -apple-system, "Segoe UI", sans-serif; }
+.diagram-svg text { fill: var(--ink); }
+.diagram-edge { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.diagram-svg marker path { fill: var(--muted); }
+.diagram-edge-label { fill: var(--page); }
+.diagram-svg .diagram-edge-text { fill: var(--muted); font-size: 12px; }
+.diagram-node rect { fill: var(--page); stroke: var(--line); stroke-width: 1.5; }
+.diagram-node.modified rect { fill: var(--highlight); stroke: var(--accent); }
+.diagram-node.added rect { stroke: var(--success); }
+.diagram-node.deleted rect { stroke: var(--failure); stroke-dasharray: 4 3; }
+.diagram-svg .diagram-kind { fill: var(--muted); font-size: 11px; }
+.diagram-node[href] { cursor: pointer; }
+.diagram-node[href]:hover rect, .diagram-node[href]:focus-visible rect { stroke: var(--accent); stroke-width: 2.5; }
+.diagram-node[href]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.diagram-hint { margin-top: 12px; color: var(--muted); font-size: var(--small); text-align: center; }
+.diagram-comparison { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; }
+.diagram-comparison > section { min-width: 0; padding: 12px; border: 1px solid var(--line); border-radius: 4px; }
+.diagram-comparison > section > h3 { margin-bottom: 12px; }
+.diagram-compact { display: none; }
+@media (max-width: 999px) {
+  .diagram-wide { display: none; }
+  .diagram-compact { display: block; }
+}
+@media (max-width: 640px) {
+  main { padding: 24px 16px 32px; }
+  h1 { font-size: 24px; }
+  .meta { margin-bottom: 20px; }
+  article { padding-top: 16px; }
+  article header { gap: 8px; }
+  .comparison { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .check { grid-template-columns: 60px minmax(0, 1fr); gap: 8px; }
+  pre { padding: 12px; }
+  .diagram-comparison { grid-template-columns: minmax(0,1fr); }
+  .diagram-comparison > section { padding: 12px 0; border: 0; }
+}
+</style></head><body><main><div class="eyebrow">COMET / 变更说明</div><h1>路线Ⅰ现有横向优化后增加受限平滑阶段：只调整长边虚拟节点横坐标，使其贴近内部线性目标或边界圆弧目标，同时保持真实节点、纵坐标、层号和层内顺序不变。</h1><div class="meta"><p>比较范围 · 比较基线 b91f7c4eb3bb09fcc8e8b8b655053d42c38d896b 与当前工作区；新增 1 个平滑模块与 1 个测试文件，修改定位器、分层选项、主布局与路线Ⅰ验证报告。</p><p>生成时间 · 2026-12-25T16:44:34.535Z</p></div><figure class="diagram"><figcaption>路线Ⅰ受限平滑流程</figcaption><div class="diagram-wide"><svg class="diagram-svg" width="624" height="100" viewBox="0 0 624 100" role="group" aria-labelledby="walkthrough-diagram-0-wide-title walkthrough-diagram-0-wide-description"><title id="walkthrough-diagram-0-wide-title">路线Ⅰ受限平滑流程</title><desc id="walkthrough-diagram-0-wide-description">目标宽度分配 → 词典序横向优化; 词典序横向优化 → 受限虚拟节点平滑; 受限虚拟节点平滑 → 路径与报告同步</desc><defs><marker id="walkthrough-diagram-0-wide-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 8 4 L 0 8 z"/></marker></defs><path class="diagram-edge" d="M 132 50 C 152 50, 152 50, 169 50" marker-end="url(#walkthrough-diagram-0-wide-arrow)"/><path class="diagram-edge" d="M 292 50 C 312 50, 312 50, 329 50" marker-end="url(#walkthrough-diagram-0-wide-arrow)"/><path class="diagram-edge" d="M 452 50 C 472 50, 472 50, 489 50" marker-end="url(#walkthrough-diagram-0-wide-arrow)"/><a class="diagram-node modified" href="#walkthrough-file-0-1" aria-label="目标宽度分配 · positioning/FastAndSimplePositioning.py:apply_restricted_smoothing"><rect x="12" y="12" width="120" height="76" rx="5"/><text class="diagram-kind" x="72" y="29" text-anchor="middle"><tspan x="72" dy="0">修改</tspan></text><text class="" x="72" y="47" text-anchor="middle"><tspan x="72" dy="0">目标宽度分配</tspan></text></a><g class="diagram-node "><rect x="172" y="12" width="120" height="76" rx="5"/><text class="" x="232" y="54" text-anchor="middle"><tspan x="232" dy="0">词典序横向优化</tspan></text></g><a class="diagram-node added" href="#walkthrough-file-0-0" aria-label="受限虚拟节点平滑 · positioning/RestrictedSmoothing.py"><rect x="332" y="12" width="120" height="76" rx="5"/><text class="diagram-kind" x="392" y="29" text-anchor="middle"><tspan x="392" dy="0">新增</tspan></text><text class="" x="392" y="47" text-anchor="middle"><tspan x="392" dy="0">受限虚拟节点平</tspan><tspan x="392" dy="18">滑</tspan></text></a><a class="diagram-node modified" href="#walkthrough-file-2-0" aria-label="路径与报告同步 · layout/Route1Validation.py:_sync_smoothing_report_fields"><rect x="492" y="12" width="120" height="76" rx="5"/><text class="diagram-kind" x="552" y="29" text-anchor="middle"><tspan x="552" dy="0">修改</tspan></text><text class="" x="552" y="47" text-anchor="middle"><tspan x="552" dy="0">路径与报告同步</tspan></text></a></svg></div><div class="diagram-compact"><svg class="diagram-svg" width="272" height="436" viewBox="0 0 272 436" role="group" aria-labelledby="walkthrough-diagram-0-compact-title walkthrough-diagram-0-compact-description"><title id="walkthrough-diagram-0-compact-title">路线Ⅰ受限平滑流程</title><desc id="walkthrough-diagram-0-compact-description">目标宽度分配 → 词典序横向优化; 词典序横向优化 → 受限虚拟节点平滑; 受限虚拟节点平滑 → 路径与报告同步</desc><defs><marker id="walkthrough-diagram-0-compact-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M 0 0 L 8 4 L 0 8 z"/></marker></defs><path class="diagram-edge" d="M 136 88 C 136 106, 136 106, 136 121" marker-end="url(#walkthrough-diagram-0-compact-arrow)"/><path class="diagram-edge" d="M 136 200 C 136 218, 136 218, 136 233" marker-end="url(#walkthrough-diagram-0-compact-arrow)"/><path class="diagram-edge" d="M 136 312 C 136 330, 136 330, 136 345" marker-end="url(#walkthrough-diagram-0-compact-arrow)"/><a class="diagram-node modified" href="#walkthrough-file-0-1" aria-label="目标宽度分配 · positioning/FastAndSimplePositioning.py:apply_restricted_smoothing"><rect x="80" y="12" width="112" height="76" rx="5"/><text class="diagram-kind" x="136" y="29" text-anchor="middle"><tspan x="136" dy="0">修改</tspan></text><text class="" x="136" y="47" text-anchor="middle"><tspan x="136" dy="0">目标宽度分配</tspan></text></a><g class="diagram-node "><rect x="80" y="124" width="112" height="76" rx="5"/><text class="" x="136" y="157" text-anchor="middle"><tspan x="136" dy="0">词典序横向优</tspan><tspan x="136" dy="18">化</tspan></text></g><a class="diagram-node added" href="#walkthrough-file-0-0" aria-label="受限虚拟节点平滑 · positioning/RestrictedSmoothing.py"><rect x="80" y="236" width="112" height="76" rx="5"/><text class="diagram-kind" x="136" y="253" text-anchor="middle"><tspan x="136" dy="0">新增</tspan></text><text class="" x="136" y="271" text-anchor="middle"><tspan x="136" dy="0">受限虚拟节点</tspan><tspan x="136" dy="18">平滑</tspan></text></a><a class="diagram-node modified" href="#walkthrough-file-2-0" aria-label="路径与报告同步 · layout/Route1Validation.py:_sync_smoothing_report_fields"><rect x="80" y="348" width="112" height="76" rx="5"/><text class="diagram-kind" x="136" y="365" text-anchor="middle"><tspan x="136" dy="0">修改</tspan></text><text class="" x="136" y="383" text-anchor="middle"><tspan x="136" dy="0">路径与报告同</tspan><tspan x="136" dy="18">步</tspan></text></a></svg></div><p class="diagram-hint">点击带链接的节点查看相关代码。</p></figure><article><header><span class="number">01</span><h2>受限平滑求解与硬约束投影</h2></header><div class="comparison"><section><h3>原来</h3><p>横向优化只做目标宽度分配和词典序投影，长边虚拟节点缺少独立的平滑求解、迭代上限、整边回退与平滑诊断。</p></section><section class="after"><h3>现在</h3><p>新增 RestrictedSmoothingOptimizer，按目标偏差、二阶差分和位移三项加权目标求解虚拟链，并在固定真实节点下投影层内顺序、最小间距和画布边界；不可行时整边回退。</p></section></div><p class="reason"><strong>原因</strong> 落实研究方案 9.7.1 的受限平滑优化模型并提供可复核算法证据。</p><details><summary>查看文件和关键代码 <span class="count">2</span></summary><div class="file" id="walkthrough-file-0-0"><div class="file-heading"><span class="tag">新增</span><code>positioning/RestrictedSmoothing.py</code></div><pre><code>class RestrictedSmoothingOptimizer:
+    def smooth(self, h, nodes, demands, target_widths, center, ...):
+        ...</code></pre></div><div class="file" id="walkthrough-file-0-1"><div class="file-heading"><span class="tag">修改</span><code>positioning/FastAndSimplePositioning.py:apply_restricted_smoothing</code></div><pre><code>self.lexicographic_optimize(h, demands, target_widths, center)
+self.apply_restricted_smoothing(h, demands, target_widths, center)</code></pre></div></details></article><article><header><span class="number">02</span><h2>配置透传与后置横向缩放重平滑</h2></header><div class="comparison"><section><h3>原来</h3><p>定位器没有平滑开关和权重配置；ShapeAwareLayering 的横向缩放发生在平滑之后，长边虚拟链曲率会被同步放大。</p></section><section class="after"><h3>现在</h3><p>增加 enable_smoothing、w1/w2/w3 和最大迭代配置并透传到定位器；横向缩放后对虚拟节点重新平滑并同步路径点，同时保持真实节点不动。</p></section></div><p class="reason"><strong>原因</strong> 保证配置可调，并使平滑结果与最终图幅缩放后的几何一致。</p><details><summary>查看文件和关键代码 <span class="count">2</span></summary><div class="file" id="walkthrough-file-1-0"><div class="file-heading"><span class="tag">修改</span><code>layering/ShapeAwareLayering.py:ShapeAwareLayeringOptions</code></div><pre><code>enable_smoothing: bool = True
+smoothing_w1: float = 1.0
+smoothing_w2: float = 1.0
+smoothing_w3: float = 1.0
+smoothing_max_iterations: int = 20</code></pre></div><div class="file" id="walkthrough-file-1-1"><div class="file-heading"><span class="tag">修改</span><code>layout/SugiyamaLayout.py:run</code></div><pre><code>self._adapt_shape_aware_width()
+if original_edges is not None:
+    self._restore_original_edges(original_edges)</code></pre></div></details></article><article><header><span class="number">03</span><h2>平滑诊断透传与回归测试</h2></header><div class="comparison"><section><h3>原来</h3><p>路线Ⅰ报告没有 smoothing_status、迭代次数、曲率前后值、最大目标偏差和回退原因等字段。</p></section><section class="after"><h3>现在</h3><p>平滑诊断写入定位器、horizontal_diagnostics 和路线Ⅰ报告顶层；新增测试覆盖目标求解、投影约束、回退、扩宽、配置透传、cycle_removed 兼容与报告一致性。</p></section></div><p class="reason"><strong>原因</strong> 满足 9.7.1 诊断要求和可复现验收。</p><details><summary>查看文件和关键代码 <span class="count">2</span></summary><div class="file" id="walkthrough-file-2-0"><div class="file-heading"><span class="tag">修改</span><code>layout/Route1Validation.py:_sync_smoothing_report_fields</code></div><pre><code>&quot;smoothing_status&quot;: smoothing.get(&quot;smoothing_status&quot;, &quot;skipped&quot;),
+&quot;smoothing_iterations&quot;: smoothing.get(&quot;smoothing_iterations&quot;, 0)</code></pre></div><div class="file" id="walkthrough-file-2-1"><div class="file-heading"><span class="tag">新增</span><code>test_route1_restricted_smoothing.py</code></div><pre><code>def test_restricted_smoothing_moves_only_dummy_nodes_and_keeps_constraints():
+    ...</code></pre></div></details></article><footer><h2>实际验证</h2><div class="check"><span class="status passed">通过</span><div><strong>Builder 自检</strong><p>pixi run compile 通过；test_route1_restricted_smoothing.py 9 passed；全量 pixi run test 138 passed, 2 skipped, 3 warnings</p></div></div><div class="check"><span class="status passed">通过</span><div><strong>独立审查</strong><p>4 轮独立审查后 0 Critical / 0 Important；已修复有效层宽、逐层回退与预算、原始图幅诊断、cycle_removed 恢复顺序、反向路径匹配与报告同步问题</p></div></div><div class="check"><span class="status passed">通过</span><div><strong>Runtime 检查</strong><p>comet guard verify --apply 实际检查报告全部通过并进入 Archive 阶段</p></div></div><div class="check"><span class="status not-run">未执行</span><div><strong>归档交付</strong><p>等待当前 Archive 决定后执行</p></div></div></footer></main><template id="walkthrough-data">eyJzdW1tYXJ5Ijoi6Lev57q/4oWg546w5pyJ5qiq5ZCR5LyY5YyW5ZCO5aKe5Yqg5Y+X6ZmQ5bmz5ruR6Zi25q6177ya5Y+q6LCD5pW06ZW/6L656Jma5ouf6IqC54K55qiq5Z2Q5qCH77yM5L2/5YW26LS06L+R5YaF6YOo57q/5oCn55uu5qCH5oiW6L6555WM5ZyG5byn55uu5qCH77yM5ZCM5pe25L+d5oyB55yf5a6e6IqC54K544CB57q15Z2Q5qCH44CB5bGC5Y+35ZKM5bGC5YaF6aG65bqP5LiN5Y+Y44CCIiwic2NvcGUiOiLmr5TovoPln7rnur8gYjkxZjdjNGViM2JiMDlmY2M4ZThiOGI2NTUwNTNkNDJjMzhkODk2YiDkuI7lvZPliY3lt6XkvZzljLrvvJvmlrDlop4gMSDkuKrlubPmu5HmqKHlnZfkuI4gMSDkuKrmtYvor5Xmlofku7bvvIzkv67mlLnlrprkvY3lmajjgIHliIblsYLpgInpobnjgIHkuLvluIPlsYDkuI7ot6/nur/ihaDpqozor4HmiqXlkYrjgIIiLCJjaGFuZ2VzIjpbeyJ0aXRsZSI6IuWPl+mZkOW5s+a7keaxguino+S4juehrOe6puadn+aKleW9sSIsImJlZm9yZSI6IuaoquWQkeS8mOWMluWPquWBmuebruagh+WuveW6puWIhumFjeWSjOivjeWFuOW6j+aKleW9se+8jOmVv+i+ueiZmuaLn+iKgueCuee8uuWwkeeLrOeri+eahOW5s+a7keaxguino+OAgei/reS7o+S4iumZkOOAgeaVtOi+ueWbnumAgOS4juW5s+a7keiviuaWreOAgiIsImFmdGVyIjoi5paw5aKeIFJlc3RyaWN0ZWRTbW9vdGhpbmdPcHRpbWl6ZXLvvIzmjInnm67moIflgY/lt67jgIHkuozpmLblt67liIblkozkvY3np7vkuInpobnliqDmnYPnm67moIfmsYLop6PomZrmi5/pk77vvIzlubblnKjlm7rlrprnnJ/lrp7oioLngrnkuIvmipXlvbHlsYLlhoXpobrluo/jgIHmnIDlsI/pl7Tot53lkoznlLvluIPovrnnlYzvvJvkuI3lj6/ooYzml7bmlbTovrnlm57pgIDjgIIiLCJyZWFzb24iOiLokL3lrp7noJTnqbbmlrnmoYggOS43LjEg55qE5Y+X6ZmQ5bmz5ruR5LyY5YyW5qih5Z6L5bm25o+Q5L6b5Y+v5aSN5qC4566X5rOV6K+B5o2u44CCIiwiZmlsZXMiOlt7InBhdGgiOiJwb3NpdGlvbmluZy9SZXN0cmljdGVkU21vb3RoaW5nLnB5Iiwia2luZCI6ImFkZGVkIiwiY29kZSI6ImNsYXNzIFJlc3RyaWN0ZWRTbW9vdGhpbmdPcHRpbWl6ZXI6XG4gICAgZGVmIHNtb290aChzZWxmLCBoLCBub2RlcywgZGVtYW5kcywgdGFyZ2V0X3dpZHRocywgY2VudGVyLCAuLi4pOlxuICAgICAgICAuLi4ifSx7InBhdGgiOiJwb3NpdGlvbmluZy9GYXN0QW5kU2ltcGxlUG9zaXRpb25pbmcucHk6YXBwbHlfcmVzdHJpY3RlZF9zbW9vdGhpbmciLCJraW5kIjoibW9kaWZpZWQiLCJjb2RlIjoic2VsZi5sZXhpY29ncmFwaGljX29wdGltaXplKGgsIGRlbWFuZHMsIHRhcmdldF93aWR0aHMsIGNlbnRlcilcbnNlbGYuYXBwbHlfcmVzdHJpY3RlZF9zbW9vdGhpbmcoaCwgZGVtYW5kcywgdGFyZ2V0X3dpZHRocywgY2VudGVyKSJ9XX0seyJ0aXRsZSI6IumFjee9rumAj+S8oOS4juWQjue9ruaoquWQkee8qeaUvumHjeW5s+a7kSIsImJlZm9yZSI6IuWumuS9jeWZqOayoeacieW5s+a7keW8gOWFs+WSjOadg+mHjemFjee9ru+8m1NoYXBlQXdhcmVMYXllcmluZyDnmoTmqKrlkJHnvKnmlL7lj5HnlJ/lnKjlubPmu5HkuYvlkI7vvIzplb/ovrnomZrmi5/pk77mm7LnjofkvJrooqvlkIzmraXmlL7lpKfjgIIiLCJhZnRlciI6IuWinuWKoCBlbmFibGVfc21vb3RoaW5n44CBdzEvdzIvdzMg5ZKM5pyA5aSn6L+t5Luj6YWN572u5bm26YCP5Lyg5Yiw5a6a5L2N5Zmo77yb5qiq5ZCR57yp5pS+5ZCO5a+56Jma5ouf6IqC54K56YeN5paw5bmz5ruR5bm25ZCM5q2l6Lev5b6E54K577yM5ZCM5pe25L+d5oyB55yf5a6e6IqC54K55LiN5Yqo44CCIiwicmVhc29uIjoi5L+d6K+B6YWN572u5Y+v6LCD77yM5bm25L2/5bmz5ruR57uT5p6c5LiO5pyA57uI5Zu+5bmF57yp5pS+5ZCO55qE5Yeg5L2V5LiA6Ie044CCIiwiZmlsZXMiOlt7InBhdGgiOiJsYXllcmluZy9TaGFwZUF3YXJlTGF5ZXJpbmcucHk6U2hhcGVBd2FyZUxheWVyaW5nT3B0aW9ucyIsImtpbmQiOiJtb2RpZmllZCIsImNvZGUiOiJlbmFibGVfc21vb3RoaW5nOiBib29sID0gVHJ1ZVxuc21vb3RoaW5nX3cxOiBmbG9hdCA9IDEuMFxuc21vb3RoaW5nX3cyOiBmbG9hdCA9IDEuMFxuc21vb3RoaW5nX3czOiBmbG9hdCA9IDEuMFxuc21vb3RoaW5nX21heF9pdGVyYXRpb25zOiBpbnQgPSAyMCJ9LHsicGF0aCI6ImxheW91dC9TdWdpeWFtYUxheW91dC5weTpydW4iLCJraW5kIjoibW9kaWZpZWQiLCJjb2RlIjoic2VsZi5fYWRhcHRfc2hhcGVfYXdhcmVfd2lkdGgoKVxuaWYgb3JpZ2luYWxfZWRnZXMgaXMgbm90IE5vbmU6XG4gICAgc2VsZi5fcmVzdG9yZV9vcmlnaW5hbF9lZGdlcyhvcmlnaW5hbF9lZGdlcykifV19LHsidGl0bGUiOiLlubPmu5Hor4rmlq3pgI/kvKDkuI7lm57lvZLmtYvor5UiLCJiZWZvcmUiOiLot6/nur/ihaDmiqXlkYrmsqHmnIkgc21vb3RoaW5nX3N0YXR1c+OAgei/reS7o+asoeaVsOOAgeabsueOh+WJjeWQjuWAvOOAgeacgOWkp+ebruagh+WBj+W3ruWSjOWbnumAgOWOn+WboOetieWtl+auteOAgiIsImFmdGVyIjoi5bmz5ruR6K+K5pat5YaZ5YWl5a6a5L2N5Zmo44CBaG9yaXpvbnRhbF9kaWFnbm9zdGljcyDlkozot6/nur/ihaDmiqXlkYrpobblsYLvvJvmlrDlop7mtYvor5Xopobnm5bnm67moIfmsYLop6PjgIHmipXlvbHnuqbmnZ/jgIHlm57pgIDjgIHmianlrr3jgIHphY3nva7pgI/kvKDjgIFjeWNsZV9yZW1vdmVkIOWFvOWuueS4juaKpeWRiuS4gOiHtOaAp+OAgiIsInJlYXNvbiI6Iua7oei2syA5LjcuMSDor4rmlq3opoHmsYLlkozlj6/lpI3njrDpqozmlLbjgIIiLCJmaWxlcyI6W3sicGF0aCI6ImxheW91dC9Sb3V0ZTFWYWxpZGF0aW9uLnB5Ol9zeW5jX3Ntb290aGluZ19yZXBvcnRfZmllbGRzIiwia2luZCI6Im1vZGlmaWVkIiwiY29kZSI6Ilwic21vb3RoaW5nX3N0YXR1c1wiOiBzbW9vdGhpbmcuZ2V0KFwic21vb3RoaW5nX3N0YXR1c1wiLCBcInNraXBwZWRcIiksXG5cInNtb290aGluZ19pdGVyYXRpb25zXCI6IHNtb290aGluZy5nZXQoXCJzbW9vdGhpbmdfaXRlcmF0aW9uc1wiLCAwKSJ9LHsicGF0aCI6InRlc3Rfcm91dGUxX3Jlc3RyaWN0ZWRfc21vb3RoaW5nLnB5Iiwia2luZCI6ImFkZGVkIiwiY29kZSI6ImRlZiB0ZXN0X3Jlc3RyaWN0ZWRfc21vb3RoaW5nX21vdmVzX29ubHlfZHVtbXlfbm9kZXNfYW5kX2tlZXBzX2NvbnN0cmFpbnRzKCk6XG4gICAgLi4uIn1dfV0sInZlcmlmaWNhdGlvbiI6W3sibGFiZWwiOiJCdWlsZGVyIOiHquajgCIsInN0YXR1cyI6InBhc3NlZCIsImRldGFpbCI6InBpeGkgcnVuIGNvbXBpbGUg6YCa6L+H77ybdGVzdF9yb3V0ZTFfcmVzdHJpY3RlZF9zbW9vdGhpbmcucHkgOSBwYXNzZWTvvJvlhajph48gcGl4aSBydW4gdGVzdCAxMzggcGFzc2VkLCAyIHNraXBwZWQsIDMgd2FybmluZ3MifSx7ImxhYmVsIjoi54us56uL5a6h5p+lIiwic3RhdHVzIjoicGFzc2VkIiwiZGV0YWlsIjoiNCDova7ni6znq4vlrqHmn6XlkI4gMCBDcml0aWNhbCAvIDAgSW1wb3J0YW5077yb5bey5L+u5aSN5pyJ5pWI5bGC5a6944CB6YCQ5bGC5Zue6YCA5LiO6aKE566X44CB5Y6f5aeL5Zu+5bmF6K+K5pat44CBY3ljbGVfcmVtb3ZlZCDmgaLlpI3pobrluo/jgIHlj43lkJHot6/lvoTljLnphY3kuI7miqXlkYrlkIzmraXpl67popgifSx7ImxhYmVsIjoiUnVudGltZSDmo4Dmn6UiLCJzdGF0dXMiOiJwYXNzZWQiLCJkZXRhaWwiOiJjb21ldCBndWFyZCB2ZXJpZnkgLS1hcHBseSDlrp7pmYXmo4Dmn6XmiqXlkYrlhajpg6jpgJrov4flubbov5vlhaUgQXJjaGl2ZSDpmLbmrrUifSx7ImxhYmVsIjoi5b2S5qGj5Lqk5LuYIiwic3RhdHVzIjoibm90LXJ1biIsImRldGFpbCI6IuetieW+heW9k+WJjSBBcmNoaXZlIOWGs+WumuWQjuaJp+ihjCJ9XSwiZGlhZ3JhbXMiOlt7InR5cGUiOiJmbG93IiwidGl0bGUiOiLot6/nur/ihaDlj5fpmZDlubPmu5HmtYHnqIsiLCJub2RlcyI6W3siaWQiOiJhbGxvY2F0ZSIsImxhYmVsIjoi55uu5qCH5a695bqm5YiG6YWNIiwiZmlsZSI6InBvc2l0aW9uaW5nL0Zhc3RBbmRTaW1wbGVQb3NpdGlvbmluZy5weTphcHBseV9yZXN0cmljdGVkX3Ntb290aGluZyIsImtpbmQiOiJtb2RpZmllZCJ9LHsiaWQiOiJsZXgiLCJsYWJlbCI6IuivjeWFuOW6j+aoquWQkeS8mOWMliJ9LHsiaWQiOiJzbW9vdGgiLCJsYWJlbCI6IuWPl+mZkOiZmuaLn+iKgueCueW5s+a7kSIsImZpbGUiOiJwb3NpdGlvbmluZy9SZXN0cmljdGVkU21vb3RoaW5nLnB5Iiwia2luZCI6ImFkZGVkIn0seyJpZCI6InJlcG9ydCIsImxhYmVsIjoi6Lev5b6E5LiO5oql5ZGK5ZCM5q2lIiwiZmlsZSI6ImxheW91dC9Sb3V0ZTFWYWxpZGF0aW9uLnB5Ol9zeW5jX3Ntb290aGluZ19yZXBvcnRfZmllbGRzIiwia2luZCI6Im1vZGlmaWVkIn1dLCJlZGdlcyI6W3siZnJvbSI6ImFsbG9jYXRlIiwidG8iOiJsZXgifSx7ImZyb20iOiJsZXgiLCJ0byI6InNtb290aCJ9LHsiZnJvbSI6InNtb290aCIsInRvIjoicmVwb3J0In1dfV19</template></body></html>

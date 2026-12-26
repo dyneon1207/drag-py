@@ -16,6 +16,13 @@ from .LabelGeometry import (
     measure_text_cairo,
 )
 from .Positioning import Positioning
+from .RestrictedSmoothing import (
+    RestrictedSmoothingOptimizer,
+    SmoothingConfig,
+    SmoothingInfeasible,
+    project_layer_positions,
+    solve_chain_smoothing,
+)
 from .TargetEllipseSpacingOptimizer import (
     SpacingConfig,
     TargetEllipseSpacingOptimizer,

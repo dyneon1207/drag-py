@@ -255,16 +255,25 @@ def validate_route1_layout(
         getattr(positioning, "chain_target_diagnostics", {}) or {}
     )
     dummy_chain_curvature = 0.0
+    dummy_chain_max_curvature = 0.0
     dummy_chain_target_deviation = 0.0
+    dummy_chain_max_target_deviation = 0.0
     for info in chain_diagnostics.get("chains", []):
         chain = info.get("chain", [])
         xs = [nodes[u].pos.x for u in chain]
         for i in range(1, len(xs) - 1):
-            dummy_chain_curvature += abs(xs[i + 1] - 2 * xs[i] + xs[i - 1])
-        for dummy, target in (info.get("targets") or {}).items():
-            dummy_chain_target_deviation += abs(
-                nodes[dummy].pos.x - target
+            value = abs(xs[i + 1] - 2 * xs[i] + xs[i - 1])
+            dummy_chain_curvature += value
+            dummy_chain_max_curvature = max(
+                dummy_chain_max_curvature, value
             )
+        for dummy, target in (info.get("targets") or {}).items():
+            deviation = abs(nodes[dummy].pos.x - target)
+            dummy_chain_target_deviation += deviation
+            dummy_chain_max_target_deviation = max(
+                dummy_chain_max_target_deviation, deviation
+            )
+    smoothing = getattr(positioning, "smoothing_diagnostics", {}) or {}
     failure_stage = None
     failure_reason = None
     fallback_reason = None
@@ -372,6 +381,36 @@ def validate_route1_layout(
         "horizontal_adjustment_status": horizontal.get(
             "horizontal_adjustment_status"
         ),
+        "smoothing_status": smoothing.get("smoothing_status", "skipped"),
+        "smoothing_iterations": smoothing.get("smoothing_iterations", 0),
+        "max_curvature_before": (
+            dummy_chain_max_curvature
+            if smoothing.get("smoothing_status", "skipped") == "skipped"
+            else smoothing.get(
+                "max_curvature_before", dummy_chain_max_curvature
+            )
+        ),
+        "max_curvature_after": (
+            dummy_chain_max_curvature
+            if smoothing.get("smoothing_status", "skipped") == "skipped"
+            else smoothing.get(
+                "max_curvature_after", dummy_chain_max_curvature
+            )
+        ),
+        "max_target_deviation": (
+            dummy_chain_max_target_deviation
+            if smoothing.get("smoothing_status", "skipped") == "skipped"
+            else smoothing.get(
+                "max_target_deviation",
+                dummy_chain_max_target_deviation,
+            )
+        ),
+        "smoothing_fallback_reason": smoothing.get(
+            "smoothing_fallback_reason"
+        ),
+        "smoothing_original_canvas": smoothing.get("original_canvas"),
+        "smoothing_expanded_canvas": smoothing.get("expanded_canvas"),
+        "smoothing_diagnostics": smoothing,
         "section_pressure": list(section_pressure(h)),
         "boundary_paths": contour_paths,
         "boundary_candidates": contour_analysis["candidates"],

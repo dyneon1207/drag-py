@@ -1,0 +1,2207 @@
+# comet-execution: managed-run
+change_id: 5c1a4e87-bded-4231-97b0-4ea5222b6b9e
+workflow: full
+language: zh-CN
+phase: archive
+context_compression: off
+build_mode: autonomous
+build_pause: null
+subagent_dispatch: null
+tdd_mode: tdd
+review_mode: standard
+isolation: worktree
+verify_mode: null
+auto_transition: true
+base_ref: b91f7c4eb3bb09fcc8e8b8b655053d42c38d896b
+design_doc: docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/design.md
+plan: docs/superpowers/plans/2026-12-26-route1-restricted-smoothing.md
+verify_result: pass
+verify_failures: 0
+verification_report: docs/superpowers/reports/route1-restricted-smoothing-verify.md
+branch_status: pending
+created_at: 2026-12-25
+verified_at: 2026-12-25
+archive_confirmation: confirmed
+archived: true
+bound_branch: comet/route1-restricted-smoothing
+run_checkpoint:
+  schema: comet.workflow-run-checkpoint.v2
+  hash: 9bc61623646b6cb1f748f7d9c381284f9ac187de3dc2666ee0f2f7a1af74f42d
+  run:
+    protocolVersion: 1
+    schemaVersion: 1
+    runId: route1-restricted-smoothing
+    revision: 1
+    workflow:
+      id: comet-classic-full
+      version: "2"
+      hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+    definitionHashes:
+      '["comet-classic-full","2"]': 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+    initialStateHash: 7189d43971956e8b9df259872cfc396fbb26f5b77a90251264369d5b7cdfd95a
+    input:
+      change: route1-restricted-smoothing
+      changeDir: docs/openspec/changes/route1-restricted-smoothing
+      workspaceBaseline:
+        ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+    state:
+      archiveConfirmation: confirmed
+      archived: true
+      autoTransition: true
+      baseRef: b91f7c4eb3bb09fcc8e8b8b655053d42c38d896b
+      boundBranch: comet/route1-restricted-smoothing
+      branchStatus: pending
+      buildMode: autonomous
+      buildPause: null
+      checkEpoch: 6
+      classicMigration: null
+      classicProfile: null
+      contextCompression: off
+      createdAt: 2026-12-25
+      designDoc: docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/design.md
+      directOverride: false
+      handoffContext: docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/proposal.md
+      handoffHash: 5c42dec28ef1e45f2fc054240984064d5a4355132028578250b3dd1428defcb4
+      isolation: worktree
+      language: zh-CN
+      phase: archive
+      plan: docs/superpowers/plans/2026-12-26-route1-restricted-smoothing.md
+      reviewMode: standard
+      subagentDispatch: null
+      tddMode: tdd
+      verificationReport: docs/superpowers/reports/route1-restricted-smoothing-verify.md
+      verifiedAt: 2026-12-25
+      verifyFailures: 0
+      verifyMode: null
+      verifyResult: pass
+      workflow: full
+    status: running
+    sequence: 20
+    actions:
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-fc695358d83ae738b720dc9a154f91ff485e75cd6f69fe66e86f9ee596c108be
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-restricted-smoothing:1
+        input:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs: {}
+        inputHash: d5bb43073fb2bca0f6e375ca2900e17d6b9e9340f9df416790b98df17ac801ff
+        outcome:
+          actionId: route1-restricted-smoothing:1
+          attempt: 1
+          claimToken: portable-fc695358d83ae738b720dc9a154f91ff485e75cd6f69fe66e86f9ee596c108be
+          inputHash: d5bb43073fb2bca0f6e375ca2900e17d6b9e9340f9df416790b98df17ac801ff
+          outcomeId: bc91a187-8508-40b0-9469-fcf10d814f35
+          output:
+            event: open-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 9eb1e0903f11179caf607f0a82b9553472ca75619e57b09215e8a5055ec751a9
+            outcomeId: bc91a187-8508-40b0-9469-fcf10d814f35
+        reconciliations: []
+        ref: comet-open
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-restricted-smoothing
+        status: succeeded
+        stepId: full.open
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-open-revalidate
+          token: portable-ed96fea69d81707c726e04736e24a799145c1b935be3c9519f9657ed03a4304c
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-restricted-smoothing:4
+        input:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs: {}
+        inputHash: 5ec9d83a3d39be804580c0e3b39c48aaa41d4f88bbedf0dc7d67edfc5156d37a
+        outcome:
+          actionId: route1-restricted-smoothing:4
+          attempt: 1
+          claimToken: portable-ed96fea69d81707c726e04736e24a799145c1b935be3c9519f9657ed03a4304c
+          inputHash: 5ec9d83a3d39be804580c0e3b39c48aaa41d4f88bbedf0dc7d67edfc5156d37a
+          outcomeId: route1-restricted-smoothing:4:1:executor-result
+          output:
+            contentHash: 5ec9d83a3d39be804580c0e3b39c48aaa41d4f88bbedf0dc7d67edfc5156d37a
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 013c791e0a588ecaadb6551863a55fb5f9e5a2609fbaf7e9844aa8221ba0a468
+            outcomeId: route1-restricted-smoothing:4:1:executor-result
+        reconciliations: []
+        ref: classic-open-revalidate
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-restricted-smoothing
+        status: succeeded
+        stepId: full.open.revalidate
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-e07b4ac025a42afb195dea9c9806984beb361ea7a84de36be3b943795fb2bfb5
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-restricted-smoothing:5
+        input:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs: {}
+        inputHash: 5c42dec28ef1e45f2fc054240984064d5a4355132028578250b3dd1428defcb4
+        outcome:
+          actionId: route1-restricted-smoothing:5
+          attempt: 1
+          claimToken: portable-e07b4ac025a42afb195dea9c9806984beb361ea7a84de36be3b943795fb2bfb5
+          inputHash: 5c42dec28ef1e45f2fc054240984064d5a4355132028578250b3dd1428defcb4
+          outcomeId: 43cb55cc-4daa-4d2d-a731-c089556ee5c2
+          output:
+            handoffContext: docs/openspec/changes/route1-restricted-smoothing/proposal.md
+            handoffHash: 5c42dec28ef1e45f2fc054240984064d5a4355132028578250b3dd1428defcb4
+            proposal: 采用独立 positioning/RestrictedSmoothing.py，在路线Ⅰ现有 lexicographic_optimize
+              后执行受限平滑：复用 compute_chain_targets 的内部线性/边界圆弧目标，逐边最小化 w1 目标偏差平方 + w2
+              二阶差分平方 + w3 位移平方（默认 1/1/1，纯 Python
+              求解），再做固定真实节点的层内保序投影，硬约束按不穿越节点/标签、保持层内顺序、最小横向间距、画布范围处理；最多 20
+              轮，不可行时整条边回退并记录原因；必要时按全局约束一次性横向扩宽，固定图幅不扩宽，自适应/宽高比受 max_width_scale
+              约束并保留原始与扩展后画布；透传
+              smoothing_status、smoothing_iterations、max_curvature_before/after、max_target_deviation、smoothing_fallback_reason
+              及画布信息。方案比较见
+              brainstorm-summary.md：不采用堆在主定位器内或仅逐边裁剪。风险：固定真实节点导致回退、穿透检查触发回退、扩宽掩盖原始图幅冲突，均有回退、原始/扩展记录和固定图幅限制缓解。Spec
+              Patch：无，复用 Open 已确认的 delta spec。
+            requirementsEvidence:
+              ref: docs/openspec/changes/route1-restricted-smoothing
+            sourceEvidence:
+              ref: docs/openspec/changes/route1-restricted-smoothing
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 0dd664a8454004696441932f2e3fc3aa1f3036a0303056d992cf7b8940d828c5
+            outcomeId: 43cb55cc-4daa-4d2d-a731-c089556ee5c2
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-restricted-smoothing
+        status: succeeded
+        stepId: full.design.handoff
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-2664916cc7cd712a840381f8e45af4577ca305fa84c1837039144b1437bdb860
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-restricted-smoothing:7
+        input:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs: {}
+        inputHash: f7580b776cf87bc879e1eaecd9a328a43410d5f97d8bac5dc4d81cebc92461f6
+        outcome:
+          actionId: route1-restricted-smoothing:7
+          attempt: 1
+          claimToken: portable-2664916cc7cd712a840381f8e45af4577ca305fa84c1837039144b1437bdb860
+          inputHash: f7580b776cf87bc879e1eaecd9a328a43410d5f97d8bac5dc4d81cebc92461f6
+          outcomeId: ab252ef1-6088-4338-b099-b0452dbe906c
+          output:
+            designDoc: docs/openspec/changes/route1-restricted-smoothing/design.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 9852f24c0391cfde93271948562905cf8177565593dfa1e35a3ed3a13e83efb9
+            outcomeId: ab252ef1-6088-4338-b099-b0452dbe906c
+        reconciliations: []
+        ref: comet-design
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-restricted-smoothing
+        status: succeeded
+        stepId: full.design.document
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-12791e49104e5b5ea9fe8f8ac60ba209d9e5a9f0dac5a622b0e8a03a45661e30
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-restricted-smoothing:9
+        input:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs: {}
+        inputHash: 68cad556ad16b0f699dba64bf5e27635af45356eed1031de0e778ab6fade0333
+        outcome:
+          actionId: route1-restricted-smoothing:9
+          attempt: 1
+          claimToken: portable-12791e49104e5b5ea9fe8f8ac60ba209d9e5a9f0dac5a622b0e8a03a45661e30
+          inputHash: 68cad556ad16b0f699dba64bf5e27635af45356eed1031de0e778ab6fade0333
+          outcomeId: 8277d966-de4e-40f1-a997-706b711368de
+          output:
+            boundBranch: comet/route1-restricted-smoothing
+            buildMode: autonomous
+            directOverride: false
+            isolation: worktree
+            reviewMode: standard
+            subagentDispatch: null
+            tddMode: tdd
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: b77c1cdc4163cdd35a79430e65eaf422c8dddd87838e0dda42fc488beee70079
+            outcomeId: 8277d966-de4e-40f1-a997-706b711368de
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-restricted-smoothing
+        status: succeeded
+        stepId: full.build.configure
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-55e99704dfe4a27b62c7c78c2c4e9cb390cfc63927af45f3e0cf29dfd2fd106a
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-restricted-smoothing:11
+        input:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs: {}
+        inputHash: 1fb5391667a39fbf926baa9f65123b07b4f75dc91b43fbf6910b5ee0b2c53785
+        outcome:
+          actionId: route1-restricted-smoothing:11
+          attempt: 1
+          claimToken: portable-55e99704dfe4a27b62c7c78c2c4e9cb390cfc63927af45f3e0cf29dfd2fd106a
+          inputHash: 1fb5391667a39fbf926baa9f65123b07b4f75dc91b43fbf6910b5ee0b2c53785
+          outcomeId: 355387fd-90c1-420c-8971-66f9851032be
+          output:
+            designEvidence:
+              contentHash: f7580b776cf87bc879e1eaecd9a328a43410d5f97d8bac5dc4d81cebc92461f6
+              ref: docs/openspec/changes/route1-restricted-smoothing/design.md
+            plan: docs/superpowers/plans/2026-12-26-route1-restricted-smoothing.md
+            planEvidence:
+              contentHash: 1fb5391667a39fbf926baa9f65123b07b4f75dc91b43fbf6910b5ee0b2c53785
+              ref: docs/superpowers/plans/2026-12-26-route1-restricted-smoothing.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: c26a5c8475ef733b054e21cdfd3fe53fb43fa1edc0e624876bed5ff123987f2b
+            outcomeId: 355387fd-90c1-420c-8971-66f9851032be
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-restricted-smoothing
+        status: succeeded
+        stepId: full.build.plan
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          sessionId: ses_d51fef980ffe3d0GVZmW4ogIfr
+          token: portable-228cde39af507e42a3d21e5b9bb20983eef59833ae89d1c41de3796894ae181e
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-restricted-smoothing:13
+        input:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs: {}
+        inputHash: 646d8528e5b371c776016998f765d79bfe3e9494d2c16689eaa092f1ff279f71
+        outcome:
+          actionId: route1-restricted-smoothing:13
+          attempt: 1
+          claimToken: portable-228cde39af507e42a3d21e5b9bb20983eef59833ae89d1c41de3796894ae181e
+          inputHash: 646d8528e5b371c776016998f765d79bfe3e9494d2c16689eaa092f1ff279f71
+          outcomeId: 8cdbecb8-faa6-41bf-a2cd-ca9727676517
+          output:
+            checks:
+              - name: pixi run compile
+                note: python -m compileall -q .; exit 0
+                result: passed
+              - name: pixi run python -m pytest test_route1_restricted_smoothing.py -q
+                note: 9 passed, 3 warnings
+                result: passed
+              - name: pixi run test
+                note: 138 passed, 2 skipped, 3 warnings
+                result: passed
+            event: build-complete
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: aa306240b76a91b4700dc38263c919db20b20c960d98af7e048a6fb47568afb1
+            outcomeId: 8cdbecb8-faa6-41bf-a2cd-ca9727676517
+        reconciliations: []
+        ref: comet-build
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-restricted-smoothing
+        status: succeeded
+        stepId: full.build.execute
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-guard
+          token: portable-deb3258f43cd8f2260851e12cb266558f020d9f9e095bfb6dd5eda84e3e660e0
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-restricted-smoothing:14
+        input:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs: {}
+        inputHash: e276ab303f9ed02a6e5183af9518b01902f6f3a657f992ec4afa6dc29bd2e614
+        outcome:
+          actionId: route1-restricted-smoothing:14
+          attempt: 1
+          claimToken: portable-deb3258f43cd8f2260851e12cb266558f020d9f9e095bfb6dd5eda84e3e660e0
+          inputHash: e276ab303f9ed02a6e5183af9518b01902f6f3a657f992ec4afa6dc29bd2e614
+          outcomeId: 8b584283-4d50-44a0-83d0-e4c27c55a7ad
+          output:
+            checks:
+              - name: pixi run compile (route1-restricted-smoothing worktree)
+                note: python -m compileall -q .; exit 0
+                result: passed
+              - name: pixi run python -m pytest test_route1_restricted_smoothing.py -q
+                note: 9 passed, 3 warnings
+                result: passed
+              - name: pixi run test (route1-restricted-smoothing worktree)
+                note: 138 passed, 2 skipped, 3 warnings
+                result: passed
+              - name: 独立最终集成审查
+                note: 4 轮独立审查后 0 Critical / 0 Important；修复项已复验，测试通过
+                result: passed
+            event: verification-ready
+            verificationReport: docs/superpowers/reports/route1-restricted-smoothing-verify.md
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: d0633eac2d0473b0cc462b9144a8c443babe2c88c8fa42be46f3ecae711f784c
+            outcomeId: 8b584283-4d50-44a0-83d0-e4c27c55a7ad
+        reconciliations: []
+        ref: comet-verify
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-restricted-smoothing
+        status: succeeded
+        stepId: full.verify.run
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-state
+          token: portable-783a9f9ac02cc90c158f43531629d6146a4356069480e1cf9043c4b73de238d6
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-restricted-smoothing:16
+        input:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs: {}
+        inputHash: 15ad015b84f13b03f8bccaed35893b675da8266af9d6c5fcbbd5cecd42035aa9
+        outcome:
+          actionId: route1-restricted-smoothing:16
+          attempt: 1
+          claimToken: portable-783a9f9ac02cc90c158f43531629d6146a4356069480e1cf9043c4b73de238d6
+          inputHash: 15ad015b84f13b03f8bccaed35893b675da8266af9d6c5fcbbd5cecd42035aa9
+          outcomeId: d7396f82-e87c-4355-8c23-41ba567cad4d
+          output:
+            summary: 完成路线Ⅰ研究方案 9.7.1 受限平滑优化模型：新增
+              positioning/RestrictedSmoothing.py，在横向优化后仅调整虚拟节点横坐标，实现目标/曲率/位移加权求解、固定真实节点层内投影、20轮预算、逐层受影响边回退、横向扩宽上限与完整平滑诊断；接入
+              FastAndSimplePositioning、ShapeAwareLayeringOptions、SugiyamaLayout、Route1Validation，并处理后置宽度缩放重平滑与报告同步。验证通过：pixi
+              run compile、test_route1_restricted_smoothing.py 9 passed、pixi run
+              test 138 passed/2 skipped、独立审查0 Critical/Important。归档将把 OpenSpec
+              delta 应用到 route1-strict-layout，归档 change 目录并保留
+              walkthrough.html，计划与验证报告随仓库文件保存。
+            targetBranch: comet/route1-restricted-smoothing
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 4d7b4b08ca07f6823a5b1c323e924b744f903b709d88e92e5a194d2528d20513
+            outcomeId: d7396f82-e87c-4355-8c23-41ba567cad4d
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-restricted-smoothing
+        status: succeeded
+        stepId: full.archive.prepare
+        type: invoke_skill
+      - attempt: 1
+        claim:
+          executorId: comet-classic-archive-preflight
+          token: portable-115501024dca5b5f2b677cc964dc973ec82b7cc4f9772df7047bcc1a68ea1b3a
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-restricted-smoothing:18
+        input:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs: {}
+        inputHash: 9661929e755fea3f446e86c2b2328a942be7f22d35a81a0eab5fa8421f373eca
+        outcome:
+          actionId: route1-restricted-smoothing:18
+          attempt: 1
+          claimToken: portable-115501024dca5b5f2b677cc964dc973ec82b7cc4f9772df7047bcc1a68ea1b3a
+          inputHash: 9661929e755fea3f446e86c2b2328a942be7f22d35a81a0eab5fa8421f373eca
+          outcomeId: 6c13b74f-eb25-496d-afb3-92faddf0dbf9
+          output:
+            baseCommit: b91f7c4eb3bb09fcc8e8b8b655053d42c38d896b
+            deliveryAction: local
+            deliveryPaths:
+              - layering/ShapeAwareLayering.py
+              - layout/Route1Validation.py
+              - layout/SugiyamaLayout.py
+              - positioning/FastAndSimplePositioning.py
+              - positioning/RestrictedSmoothing.py
+              - positioning/__init__.py
+              - test_route1_restricted_smoothing.py
+            targetBranch: comet/route1-restricted-smoothing
+            verifiedBranch: comet/route1-restricted-smoothing
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 2575b36bcf55df9d005a8c8bd79a6512fec0df4405d504c27db30b7a76b8bb74
+            outcomeId: 6c13b74f-eb25-496d-afb3-92faddf0dbf9
+        reconciliations: []
+        ref: classic-archive-preflight
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-restricted-smoothing
+        status: succeeded
+        stepId: full.archive.preflight
+        type: call_tool
+      - attempt: 1
+        claim:
+          executorId: comet-classic-archive
+          token: portable-b4a4171ace9a77da310c621f934cc68866ea8b48ffe608beab5a90d85b009e83
+        executionOrigin:
+          workflow:
+            hash: 7ce8fdaf0677ac46e6ccb70901eeb1f45a032d4eac90d4af3ffd9a5d906f5bbe
+            id: comet-classic-full
+            version: "2"
+        id: route1-restricted-smoothing:19
+        input:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs: {}
+        inputHash: 7415745a3a02dac9a3d61c0f8b5c125ecfc61b6069f5017357fe7d76e18462fb
+        outcome:
+          actionId: route1-restricted-smoothing:19
+          artifacts: []
+          attempt: 1
+          claimToken: portable-b4a4171ace9a77da310c621f934cc68866ea8b48ffe608beab5a90d85b009e83
+          inputHash: 7415745a3a02dac9a3d61c0f8b5c125ecfc61b6069f5017357fe7d76e18462fb
+          outcomeId: 29ead262-877c-476b-ab3f-02064548c727
+          output:
+            archiveDirectory: docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing
+          status: succeeded
+        protocolVersion: 1
+        receipts:
+          - hash: 5a3726023faa727f65e64a7499f7668801e1417cd37fb427eab05961379a43e2
+            outcomeId: 29ead262-877c-476b-ab3f-02064548c727
+        reconciliations: []
+        ref: classic-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-restricted-smoothing
+        status: succeeded
+        stepId: full.archive.execute
+        type: call_tool
+      - attempt: 1
+        id: route1-restricted-smoothing:20
+        input:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs: {}
+        inputHash: bbab3a829d39c1f284cb2ed6d5a739d2fb85c8f686a234e9896e6929445d4ea0
+        protocolVersion: 1
+        receipts: []
+        reconciliations: []
+        ref: comet-archive
+        requiredCapabilities: []
+        retry: manual
+        runId: route1-restricted-smoothing
+        status: pending
+        stepId: full.archive.deliver
+        type: invoke_skill
+    actionContexts:
+      route1-restricted-smoothing:1:
+        results: {}
+        sequence: 1
+      route1-restricted-smoothing:11:
+        results: {}
+        sequence: 11
+      route1-restricted-smoothing:13:
+        results: {}
+        sequence: 13
+      route1-restricted-smoothing:14:
+        results: {}
+        sequence: 14
+      route1-restricted-smoothing:16:
+        results: {}
+        sequence: 16
+      route1-restricted-smoothing:18:
+        results: {}
+        sequence: 18
+      route1-restricted-smoothing:19:
+        results: {}
+        sequence: 19
+      route1-restricted-smoothing:20:
+        results: {}
+        sequence: 20
+      route1-restricted-smoothing:4:
+        results: {}
+        sequence: 4
+      route1-restricted-smoothing:5:
+        results: {}
+        sequence: 5
+      route1-restricted-smoothing:7:
+        results: {}
+        sequence: 7
+      route1-restricted-smoothing:9:
+        results: {}
+        sequence: 9
+    waits:
+      - id: route1-restricted-smoothing:3
+        stepId: full.open.confirm
+        sequence: 3
+        status: resolved
+        proposal:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.evidence:
+              contentHash: d5bb43073fb2bca0f6e375ca2900e17d6b9e9340f9df416790b98df17ac801ff
+              ref: docs/openspec/changes/route1-restricted-smoothing
+        proposalHash: eadc5d512f2db1dae453746bbf35c095c470a13267088e7c8abe2c75c7f75a9a
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: classic-open-d5bb43073fb2bca0f6e375ca2900e17d6b9e9340f9df416790b98df17ac801ff
+          choice: approved
+          proposalHash: eadc5d512f2db1dae453746bbf35c095c470a13267088e7c8abe2c75c7f75a9a
+      - id: route1-restricted-smoothing:6
+        stepId: full.design.confirm
+        sequence: 6
+        status: resolved
+        proposal:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs:
+            full.design.handoff:
+              handoffContext: docs/openspec/changes/route1-restricted-smoothing/proposal.md
+              handoffHash: 5c42dec28ef1e45f2fc054240984064d5a4355132028578250b3dd1428defcb4
+              proposal: 采用独立 positioning/RestrictedSmoothing.py，在路线Ⅰ现有 lexicographic_optimize
+                后执行受限平滑：复用 compute_chain_targets 的内部线性/边界圆弧目标，逐边最小化 w1 目标偏差平方 +
+                w2 二阶差分平方 + w3 位移平方（默认 1/1/1，纯 Python
+                求解），再做固定真实节点的层内保序投影，硬约束按不穿越节点/标签、保持层内顺序、最小横向间距、画布范围处理；最多 20
+                轮，不可行时整条边回退并记录原因；必要时按全局约束一次性横向扩宽，固定图幅不扩宽，自适应/宽高比受
+                max_width_scale 约束并保留原始与扩展后画布；透传
+                smoothing_status、smoothing_iterations、max_curvature_before/after、max_target_deviation、smoothing_fallback_reason
+                及画布信息。方案比较见
+                brainstorm-summary.md：不采用堆在主定位器内或仅逐边裁剪。风险：固定真实节点导致回退、穿透检查触发回退、扩宽掩盖原始图幅冲突，均有回退、原始/扩展记录和固定图幅限制缓解。Spec
+                Patch：无，复用 Open 已确认的 delta spec。
+              requirementsEvidence:
+                ref: docs/openspec/changes/route1-restricted-smoothing
+              sourceEvidence:
+                ref: docs/openspec/changes/route1-restricted-smoothing
+        proposalHash: 794c2a40fa7b6eabedd24fda448b79e84b2a2cd80fb28ba79ad2fb1cbf0d6a76
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: classic-design-794c2a40fa7b6eabedd24fda448b79e84b2a2cd80fb28ba79ad2fb1cbf0d6a76-approved
+          choice: approved
+          proposalHash: 794c2a40fa7b6eabedd24fda448b79e84b2a2cd80fb28ba79ad2fb1cbf0d6a76
+      - id: route1-restricted-smoothing:10
+        stepId: full.build.confirm
+        sequence: 10
+        status: resolved
+        proposal:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs:
+            full.build.configure:
+              boundBranch: comet/route1-restricted-smoothing
+              buildMode: autonomous
+              directOverride: false
+              isolation: worktree
+              reviewMode: standard
+              subagentDispatch: null
+              tddMode: tdd
+        proposalHash: 74e63d9ea1477908b26d368e886279ba8f808c6bba8c0cb2ef6d73c7fce25670
+        choices:
+          - approved
+          - rejected
+        results: {}
+        decision:
+          id: classic-build-74e63d9ea1477908b26d368e886279ba8f808c6bba8c0cb2ef6d73c7fce25670-approved
+          choice: approved
+          proposalHash: 74e63d9ea1477908b26d368e886279ba8f808c6bba8c0cb2ef6d73c7fce25670
+      - id: route1-restricted-smoothing:17
+        stepId: full.archive.confirm
+        sequence: 17
+        status: resolved
+        proposal:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs:
+            full.archive.prepare:
+              summary: 完成路线Ⅰ研究方案 9.7.1 受限平滑优化模型：新增
+                positioning/RestrictedSmoothing.py，在横向优化后仅调整虚拟节点横坐标，实现目标/曲率/位移加权求解、固定真实节点层内投影、20轮预算、逐层受影响边回退、横向扩宽上限与完整平滑诊断；接入
+                FastAndSimplePositioning、ShapeAwareLayeringOptions、SugiyamaLayout、Route1Validation，并处理后置宽度缩放重平滑与报告同步。验证通过：pixi
+                run compile、test_route1_restricted_smoothing.py 9 passed、pixi
+                run test 138 passed/2 skipped、独立审查0 Critical/Important。归档将把
+                OpenSpec delta 应用到 route1-strict-layout，归档 change 目录并保留
+                walkthrough.html，计划与验证报告随仓库文件保存。
+              targetBranch: comet/route1-restricted-smoothing
+        proposalHash: e8fe9e62935deec1524e484983437a8f0069bc8c26650ec1206db11d6539843a
+        choices:
+          - local
+          - push
+          - pr
+          - reverify
+          - later
+        results: {}
+        decision:
+          id: classic-archive-e8fe9e62935deec1524e484983437a8f0069bc8c26650ec1206db11d6539843a-local
+          choice: local
+          proposalHash: e8fe9e62935deec1524e484983437a8f0069bc8c26650ec1206db11d6539843a
+    evidenceWaits:
+      - id: route1-restricted-smoothing:2
+        stepId: full.open.evidence
+        sequence: 2
+        kind: classic-open-artifacts
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/openspec/changes/route1-restricted-smoothing
+          contentHash: d5bb43073fb2bca0f6e375ca2900e17d6b9e9340f9df416790b98df17ac801ff
+          submissionId: aef823ef-a2fd-4344-ac4e-73721d7748f2
+      - id: route1-restricted-smoothing:8
+        stepId: full.design.evidence
+        sequence: 8
+        kind: classic-design-document
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/openspec/changes/route1-restricted-smoothing/design.md
+          contentHash: f7580b776cf87bc879e1eaecd9a328a43410d5f97d8bac5dc4d81cebc92461f6
+          submissionId: db486a57-aac9-4685-8251-1d116d4f6358
+      - id: route1-restricted-smoothing:12
+        stepId: full.build.plan.evidence
+        sequence: 12
+        kind: classic-build-plan
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/plans/2026-12-26-route1-restricted-smoothing.md
+          contentHash: 1fb5391667a39fbf926baa9f65123b07b4f75dc91b43fbf6910b5ee0b2c53785
+          submissionId: bb0f1479-ba22-48a4-9ad9-78b559c1e15d
+      - id: route1-restricted-smoothing:15
+        stepId: full.verify.report.evidence
+        sequence: 15
+        kind: classic-verification-report
+        status: resolved
+        results: {}
+        receipt:
+          ref: docs/superpowers/reports/route1-restricted-smoothing-verify.md
+          contentHash: e276ab303f9ed02a6e5183af9518b01902f6f3a657f992ec4afa6dc29bd2e614
+          submissionId: 06830461-19a3-4114-8961-11cfc77fbc0e
+    ready: []
+    joins: {}
+    outputs: {}
+    children: []
+    lineage: []
+  sourceRevision: 31
+  sourceHash: 2ca73e591907a8f86309c5f0333891be86a236ed1be119108c53636e4eb5680a
+  pool:
+    version: 3
+    values:
+      - event: open-complete
+      - choice: approved
+        proposal:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs:
+            full.open:
+              event: open-complete
+            full.open.evidence:
+              contentHash: d5bb43073fb2bca0f6e375ca2900e17d6b9e9340f9df416790b98df17ac801ff
+              ref: docs/openspec/changes/route1-restricted-smoothing
+      - contentHash: d5bb43073fb2bca0f6e375ca2900e17d6b9e9340f9df416790b98df17ac801ff
+        ref: docs/openspec/changes/route1-restricted-smoothing
+      - contentHash: 5ec9d83a3d39be804580c0e3b39c48aaa41d4f88bbedf0dc7d67edfc5156d37a
+      - choice: approved
+        proposal:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs:
+            full.design.handoff:
+              handoffContext: docs/openspec/changes/route1-restricted-smoothing/proposal.md
+              handoffHash: 5c42dec28ef1e45f2fc054240984064d5a4355132028578250b3dd1428defcb4
+              proposal: 采用独立 positioning/RestrictedSmoothing.py，在路线Ⅰ现有 lexicographic_optimize
+                后执行受限平滑：复用 compute_chain_targets 的内部线性/边界圆弧目标，逐边最小化 w1 目标偏差平方 +
+                w2 二阶差分平方 + w3 位移平方（默认 1/1/1，纯 Python
+                求解），再做固定真实节点的层内保序投影，硬约束按不穿越节点/标签、保持层内顺序、最小横向间距、画布范围处理；最多 20
+                轮，不可行时整条边回退并记录原因；必要时按全局约束一次性横向扩宽，固定图幅不扩宽，自适应/宽高比受
+                max_width_scale 约束并保留原始与扩展后画布；透传
+                smoothing_status、smoothing_iterations、max_curvature_before/after、max_target_deviation、smoothing_fallback_reason
+                及画布信息。方案比较见
+                brainstorm-summary.md：不采用堆在主定位器内或仅逐边裁剪。风险：固定真实节点导致回退、穿透检查触发回退、扩宽掩盖原始图幅冲突，均有回退、原始/扩展记录和固定图幅限制缓解。Spec
+                Patch：无，复用 Open 已确认的 delta spec。
+              requirementsEvidence:
+                ref: docs/openspec/changes/route1-restricted-smoothing
+              sourceEvidence:
+                ref: docs/openspec/changes/route1-restricted-smoothing
+      - handoffContext: docs/openspec/changes/route1-restricted-smoothing/proposal.md
+        handoffHash: 5c42dec28ef1e45f2fc054240984064d5a4355132028578250b3dd1428defcb4
+        proposal: 采用独立 positioning/RestrictedSmoothing.py，在路线Ⅰ现有 lexicographic_optimize
+          后执行受限平滑：复用 compute_chain_targets 的内部线性/边界圆弧目标，逐边最小化 w1 目标偏差平方 + w2
+          二阶差分平方 + w3 位移平方（默认 1/1/1，纯 Python
+          求解），再做固定真实节点的层内保序投影，硬约束按不穿越节点/标签、保持层内顺序、最小横向间距、画布范围处理；最多 20
+          轮，不可行时整条边回退并记录原因；必要时按全局约束一次性横向扩宽，固定图幅不扩宽，自适应/宽高比受 max_width_scale
+          约束并保留原始与扩展后画布；透传
+          smoothing_status、smoothing_iterations、max_curvature_before/after、max_target_deviation、smoothing_fallback_reason
+          及画布信息。方案比较见
+          brainstorm-summary.md：不采用堆在主定位器内或仅逐边裁剪。风险：固定真实节点导致回退、穿透检查触发回退、扩宽掩盖原始图幅冲突，均有回退、原始/扩展记录和固定图幅限制缓解。Spec
+          Patch：无，复用 Open 已确认的 delta spec。
+        requirementsEvidence:
+          ref: docs/openspec/changes/route1-restricted-smoothing
+        sourceEvidence:
+          ref: docs/openspec/changes/route1-restricted-smoothing
+      - designDoc: docs/openspec/changes/route1-restricted-smoothing/design.md
+      - contentHash: f7580b776cf87bc879e1eaecd9a328a43410d5f97d8bac5dc4d81cebc92461f6
+        ref: docs/openspec/changes/route1-restricted-smoothing/design.md
+      - boundBranch: comet/route1-restricted-smoothing
+        buildMode: autonomous
+        directOverride: false
+        isolation: worktree
+        reviewMode: standard
+        subagentDispatch: null
+        tddMode: tdd
+      - choice: approved
+        proposal:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs:
+            full.build.configure:
+              boundBranch: comet/route1-restricted-smoothing
+              buildMode: autonomous
+              directOverride: false
+              isolation: worktree
+              reviewMode: standard
+              subagentDispatch: null
+              tddMode: tdd
+      - designEvidence:
+          contentHash: f7580b776cf87bc879e1eaecd9a328a43410d5f97d8bac5dc4d81cebc92461f6
+          ref: docs/openspec/changes/route1-restricted-smoothing/design.md
+        plan: docs/superpowers/plans/2026-12-26-route1-restricted-smoothing.md
+        planEvidence:
+          contentHash: 1fb5391667a39fbf926baa9f65123b07b4f75dc91b43fbf6910b5ee0b2c53785
+          ref: docs/superpowers/plans/2026-12-26-route1-restricted-smoothing.md
+      - contentHash: 1fb5391667a39fbf926baa9f65123b07b4f75dc91b43fbf6910b5ee0b2c53785
+        ref: docs/superpowers/plans/2026-12-26-route1-restricted-smoothing.md
+      - checks:
+          - name: pixi run compile
+            note: python -m compileall -q .; exit 0
+            result: passed
+          - name: pixi run python -m pytest test_route1_restricted_smoothing.py -q
+            note: 9 passed, 3 warnings
+            result: passed
+          - name: pixi run test
+            note: 138 passed, 2 skipped, 3 warnings
+            result: passed
+        event: build-complete
+      - contentHash: e276ab303f9ed02a6e5183af9518b01902f6f3a657f992ec4afa6dc29bd2e614
+        ref: docs/superpowers/reports/route1-restricted-smoothing-verify.md
+      - checks:
+          - name: pixi run compile (route1-restricted-smoothing worktree)
+            note: python -m compileall -q .; exit 0
+            result: passed
+          - name: pixi run python -m pytest test_route1_restricted_smoothing.py -q
+            note: 9 passed, 3 warnings
+            result: passed
+          - name: pixi run test (route1-restricted-smoothing worktree)
+            note: 138 passed, 2 skipped, 3 warnings
+            result: passed
+          - name: 独立最终集成审查
+            note: 4 轮独立审查后 0 Critical / 0 Important；修复项已复验，测试通过
+            result: passed
+        event: verification-ready
+        verificationReport: docs/superpowers/reports/route1-restricted-smoothing-verify.md
+      - choice: local
+        proposal:
+          input:
+            change: route1-restricted-smoothing
+            changeDir: docs/openspec/changes/route1-restricted-smoothing
+            workspaceBaseline:
+              ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+          outputs:
+            full.archive.prepare:
+              summary: 完成路线Ⅰ研究方案 9.7.1 受限平滑优化模型：新增
+                positioning/RestrictedSmoothing.py，在横向优化后仅调整虚拟节点横坐标，实现目标/曲率/位移加权求解、固定真实节点层内投影、20轮预算、逐层受影响边回退、横向扩宽上限与完整平滑诊断；接入
+                FastAndSimplePositioning、ShapeAwareLayeringOptions、SugiyamaLayout、Route1Validation，并处理后置宽度缩放重平滑与报告同步。验证通过：pixi
+                run compile、test_route1_restricted_smoothing.py 9 passed、pixi
+                run test 138 passed/2 skipped、独立审查0 Critical/Important。归档将把
+                OpenSpec delta 应用到 route1-strict-layout，归档 change 目录并保留
+                walkthrough.html，计划与验证报告随仓库文件保存。
+              targetBranch: comet/route1-restricted-smoothing
+      - summary: 完成路线Ⅰ研究方案 9.7.1 受限平滑优化模型：新增
+          positioning/RestrictedSmoothing.py，在横向优化后仅调整虚拟节点横坐标，实现目标/曲率/位移加权求解、固定真实节点层内投影、20轮预算、逐层受影响边回退、横向扩宽上限与完整平滑诊断；接入
+          FastAndSimplePositioning、ShapeAwareLayeringOptions、SugiyamaLayout、Route1Validation，并处理后置宽度缩放重平滑与报告同步。验证通过：pixi
+          run compile、test_route1_restricted_smoothing.py 9 passed、pixi run test
+          138 passed/2 skipped、独立审查0 Critical/Important。归档将把 OpenSpec delta 应用到
+          route1-strict-layout，归档 change 目录并保留 walkthrough.html，计划与验证报告随仓库文件保存。
+        targetBranch: comet/route1-restricted-smoothing
+      - baseCommit: b91f7c4eb3bb09fcc8e8b8b655053d42c38d896b
+        deliveryAction: local
+        deliveryPaths:
+          - layering/ShapeAwareLayering.py
+          - layout/Route1Validation.py
+          - layout/SugiyamaLayout.py
+          - positioning/FastAndSimplePositioning.py
+          - positioning/RestrictedSmoothing.py
+          - positioning/__init__.py
+          - test_route1_restricted_smoothing.py
+        targetBranch: comet/route1-restricted-smoothing
+        verifiedBranch: comet/route1-restricted-smoothing
+      - archiveDirectory: docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing
+      - sequence: 9
+        value:
+          boundBranch: comet/route1-restricted-smoothing
+          buildMode: autonomous
+          directOverride: false
+          isolation: worktree
+          reviewMode: standard
+          subagentDispatch: null
+          tddMode: tdd
+      - sequence: 10
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: route1-restricted-smoothing
+              changeDir: docs/openspec/changes/route1-restricted-smoothing
+              workspaceBaseline:
+                ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+            outputs:
+              full.build.configure:
+                boundBranch: comet/route1-restricted-smoothing
+                buildMode: autonomous
+                directOverride: false
+                isolation: worktree
+                reviewMode: standard
+                subagentDispatch: null
+                tddMode: tdd
+      - sequence: 6
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: route1-restricted-smoothing
+              changeDir: docs/openspec/changes/route1-restricted-smoothing
+              workspaceBaseline:
+                ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+            outputs:
+              full.design.handoff:
+                handoffContext: docs/openspec/changes/route1-restricted-smoothing/proposal.md
+                handoffHash: 5c42dec28ef1e45f2fc054240984064d5a4355132028578250b3dd1428defcb4
+                proposal: 采用独立 positioning/RestrictedSmoothing.py，在路线Ⅰ现有 lexicographic_optimize
+                  后执行受限平滑：复用 compute_chain_targets 的内部线性/边界圆弧目标，逐边最小化 w1 目标偏差平方
+                  + w2 二阶差分平方 + w3 位移平方（默认 1/1/1，纯 Python
+                  求解），再做固定真实节点的层内保序投影，硬约束按不穿越节点/标签、保持层内顺序、最小横向间距、画布范围处理；最多 20
+                  轮，不可行时整条边回退并记录原因；必要时按全局约束一次性横向扩宽，固定图幅不扩宽，自适应/宽高比受
+                  max_width_scale 约束并保留原始与扩展后画布；透传
+                  smoothing_status、smoothing_iterations、max_curvature_before/after、max_target_deviation、smoothing_fallback_reason
+                  及画布信息。方案比较见
+                  brainstorm-summary.md：不采用堆在主定位器内或仅逐边裁剪。风险：固定真实节点导致回退、穿透检查触发回退、扩宽掩盖原始图幅冲突，均有回退、原始/扩展记录和固定图幅限制缓解。Spec
+                  Patch：无，复用 Open 已确认的 delta spec。
+                requirementsEvidence:
+                  ref: docs/openspec/changes/route1-restricted-smoothing
+                sourceEvidence:
+                  ref: docs/openspec/changes/route1-restricted-smoothing
+      - sequence: 7
+        value:
+          designDoc: docs/openspec/changes/route1-restricted-smoothing/design.md
+      - sequence: 8
+        value:
+          contentHash: f7580b776cf87bc879e1eaecd9a328a43410d5f97d8bac5dc4d81cebc92461f6
+          ref: docs/openspec/changes/route1-restricted-smoothing/design.md
+      - sequence: 5
+        value:
+          handoffContext: docs/openspec/changes/route1-restricted-smoothing/proposal.md
+          handoffHash: 5c42dec28ef1e45f2fc054240984064d5a4355132028578250b3dd1428defcb4
+          proposal: 采用独立 positioning/RestrictedSmoothing.py，在路线Ⅰ现有 lexicographic_optimize
+            后执行受限平滑：复用 compute_chain_targets 的内部线性/边界圆弧目标，逐边最小化 w1 目标偏差平方 + w2
+            二阶差分平方 + w3 位移平方（默认 1/1/1，纯 Python
+            求解），再做固定真实节点的层内保序投影，硬约束按不穿越节点/标签、保持层内顺序、最小横向间距、画布范围处理；最多 20
+            轮，不可行时整条边回退并记录原因；必要时按全局约束一次性横向扩宽，固定图幅不扩宽，自适应/宽高比受 max_width_scale
+            约束并保留原始与扩展后画布；透传
+            smoothing_status、smoothing_iterations、max_curvature_before/after、max_target_deviation、smoothing_fallback_reason
+            及画布信息。方案比较见
+            brainstorm-summary.md：不采用堆在主定位器内或仅逐边裁剪。风险：固定真实节点导致回退、穿透检查触发回退、扩宽掩盖原始图幅冲突，均有回退、原始/扩展记录和固定图幅限制缓解。Spec
+            Patch：无，复用 Open 已确认的 delta spec。
+          requirementsEvidence:
+            ref: docs/openspec/changes/route1-restricted-smoothing
+          sourceEvidence:
+            ref: docs/openspec/changes/route1-restricted-smoothing
+      - sequence: 1
+        value:
+          event: open-complete
+      - sequence: 3
+        value:
+          choice: approved
+          proposal:
+            input:
+              change: route1-restricted-smoothing
+              changeDir: docs/openspec/changes/route1-restricted-smoothing
+              workspaceBaseline:
+                ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+            outputs:
+              full.open:
+                event: open-complete
+              full.open.evidence:
+                contentHash: d5bb43073fb2bca0f6e375ca2900e17d6b9e9340f9df416790b98df17ac801ff
+                ref: docs/openspec/changes/route1-restricted-smoothing
+      - sequence: 2
+        value:
+          contentHash: d5bb43073fb2bca0f6e375ca2900e17d6b9e9340f9df416790b98df17ac801ff
+          ref: docs/openspec/changes/route1-restricted-smoothing
+      - sequence: 4
+        value:
+          contentHash: 5ec9d83a3d39be804580c0e3b39c48aaa41d4f88bbedf0dc7d67edfc5156d37a
+      - sequence: 11
+        value:
+          designEvidence:
+            contentHash: f7580b776cf87bc879e1eaecd9a328a43410d5f97d8bac5dc4d81cebc92461f6
+            ref: docs/openspec/changes/route1-restricted-smoothing/design.md
+          plan: docs/superpowers/plans/2026-12-26-route1-restricted-smoothing.md
+          planEvidence:
+            contentHash: 1fb5391667a39fbf926baa9f65123b07b4f75dc91b43fbf6910b5ee0b2c53785
+            ref: docs/superpowers/plans/2026-12-26-route1-restricted-smoothing.md
+      - sequence: 12
+        value:
+          contentHash: 1fb5391667a39fbf926baa9f65123b07b4f75dc91b43fbf6910b5ee0b2c53785
+          ref: docs/superpowers/plans/2026-12-26-route1-restricted-smoothing.md
+      - sequence: 13
+        value:
+          checks:
+            - name: pixi run compile
+              note: python -m compileall -q .; exit 0
+              result: passed
+            - name: pixi run python -m pytest test_route1_restricted_smoothing.py -q
+              note: 9 passed, 3 warnings
+              result: passed
+            - name: pixi run test
+              note: 138 passed, 2 skipped, 3 warnings
+              result: passed
+          event: build-complete
+      - sequence: 15
+        value:
+          contentHash: e276ab303f9ed02a6e5183af9518b01902f6f3a657f992ec4afa6dc29bd2e614
+          ref: docs/superpowers/reports/route1-restricted-smoothing-verify.md
+      - sequence: 14
+        value:
+          checks:
+            - name: pixi run compile (route1-restricted-smoothing worktree)
+              note: python -m compileall -q .; exit 0
+              result: passed
+            - name: pixi run python -m pytest test_route1_restricted_smoothing.py -q
+              note: 9 passed, 3 warnings
+              result: passed
+            - name: pixi run test (route1-restricted-smoothing worktree)
+              note: 138 passed, 2 skipped, 3 warnings
+              result: passed
+            - name: 独立最终集成审查
+              note: 4 轮独立审查后 0 Critical / 0 Important；修复项已复验，测试通过
+              result: passed
+          event: verification-ready
+          verificationReport: docs/superpowers/reports/route1-restricted-smoothing-verify.md
+      - sequence: 17
+        value:
+          choice: local
+          proposal:
+            input:
+              change: route1-restricted-smoothing
+              changeDir: docs/openspec/changes/route1-restricted-smoothing
+              workspaceBaseline:
+                ref: bcf60bf8-6e94-49fe-a098-5f07db6033f0
+            outputs:
+              full.archive.prepare:
+                summary: 完成路线Ⅰ研究方案 9.7.1 受限平滑优化模型：新增
+                  positioning/RestrictedSmoothing.py，在横向优化后仅调整虚拟节点横坐标，实现目标/曲率/位移加权求解、固定真实节点层内投影、20轮预算、逐层受影响边回退、横向扩宽上限与完整平滑诊断；接入
+                  FastAndSimplePositioning、ShapeAwareLayeringOptions、SugiyamaLayout、Route1Validation，并处理后置宽度缩放重平滑与报告同步。验证通过：pixi
+                  run compile、test_route1_restricted_smoothing.py 9 passed、pixi
+                  run test 138 passed/2 skipped、独立审查0 Critical/Important。归档将把
+                  OpenSpec delta 应用到 route1-strict-layout，归档 change 目录并保留
+                  walkthrough.html，计划与验证报告随仓库文件保存。
+                targetBranch: comet/route1-restricted-smoothing
+      - sequence: 16
+        value:
+          summary: 完成路线Ⅰ研究方案 9.7.1 受限平滑优化模型：新增
+            positioning/RestrictedSmoothing.py，在横向优化后仅调整虚拟节点横坐标，实现目标/曲率/位移加权求解、固定真实节点层内投影、20轮预算、逐层受影响边回退、横向扩宽上限与完整平滑诊断；接入
+            FastAndSimplePositioning、ShapeAwareLayeringOptions、SugiyamaLayout、Route1Validation，并处理后置宽度缩放重平滑与报告同步。验证通过：pixi
+            run compile、test_route1_restricted_smoothing.py 9 passed、pixi run
+            test 138 passed/2 skipped、独立审查0 Critical/Important。归档将把 OpenSpec
+            delta 应用到 route1-strict-layout，归档 change 目录并保留
+            walkthrough.html，计划与验证报告随仓库文件保存。
+          targetBranch: comet/route1-restricted-smoothing
+      - sequence: 18
+        value:
+          baseCommit: b91f7c4eb3bb09fcc8e8b8b655053d42c38d896b
+          deliveryAction: local
+          deliveryPaths:
+            - layering/ShapeAwareLayering.py
+            - layout/Route1Validation.py
+            - layout/SugiyamaLayout.py
+            - positioning/FastAndSimplePositioning.py
+            - positioning/RestrictedSmoothing.py
+            - positioning/__init__.py
+            - test_route1_restricted_smoothing.py
+          targetBranch: comet/route1-restricted-smoothing
+          verifiedBranch: comet/route1-restricted-smoothing
+      - sequence: 19
+        value:
+          archiveDirectory: docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing
+    nodes:
+      - key: full.open
+        value: 0
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 1
+        left: 0
+        right: 1
+        height: 2
+      - key: full.open.revalidate
+        value: 3
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: 3
+        height: 2
+      - key: full.open.confirm
+        value: 1
+        left: 0
+        right: 4
+        height: 3
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 0
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 5
+        left: 6
+        right: 7
+        height: 2
+      - key: full.open.confirm
+        value: 1
+        left: 8
+        right: 4
+        height: 3
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 7
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 6
+        left: 10
+        right: 11
+        height: 2
+      - key: full.design.handoff
+        value: 5
+        left: 12
+        right: 7
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 13
+        right: 4
+        height: 4
+      - key: full.build.configure
+        value: 8
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 16
+        height: 2
+      - key: full.design.handoff
+        value: 5
+        left: 11
+        right: 7
+        height: 2
+      - key: full.design.document
+        value: 6
+        left: 17
+        right: 18
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 19
+        right: 4
+        height: 4
+      - key: full.build.plan
+        value: 10
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 4
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 11
+        left: 21
+        right: 22
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 23
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 4
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 24
+        right: 25
+        height: 4
+      - key: full.build.execute
+        value: 12
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 9
+        left: 15
+        right: 27
+        height: 2
+      - key: full.build.plan.evidence
+        value: 11
+        left: null
+        right: 22
+        height: 2
+      - key: full.build.plan
+        value: 10
+        left: 28
+        right: 29
+        height: 3
+      - key: full.design.document
+        value: 6
+        left: 30
+        right: 25
+        height: 4
+      - key: full.open.evidence
+        value: 2
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 14
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 13
+        left: null
+        right: 33
+        height: 2
+      - key: full.open.revalidate
+        value: 3
+        left: 32
+        right: 34
+        height: 3
+      - key: full.open.confirm
+        value: 1
+        left: 18
+        right: 35
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 30
+        right: 36
+        height: 5
+      - key: full.archive.confirm
+        value: 15
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 8
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 16
+        left: 38
+        right: 39
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 40
+        right: 27
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 41
+        right: 29
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 42
+        right: 36
+        height: 5
+      - key: full.archive.preflight
+        value: 17
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.confirm
+        value: 15
+        left: null
+        right: 44
+        height: 2
+      - key: full.build.confirm
+        value: 9
+        left: 39
+        right: 27
+        height: 2
+      - key: full.archive.prepare
+        value: 16
+        left: 45
+        right: 46
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 47
+        right: 29
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 48
+        right: 36
+        height: 5
+      - key: full.archive.confirm
+        value: 15
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 17
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 18
+        left: 50
+        right: 51
+        height: 2
+      - key: full.archive.prepare
+        value: 16
+        left: 52
+        right: 46
+        height: 3
+      - key: full.build.plan
+        value: 10
+        left: 53
+        right: 29
+        height: 4
+      - key: full.design.document
+        value: 6
+        left: 54
+        right: 36
+        height: 5
+      - key: full.build.configure
+        value: 19
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 20
+        left: 56
+        right: 57
+        height: 2
+      - key: full.design.evidence
+        value: 23
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 24
+        left: 59
+        right: 60
+        height: 2
+      - key: full.open.revalidate
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 27
+        left: null
+        right: 62
+        height: 2
+      - key: full.open.confirm
+        value: 26
+        left: 61
+        right: 63
+        height: 3
+      - key: full.design.document
+        value: 22
+        left: 58
+        right: 64
+        height: 4
+      - key: full.build.plan
+        value: 29
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 30
+        left: 66
+        right: 67
+        height: 2
+      - key: full.build.confirm
+        value: 20
+        left: 56
+        right: 68
+        height: 3
+      - key: full.design.document
+        value: 22
+        left: 69
+        right: 64
+        height: 4
+      - key: full.build.execute
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 20
+        left: 56
+        right: 71
+        height: 2
+      - key: full.build.plan.evidence
+        value: 30
+        left: null
+        right: 67
+        height: 2
+      - key: full.build.plan
+        value: 29
+        left: 72
+        right: 73
+        height: 3
+      - key: full.design.document
+        value: 22
+        left: 74
+        right: 64
+        height: 4
+      - key: full.open.evidence
+        value: 27
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 32
+        left: null
+        right: 77
+        height: 2
+      - key: full.open.revalidate
+        value: 28
+        left: 76
+        right: 78
+        height: 3
+      - key: full.open.confirm
+        value: 26
+        left: 61
+        right: 79
+        height: 4
+      - key: full.design.document
+        value: 22
+        left: 74
+        right: 80
+        height: 5
+      - key: full.archive.confirm
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 19
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.prepare
+        value: 35
+        left: 82
+        right: 83
+        height: 2
+      - key: full.build.confirm
+        value: 20
+        left: 84
+        right: 71
+        height: 3
+      - key: full.build.plan
+        value: 29
+        left: 85
+        right: 73
+        height: 4
+      - key: full.design.document
+        value: 22
+        left: 86
+        right: 80
+        height: 5
+      - key: full.archive.preflight
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.confirm
+        value: 34
+        left: null
+        right: 88
+        height: 2
+      - key: full.build.confirm
+        value: 20
+        left: 83
+        right: 71
+        height: 2
+      - key: full.archive.prepare
+        value: 35
+        left: 89
+        right: 90
+        height: 3
+      - key: full.build.plan
+        value: 29
+        left: 91
+        right: 73
+        height: 4
+      - key: full.design.document
+        value: 22
+        left: 92
+        right: 80
+        height: 5
+      - key: full.archive.confirm
+        value: 34
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.preflight
+        value: 36
+        left: null
+        right: null
+        height: 1
+      - key: full.archive.execute
+        value: 37
+        left: 94
+        right: 95
+        height: 2
+      - key: full.archive.prepare
+        value: 35
+        left: 96
+        right: 90
+        height: 3
+      - key: full.build.plan
+        value: 29
+        left: 97
+        right: 73
+        height: 4
+      - key: full.design.document
+        value: 22
+        left: 98
+        right: 80
+        height: 5
+      - key: full.open
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 27
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 26
+        left: 100
+        right: 101
+        height: 2
+      - key: full.open.revalidate
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 27
+        left: null
+        right: 103
+        height: 2
+      - key: full.open.confirm
+        value: 26
+        left: 100
+        right: 104
+        height: 3
+      - key: full.design.confirm
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 24
+        left: 106
+        right: 107
+        height: 2
+      - key: full.open.confirm
+        value: 26
+        left: 108
+        right: 104
+        height: 3
+      - key: full.design.confirm
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 23
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 22
+        left: 110
+        right: 111
+        height: 2
+      - key: full.design.handoff
+        value: 24
+        left: 112
+        right: 107
+        height: 3
+      - key: full.open.confirm
+        value: 26
+        left: 113
+        right: 104
+        height: 4
+      - key: full.open.evidence
+        value: 27
+        left: null
+        right: null
+        height: 1
+      - key: full.open
+        value: 25
+        left: null
+        right: 115
+        height: 2
+      - key: full.design.handoff
+        value: 24
+        left: null
+        right: null
+        height: 1
+      - key: full.open.confirm
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 27
+        left: 118
+        right: 119
+        height: 2
+      - key: full.open
+        value: 25
+        left: 117
+        right: 120
+        height: 3
+      - key: full.build.configure
+        value: 19
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 22
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 24
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 23
+        left: 123
+        right: 124
+        height: 2
+      - key: full.design.confirm
+        value: 21
+        left: 122
+        right: 125
+        height: 3
+      - key: full.open
+        value: 25
+        left: 126
+        right: 120
+        height: 4
+      - key: full.archive.prepare
+        value: 35
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 20
+        left: null
+        right: null
+        height: 1
+      - key: full.build.configure
+        value: 19
+        left: 128
+        right: 129
+        height: 2
+      - key: full.build.plan.evidence
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 29
+        left: null
+        right: 131
+        height: 2
+      - key: full.build.execute
+        value: 31
+        left: 130
+        right: 132
+        height: 3
+      - key: full.open.revalidate
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.run
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.verify.report.evidence
+        value: 32
+        left: 134
+        right: 135
+        height: 2
+      - key: full.open.evidence
+        value: 27
+        left: 118
+        right: 136
+        height: 3
+      - key: full.open
+        value: 25
+        left: 125
+        right: 137
+        height: 4
+      - key: full.design.confirm
+        value: 21
+        left: 133
+        right: 138
+        height: 5
+      - key: full.open
+        value: 25
+        left: null
+        right: null
+        height: 1
+      - key: full.design.confirm
+        value: 21
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 24
+        left: null
+        right: null
+        height: 1
+      - key: full.design.document
+        value: 22
+        left: 141
+        right: 142
+        height: 2
+      - key: full.open.confirm
+        value: 26
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 28
+        left: null
+        right: null
+        height: 1
+      - key: full.open.evidence
+        value: 27
+        left: 144
+        right: 145
+        height: 2
+      - key: full.open
+        value: 25
+        left: 143
+        right: 146
+        height: 3
+      - key: full.build.configure
+        value: 19
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 29
+        left: null
+        right: null
+        height: 1
+      - key: full.build.confirm
+        value: 20
+        left: 148
+        right: 149
+        height: 2
+      - key: full.design.document
+        value: 22
+        left: null
+        right: null
+        height: 1
+      - key: full.design.handoff
+        value: 24
+        left: null
+        right: null
+        height: 1
+      - key: full.design.evidence
+        value: 23
+        left: 151
+        right: 152
+        height: 2
+      - key: full.design.confirm
+        value: 21
+        left: 150
+        right: 153
+        height: 3
+      - key: full.open
+        value: 25
+        left: 154
+        right: 146
+        height: 4
+      - key: full.build.execute
+        value: 31
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan.evidence
+        value: 30
+        left: null
+        right: null
+        height: 1
+      - key: full.build.plan
+        value: 29
+        left: 156
+        right: 157
+        height: 2
+      - key: full.build.confirm
+        value: 20
+        left: 148
+        right: 158
+        height: 3
+      - key: full.verify.run
+        value: 33
+        left: null
+        right: null
+        height: 1
+      - key: full.open.revalidate
+        value: 28
+        left: null
+        right: 160
+        height: 2
+      - key: full.open.evidence
+        value: 27
+        left: 144
+        right: 161
+        height: 3
+      - key: full.open
+        value: 25
+        left: 153
+        right: 162
+        height: 4
+      - key: full.design.confirm
+        value: 21
+        left: 159
+        right: 163
+        height: 5
+    maps:
+      - null
+      - 2
+      - 5
+      - 9
+      - 14
+      - 20
+      - 26
+      - 31
+      - 37
+      - 43
+      - 49
+      - 55
+      - 65
+      - 70
+      - 75
+      - 81
+      - 87
+      - 93
+      - 99
+      - 102
+      - 105
+      - 109
+      - 114
+      - 116
+      - 121
+      - 127
+      - 139
+      - 140
+      - 147
+      - 155
+      - 164
+    bindings:
+      - path:
+          - actions
+          - "0"
+          - input
+          - outputs
+        map: 0
+      - path:
+          - actions
+          - "1"
+          - input
+          - outputs
+        map: 1
+      - path:
+          - actions
+          - "2"
+          - input
+          - outputs
+        map: 2
+      - path:
+          - actions
+          - "3"
+          - input
+          - outputs
+        map: 3
+      - path:
+          - actions
+          - "4"
+          - input
+          - outputs
+        map: 4
+      - path:
+          - actions
+          - "5"
+          - input
+          - outputs
+        map: 5
+      - path:
+          - actions
+          - "6"
+          - input
+          - outputs
+        map: 6
+      - path:
+          - actions
+          - "7"
+          - input
+          - outputs
+        map: 7
+      - path:
+          - actions
+          - "8"
+          - input
+          - outputs
+        map: 8
+      - path:
+          - actions
+          - "9"
+          - input
+          - outputs
+        map: 9
+      - path:
+          - actions
+          - "10"
+          - input
+          - outputs
+        map: 10
+      - path:
+          - actions
+          - "11"
+          - input
+          - outputs
+        map: 11
+      - path:
+          - actionContexts
+          - route1-restricted-smoothing:1
+          - results
+        map: 0
+      - path:
+          - actionContexts
+          - route1-restricted-smoothing:11
+          - results
+        map: 12
+      - path:
+          - actionContexts
+          - route1-restricted-smoothing:13
+          - results
+        map: 13
+      - path:
+          - actionContexts
+          - route1-restricted-smoothing:14
+          - results
+        map: 14
+      - path:
+          - actionContexts
+          - route1-restricted-smoothing:16
+          - results
+        map: 15
+      - path:
+          - actionContexts
+          - route1-restricted-smoothing:18
+          - results
+        map: 16
+      - path:
+          - actionContexts
+          - route1-restricted-smoothing:19
+          - results
+        map: 17
+      - path:
+          - actionContexts
+          - route1-restricted-smoothing:20
+          - results
+        map: 18
+      - path:
+          - actionContexts
+          - route1-restricted-smoothing:4
+          - results
+        map: 19
+      - path:
+          - actionContexts
+          - route1-restricted-smoothing:5
+          - results
+        map: 20
+      - path:
+          - actionContexts
+          - route1-restricted-smoothing:7
+          - results
+        map: 21
+      - path:
+          - actionContexts
+          - route1-restricted-smoothing:9
+          - results
+        map: 22
+      - path:
+          - outputs
+        map: 18
+      - path:
+          - waits
+          - "0"
+          - results
+        map: 23
+      - path:
+          - waits
+          - "1"
+          - results
+        map: 24
+      - path:
+          - waits
+          - "2"
+          - results
+        map: 25
+      - path:
+          - waits
+          - "3"
+          - results
+        map: 26
+      - path:
+          - evidenceWaits
+          - "0"
+          - results
+        map: 27
+      - path:
+          - evidenceWaits
+          - "1"
+          - results
+        map: 28
+      - path:
+          - evidenceWaits
+          - "2"
+          - results
+        map: 29
+      - path:
+          - evidenceWaits
+          - "3"
+          - results
+        map: 30
+  storageHash: 42fe1b2719b2582669f233aa5b904fbb85668d13d1d9d24f655638910af23d10
+direct_override: false
+handoff_context: docs/openspec/changes/archive/2026-12-26-route1-restricted-smoothing/proposal.md
+handoff_hash: 5c42dec28ef1e45f2fc054240984064d5a4355132028578250b3dd1428defcb4
+classic_profile: null
+classic_migration: null
+check_epoch: 6

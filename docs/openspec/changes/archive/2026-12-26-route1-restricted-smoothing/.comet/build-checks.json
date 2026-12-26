@@ -1,0 +1,19 @@
+{
+  "checks": [
+    {
+      "name": "pixi run compile",
+      "result": "passed",
+      "note": "python -m compileall -q .; exit 0"
+    },
+    {
+      "name": "pixi run python -m pytest test_route1_restricted_smoothing.py -q",
+      "result": "passed",
+      "note": "9 passed, 3 warnings"
+    },
+    {
+      "name": "pixi run test",
+      "result": "passed",
+      "note": "138 passed, 2 skipped, 3 warnings"
+    }
+  ]
+}

@@ -153,6 +153,13 @@ class SugiyamaLayout:
                 use_target_widths=getattr(options, "use_target_widths", True),
                 real_spacing=getattr(options, "real_spacing", None),
                 dummy_spacing=getattr(options, "dummy_spacing", None),
+                enable_smoothing=getattr(options, "enable_smoothing", True),
+                smoothing_w1=getattr(options, "smoothing_w1", 1.0),
+                smoothing_w2=getattr(options, "smoothing_w2", 1.0),
+                smoothing_w3=getattr(options, "smoothing_w3", 1.0),
+                smoothing_max_iterations=getattr(
+                    options, "smoothing_max_iterations", 20
+                ),
                 canvas_config=(
                     self.route1_config.canvas
                     if self.route1_config is not None
@@ -166,6 +173,11 @@ class SugiyamaLayout:
         # 执行前初始化module,确保module可以正常执行
         run_start = time.perf_counter()
         self.__init_module_before_run__()
+        smoothing_contexts = getattr(
+            self.positioning_module, "_smoothing_contexts", None
+        )
+        if smoothing_contexts is not None:
+            smoothing_contexts.clear()
 
         route1_config = self.route1_config
         cycle_diagnostics = None
@@ -270,9 +282,9 @@ class SugiyamaLayout:
                 self.size.y = max(self.size.y, dim.y)
         if isolated_x is None:
             self.size.x -= self.attrs.node_dist
+        self._adapt_shape_aware_width()
         if original_edges is not None:
             self._restore_original_edges(original_edges)
-        self._adapt_shape_aware_width()
         if route1_config is not None:
             self._finalize_route1_diagnostics(
                 cycle_diagnostics,
@@ -456,18 +468,34 @@ class SugiyamaLayout:
                     point.x = center.x + radius * dx / length
                     point.y = center.y + radius * dy / length
         self.size.x = max(self.size.x, content_width * factor)
+        scaled_original_canvas = {
+            "width": original_width,
+            "height": self.size.y,
+        }
+        scaled_expanded_canvas = {
+            "width": self.size.x,
+            "height": self.size.y,
+        }
+        resmooth = getattr(
+            self.positioning_module,
+            "resmooth_after_width_scaling",
+            None,
+        )
+        if callable(resmooth):
+            resmooth(
+                minimum,
+                factor,
+                self.attrs.node_size,
+                self.paths,
+                original_canvas=scaled_original_canvas,
+                current_canvas=scaled_expanded_canvas,
+            )
         self.width_scaling_diagnostics = {
             "applied": True,
             "factor": factor,
             "target_aspect_ratio": target_aspect_ratio,
-            "original_canvas": {
-                "width": original_width,
-                "height": self.size.y,
-            },
-            "expanded_canvas": {
-                "width": self.size.x,
-                "height": self.size.y,
-            },
+            "original_canvas": scaled_original_canvas,
+            "expanded_canvas": scaled_expanded_canvas,
         }
         canvas_diagnostics = dict(
             getattr(self.positioning_module, "canvas_diagnostics", {}) or {}
@@ -509,6 +537,72 @@ class SugiyamaLayout:
                 report["width_expansion_trigger_layer"] = canvas_diagnostics[
                     "width_expansion_trigger_layer"
                 ]
+        self._sync_smoothing_report_fields()
+
+    def _sync_smoothing_report_fields(self):
+        smoothing = (
+            getattr(self.positioning_module, "smoothing_diagnostics", {})
+            or {}
+        )
+        contexts = (
+            getattr(self.positioning_module, "_smoothing_contexts", [])
+            or []
+        )
+        for index, report in enumerate(self.route1_components):
+            diagnostics = (
+                contexts[index].get("diagnostics")
+                if index < len(contexts)
+                else None
+            )
+            if not diagnostics:
+                diagnostics = smoothing
+            if not diagnostics:
+                continue
+            fields = {
+                "smoothing_status": diagnostics.get(
+                    "smoothing_status", "skipped"
+                ),
+                "smoothing_iterations": diagnostics.get(
+                    "smoothing_iterations", 0
+                ),
+                "smoothing_fallback_reason": diagnostics.get(
+                    "smoothing_fallback_reason"
+                ),
+                "smoothing_original_canvas": diagnostics.get(
+                    "original_canvas"
+                ),
+                "smoothing_expanded_canvas": diagnostics.get(
+                    "expanded_canvas"
+                ),
+                "smoothing_diagnostics": dict(diagnostics),
+            }
+            if diagnostics.get("smoothing_status", "skipped") == "skipped":
+                for key in (
+                    "max_curvature_before",
+                    "max_curvature_after",
+                    "max_target_deviation",
+                ):
+                    if key in report:
+                        fields[key] = report[key]
+            else:
+                fields.update(
+                    {
+                        "max_curvature_before": diagnostics.get(
+                            "max_curvature_before", 0.0
+                        ),
+                        "max_curvature_after": diagnostics.get(
+                            "max_curvature_after", 0.0
+                        ),
+                        "max_target_deviation": diagnostics.get(
+                            "max_target_deviation", 0.0
+                        ),
+                    }
+                )
+            report.update(fields)
+            horizontal = report.get("horizontal_diagnostics")
+            if isinstance(horizontal, dict):
+                horizontal.update(fields)
+                horizontal["smoothing_diagnostics"] = dict(diagnostics)
 
     def process_subgraph(self, g: Subgraph, start) -> vec2:
         component_start = time.perf_counter()

@@ -29,6 +29,14 @@ class Subgraph:
             self.m_vertices = g.get_all_nodes()
             self.m_dummy_border = g.node_count()
 
+        # Freeze physical endpoints before cycle removal reverses any branches.
+        self.original_sources = frozenset(
+            u for u in self.m_vertices if not g.in_degree(u) and g.out_degree(u)
+        )
+        self.original_sinks = frozenset(
+            u for u in self.m_vertices if not g.out_degree(u) and g.in_degree(u)
+        )
+
     # TODO: 当前未处理多源多汇, 可能存在多个源点汇点
     def get_source(self):
         source = INVALID_VERTEX

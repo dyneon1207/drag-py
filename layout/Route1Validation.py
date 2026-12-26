@@ -211,16 +211,8 @@ def validate_route1_layout(
         if g.in_degree(u) == 0 and g.out_degree(u) == 0
     }
     isolated_nodes = sorted(isolated_set)
-    source_nodes = [
-        u
-        for u in real_nodes
-        if g.in_degree(u) == 0 and u not in isolated_set
-    ]
-    sink_nodes = [
-        u
-        for u in real_nodes
-        if g.out_degree(u) == 0 and u not in isolated_set
-    ]
+    source_nodes = sorted(g.original_sources)
+    sink_nodes = sorted(g.original_sinks)
     canvas_diagnostics = getattr(positioning, "canvas_diagnostics", {}) or {}
     if positioning is not None:
         label_validation_status = getattr(
@@ -237,8 +229,12 @@ def validate_route1_layout(
         ys = [nodes[u].pos.y for u in nodes_list]
         return not ys or max(ys) - min(ys) <= 1e-6
 
-    sources_aligned = _aligned(source_nodes)
-    sinks_aligned = _aligned(sink_nodes)
+    sources_aligned = _aligned(source_nodes) and (
+        not source_nodes or set(h.layers[0]) - isolated_set == g.original_sources
+    )
+    sinks_aligned = _aligned(sink_nodes) and (
+        not sink_nodes or set(h.layers[-1]) - isolated_set == g.original_sinks
+    )
     layer_assignment = {
         u: h.get_rank(u) + 1 for u in all_nodes if not g.is_dummy_node(u)
     }

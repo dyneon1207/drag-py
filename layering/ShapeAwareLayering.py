@@ -226,7 +226,7 @@ class ShapeAwareLayering(Layering):
     ) -> Sequence[tuple[Dict[vertex_t, int], Sequence[Sequence[vertex_t]], float]]:
         baseline_ranks = {u: baseline.get_rank(u) for u in g.get_all_nodes()}
         baseline_height = baseline.size()
-        minimum_height = self._longest_path_height(g)
+        minimum_height = compute_layer_intervals(g)["height"]
         if self.options.fixed_minimum_height:
             maximum_height = minimum_height
         else:
@@ -450,16 +450,6 @@ class ShapeAwareLayering(Layering):
         if len(order) != len(nodes):
             raise ValueError("ShapeAwareLayering requires a DAG")
         return order
-
-    @classmethod
-    def _longest_path_height(cls, g: Subgraph) -> int:
-        order = cls._topological_order(g)
-        ranks = {u: 0 for u in g.get_all_nodes()}
-        for u in order:
-            for v in g.out_neighbours(u):
-                if v in ranks:
-                    ranks[v] = max(ranks[v], ranks[u] + 1)
-        return max(ranks.values(), default=0) + 1
 
 
 __all__ = ["ShapeAwareLayering", "ShapeAwareLayeringOptions"]

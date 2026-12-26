@@ -251,3 +251,20 @@ def test_canvas_config_validation_and_aspect_binary_search():
     assert binary_search_canvas_height(
         1.5, lambda width, h: False, lower=1.0, upper=100.0
     ) is None
+
+
+@pytest.mark.parametrize("mode", ["default", "longest_path", "shape"])
+def test_original_endpoints_exclude_temporary_dag_endpoints(mode):
+    graph = make_graph([(0, 1), (1, 2), (2, 0), (3, 1), (1, 4)])
+    config = Route1Config(mode="cycle_removed") if mode != "default" else None
+    layout = SugiyamaLayout(graph, route1_config=config)
+    if mode == "shape":
+        layout.reg_module(ShapeAwareLayering())
+    layout.run()
+    report = layout.route1_components[0]
+    ranks = report["layer_assignment"]
+    assert report["source_count"] == report["sink_count"] == 1
+    assert report["sources_aligned"] and report["sinks_aligned"]
+    assert ranks[3] == 1 and ranks[4] == report["layer_count"]
+    assert 1 < ranks[0] < ranks[1] < ranks[2] < ranks[4]
+    assert (2, 0) in {(p.u, p.v) for p in layout.edges()}

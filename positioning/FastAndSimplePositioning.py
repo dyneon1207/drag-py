@@ -1589,6 +1589,7 @@ class FastAndSimplePositioning(Positioning):
         ]
         shift = origin_x - min(lefts, default=origin_x)
         if shift:
+            self._smoothing_contexts[-1]["center"] += shift
             for u in g.get_all_nodes():
                 self.nodes[u].pos.x += shift
 

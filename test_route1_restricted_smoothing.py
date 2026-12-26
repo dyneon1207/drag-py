@@ -304,3 +304,42 @@ def test_sugiyama_passes_smoothing_options_to_positioning():
     assert positioning.smoothing_config.w2 == 3.0
     assert positioning.smoothing_config.w3 == 4.0
     assert positioning.smoothing_config.max_iterations == 5
+
+
+def test_jc2_outer_polylines_after_width_scaling():
+    from layout.Route1Validation import actual_polyline_crossings
+    from main import create_graph_from_file
+
+    layout = SugiyamaLayout(create_graph_from_file("测试数据/jc2.txt"))
+    layout.reg_module(ShapeAwareLayering())
+    layout.run()
+    report = layout.route1_components[0]
+    ranks = {layout.g.get_node_attr(u, "label"): rank for u, rank in report["layer_assignment"].items()}
+    assert {u for u, rank in ranks.items() if rank == report["layer_count"]} == {9, 130}
+    assert all(1 < ranks[u] < report["layer_count"] for u in (41, 173, 179))
+    assert report["sink_count"] == 2 and report["sinks_aligned"]
+    pos = layout.positioning_module
+    paths = [e for e in layout.edges() if len(e.points) > 10]
+    left = min(paths, key=lambda e: min(p.x for p in e.points))
+    right = max(paths, key=lambda e: max(p.x for p in e.points))
+    assert left is not right
+    for path, side in ((left, -1), (right, 1)):
+        xs = [p.x for p in path.points]
+        assert min(xs) >= 0 and max(xs) <= layout.width()
+        assert side * (xs[len(xs) // 2] - (xs[0] + xs[-1]) / 2) > 0
+        peak = max(abs(a - 2 * b + c) for a, b, c in zip(xs, xs[1:], xs[2:]))
+        assert peak <= 2 * layout.attribs().node_dist
+        record = next(
+            e for e in pos.smoothing_diagnostics["edges"]
+            if {e["start"], e["end"]} == {path.u, path.v}
+        )
+        assert record["status"] == "smoothed"
+        assert record["curvature_after"] < record["curvature_before"]
+
+    context = pos._smoothing_contexts[0]
+    for layer, demand in zip(context["h"].layers, context["demands"]):
+        widths = dict(zip(demand["objects"], demand["q"]))
+        for a, b in zip(layer, layer[1:]):
+            gap = layout.nodes[b].pos.x - layout.nodes[a].pos.x - (widths[a] + widths[b]) / 2
+            assert gap >= demand["g_min"] - 1e-6
+    assert actual_polyline_crossings(layout.edges()) <= layout.route1_components[0]["ordering_crossing_count"]

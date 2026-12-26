@@ -452,21 +452,6 @@ class SugiyamaLayout:
         for path in self.paths:
             for point in path.points:
                 point.x = (point.x - minimum) * factor + self.attrs.node_size
-        # x scaling moves pre-routed ports off circle boundaries; re-anchor them
-        radius = self.attrs.node_size
-        for path in self.paths:
-            if len(path.points) < 2:
-                continue
-            for point, node_u, other in (
-                (path.points[0], path.u, path.points[1]),
-                (path.points[-1], path.v, path.points[-2]),
-            ):
-                center = self.nodes[node_u].pos
-                dx, dy = other.x - center.x, other.y - center.y
-                length = math.hypot(dx, dy)
-                if length > radius:
-                    point.x = center.x + radius * dx / length
-                    point.y = center.y + radius * dy / length
         self.size.x = max(self.size.x, content_width * factor)
         scaled_original_canvas = {
             "width": original_width,
@@ -490,6 +475,21 @@ class SugiyamaLayout:
                 original_canvas=scaled_original_canvas,
                 current_canvas=scaled_expanded_canvas,
             )
+        # x scaling moves pre-routed ports off circle boundaries; re-anchor them
+        radius = self.attrs.node_size
+        for path in self.paths:
+            if len(path.points) < 2:
+                continue
+            for point, node_u, other in (
+                (path.points[0], path.u, path.points[1]),
+                (path.points[-1], path.v, path.points[-2]),
+            ):
+                center = self.nodes[node_u].pos
+                dx, dy = other.x - center.x, other.y - center.y
+                length = math.hypot(dx, dy)
+                if length > radius:
+                    point.x = center.x + radius * dx / length
+                    point.y = center.y + radius * dy / length
         self.width_scaling_diagnostics = {
             "applied": True,
             "factor": factor,
@@ -610,6 +610,22 @@ class SugiyamaLayout:
         reversed_edges = self.cycle_module.run(g)
         # 2-分层
         h: Hierarchy = self.layering_module.run(g)
+        # Legacy layerers may mix temporary DAG leaves with physical endpoints.
+        if (g.original_sources and set(h.layers[0]) != g.original_sources) or (
+            g.original_sinks and set(h.layers[-1]) != g.original_sinks
+        ):
+            ordered = [u for layer in h.layers for u in layer]
+            endpoints = g.original_sources | g.original_sinks
+            inner = [[u for u in layer if u not in endpoints] for layer in h.layers]
+            h.layers = [layer for layer in inner if layer]
+            if g.original_sources:
+                h.layers.insert(0, [u for u in ordered if u in g.original_sources])
+            if g.original_sinks:
+                h.layers.append([u for u in ordered if u in g.original_sinks])
+            for rank, layer in enumerate(h.layers):
+                for u in layer:
+                    h.set_rank(u, rank)
+            h.update_all_nodes_pos()
         structural_metrics = calculate_metrics(h)
         # 添加虚拟节点
         long_edges, t_nodes = h.add_dummy_nodes()

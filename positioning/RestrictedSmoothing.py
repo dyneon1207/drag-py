@@ -325,9 +325,28 @@ class RestrictedSmoothingOptimizer:
             chain_dummies.append(dummies)
             chain_old_full.append([old_x[u] for u in chain])
             chain_old_dummy.append([old_x[u] for u in dummies])
-            chain_targets.append(
-                [float(info["targets"].get(u, old_x[u])) for u in dummies]
-            )
+            targets = [float(info["targets"].get(u, old_x[u])) for u in dummies]
+            # A visible outer chain may not belong to the two topological paths.
+            # Fit its existing outward bow, including chains with aligned endpoints.
+            if len(dummies) >= 3 and old_y[chain[-1]] != old_y[chain[0]]:
+                for side, index in ((-1, 0), (1, -1)):
+                    outer_count = sum(
+                        h.layers[h.get_rank(u)][index] == u for u in dummies
+                    )
+                    if outer_count * 2 <= len(dummies):
+                        continue
+                    a, b = chain[0], chain[-1]
+                    ts = [(old_y[u] - old_y[a]) / (old_y[b] - old_y[a]) for u in dummies]
+                    chord = [old_x[a] + t * (old_x[b] - old_x[a]) for t in ts]
+                    basis = [4 * t * (1 - t) for t in ts]
+                    norm = sum(v * v for v in basis)
+                    sag = sum(
+                        (old_x[u] - x) * v for u, x, v in zip(dummies, chord, basis)
+                    ) / max(norm, 1e-12)
+                    if side * sag > 0:
+                        targets = [x + sag * v for x, v in zip(chord, basis)]
+                        break
+            chain_targets.append(targets)
 
         attempted = [i for i, dummies in enumerate(chain_dummies) if dummies]
         chain_layers = [
@@ -379,16 +398,22 @@ class RestrictedSmoothingOptimizer:
                     (not g.is_dummy_node(u)) or (u not in dummy_values)
                     for u in layer
                 ]
+                width = expanded_widths[layer_idx]
+                left_margin, right_margin = demand["b_left"], demand["b_right"]
+                # After scaling, an ellipse can extend beyond the rendered canvas.
+                if fixed_canvas and current_canvas and current_canvas.get("width"):
+                    left_margin = max(left_margin, width / 2 - center)
+                    right_margin = max(right_margin, center + width / 2 - current_canvas["width"])
                 try:
                     values = project_layer_positions(
                         positions=positions,
                         object_widths=qs,
                         fixed=fixed,
                         min_gap=demand["g_min"],
-                        target_width=expanded_widths[layer_idx],
+                        target_width=width,
                         center=center,
-                        left_margin=demand["b_left"],
-                        right_margin=demand["b_right"],
+                        left_margin=left_margin,
+                        right_margin=right_margin,
                     )
                 except SmoothingInfeasible as exc:
                     raise SmoothingInfeasible(exc.reason, layer_idx) from exc
@@ -578,35 +603,39 @@ class RestrictedSmoothingOptimizer:
                 fallback_reasons[chain_idx] = exc.reason
 
         if candidate_map:
-            previous = dict(candidate_map)
-            projected = project_with_fallback(candidate_map)
-            if projected:
-                candidate_map = projected
-                delta = max(
-                    (
-                        abs(candidate_map[idx][j] - previous[idx][j])
-                        for idx in candidate_map
-                        for j in range(len(candidate_map[idx]))
-                    ),
-                    default=0.0,
-                )
-                while delta > self.config.tolerance and candidate_map:
-                    previous = dict(candidate_map)
-                    projected = project_with_fallback(candidate_map)
-                    if not projected:
-                        candidate_map = {}
-                        break
-                    candidate_map = projected
-                    delta = max(
-                        (
-                            abs(candidate_map[idx][j] - previous[idx][j])
-                            for idx in candidate_map
-                            for j in range(len(candidate_map[idx]))
-                        ),
-                        default=0.0,
+            candidate_map = project_with_fallback(candidate_map)
+
+        # Projection can reintroduce corners. Minimize the constrained objective
+        # between projections, reserving calls for whole-chain fallback.
+        previous = candidate_map
+        cfg = self.config
+        while candidate_map and projection_calls < cfg.max_iterations - 3:
+            trial = {}
+            momentum = (projection_calls - 1) / (projection_calls + 2)
+            for idx, xs in candidate_map.items():
+                ys = [x + momentum * (x - prev) for x, prev in zip(xs, previous[idx])]
+                full = chain_old_full[idx]
+                d2 = [0.0, *_second_differences([full[0], *ys, full[-1]]), 0.0]
+                # Normalize the bending penalty by the chain's lowest frequency.
+                span = len(xs) + 1
+                bend = cfg.w2 * max(1.0, (span / math.pi) ** 4)
+                step = 1.0 / (cfg.w1 + cfg.w3 + 16 * bend)
+                trial[idx] = [
+                    y - step * (
+                        cfg.w1 * (y - chain_targets[idx][j])
+                        + cfg.w3 * (y - chain_old_dummy[idx][j])
+                        + bend * (d2[j] - 2 * d2[j + 1] + d2[j + 2])
                     )
-            else:
-                candidate_map = {}
+                    for j, y in enumerate(ys)
+                ]
+            previous = candidate_map
+            candidate_map = project_with_fallback(trial)
+            if all(
+                abs(x - prev) <= cfg.tolerance
+                for idx, xs in candidate_map.items()
+                for x, prev in zip(xs, previous[idx])
+            ):
+                break
         if candidate_map:
             candidate_map = mark_penetrations(candidate_map)
         iterations = projection_calls

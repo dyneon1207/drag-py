@@ -40,21 +40,23 @@ def layer_intervals(g: Subgraph) -> dict:
 
     order = topological_order(g)
     nodes = list(g.get_all_nodes())
-    sources = [u for u in nodes if g.in_degree(u) == 0]
-    sinks = [u for u in nodes if g.out_degree(u) == 0]
-    d_s = {u: 0 for u in nodes}
+    isolated = {u for u in nodes if not g.in_degree(u) and not g.out_degree(u)}
+    sources = [u for u in nodes if u in g.original_sources or u in isolated]
+    sinks = [u for u in nodes if u in g.original_sinks or u in isolated]
+    source_set = set(sources)
+    sink_set = set(sinks)
+    # Reserve endpoint rows only on sides that have physical endpoints.
+    d_s = {u: int(bool(g.original_sources) and u not in source_set) for u in nodes}
     for u in order:
         for v in g.out_neighbours(u):
             if v in d_s:
                 d_s[v] = max(d_s[v], d_s[u] + 1)
-    d_t = {u: 0 for u in nodes}
+    d_t = {u: int(bool(g.original_sinks) and u not in sink_set) for u in nodes}
     for u in reversed(order):
         for v in g.out_neighbours(u):
             if v in d_t:
                 d_t[u] = max(d_t[u], d_t[v] + 1)
-    height = max(d_s.values(), default=0) + 1
-    source_set = set(sources)
-    sink_set = set(sinks)
+    height = 1 + max((d_s[u] + d_t[u] for u in nodes), default=0)
     l_min = {}
     l_max = {}
     for u in nodes:
@@ -80,7 +82,7 @@ def layer_intervals(g: Subgraph) -> dict:
         "l_min": l_min,
         "l_max": l_max,
         "slack": {u: l_max[u] - l_min[u] for u in nodes},
-        "minimal_ranks": {u: d_s[u] for u in nodes},
+        "minimal_ranks": {u: l_min[u] - 1 for u in nodes},
     }
 
 
@@ -285,12 +287,16 @@ def boundary_path_analysis(
     }
     if source is not None:
         sources = [source] if source in allowed else []
+    elif region is None and hasattr(g, "original_sources"):
+        sources = sorted(g.original_sources)
     else:
         sources = sorted(
             [u for u in nodes if not local_in[u] and local_out[u]]
         )
     if sink is not None:
         sinks = [sink] if sink in allowed else []
+    elif region is None and hasattr(g, "original_sinks"):
+        sinks = sorted(g.original_sinks)
     else:
         sinks = sorted(
             [u for u in nodes if not local_out[u] and local_in[u]]

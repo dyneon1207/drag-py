@@ -21,6 +21,7 @@ from cycle import CycleRemoval, DfsCycleRemoval, RevEdges
 from layering import Layering, LpmLayering, NetworkSimpleLayering
 from crossing import (
     BarycentricHeuristic,
+    PathAwareOrdering,
     CrossingReduction,
     count_hierarchy_crossings,
 )
@@ -135,7 +136,10 @@ class SugiyamaLayout:
                 else NetworkSimpleLayering()
             )
         if self.crossing_module is None:
-            self.crossing_module = BarycentricHeuristic()
+            self.crossing_module = (
+                PathAwareOrdering() if isinstance(self.layering_module, LpmLayering)
+                else BarycentricHeuristic()
+            )
         if self.positioning_module is None:
             options = getattr(self.layering_module, "options", None)
             self.positioning_module = FastAndSimplePositioning(
@@ -148,7 +152,9 @@ class SugiyamaLayout:
                 preferred_gap=getattr(options, "preferred_gap", None),
                 max_gap=getattr(options, "max_gap", None),
                 ellipse_eta=getattr(options, "ellipse_eta", 0.0),
-                use_nonuniform_y=getattr(options, "use_nonuniform_y", True),
+                use_nonuniform_y=getattr(
+                    options, "use_nonuniform_y", not isinstance(self.layering_module, LpmLayering)
+                ),
                 optimize_horizontal=getattr(options, "optimize_horizontal", True),
                 use_target_widths=getattr(options, "use_target_widths", True),
                 real_spacing=getattr(options, "real_spacing", None),
@@ -628,6 +634,9 @@ class SugiyamaLayout:
             h.update_all_nodes_pos()
         structural_metrics = calculate_metrics(h)
         # 添加虚拟节点
+        h.reversed_branches = {
+            (u, v) for u in g.get_all_nodes() for v in reversed_edges.reversed.data[u]
+        }
         long_edges, t_nodes = h.add_dummy_nodes()
         # 同步更新反向边
         self.update_reversed_edges(reversed_edges, long_edges)
@@ -653,7 +662,14 @@ class SugiyamaLayout:
         }
         # total_elements = sum(len(sublist) for sublist in h.layers)
         # 3-交叉最小化
-        self.crossing_module.run(h)
+        if (isinstance(self.crossing_module, PathAwareOrdering)
+                and isinstance(self.positioning_module, FastAndSimplePositioning)):
+            canvas = self.positioning_module.canvas_config
+            self.crossing_module.run(
+                h, self.positioning_module.layer_demand(h), getattr(canvas, "width", None)
+            )
+        else:
+            self.crossing_module.run(h)
         self.enlarge_loop_boxes(reversed_edges)
         # 4-节点定位
         dimensions, cross = self.positioning_module.run(h, start)
@@ -722,6 +738,20 @@ class SugiyamaLayout:
             report["strict_direction_valid"] = False
             report["acceptance"]["strict_direction"] = False
             report["accepted"] = all(report["acceptance"].values())
+        ordering = self.crossing_module
+        if isinstance(ordering, PathAwareOrdering):
+            report["path_ordering"] = {
+                "iterations": ordering.iterations,
+                "chain_moves": ordering.chain_moves,
+                "serial_moves": ordering.serial_moves,
+                "vnd_passes": ordering.vnd_passes,
+                "wide_moves": ordering.wide_moves,
+                "endpoint_moves": ordering.endpoint_moves,
+                "initial": ordering.initial_score.report(),
+                "best": ordering.best_score.report(),
+                "zigzag_branches": ordering.zigzag_branches,
+                "reversed_branches": sorted((v, u) for u, v in h.reversed_branches),
+            }
         report["objective_submetrics_before_order"] = before_order_metrics
         report["objective_submetrics_after_route"] = compute_objective_submetrics(
             report

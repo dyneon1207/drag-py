@@ -10,12 +10,13 @@ class SvgImage:
         self.m_margin = margin
         self.m_data = []
 
-    def draw_polyline(self, points: Sequence[vec2], color: str = "black"):
+    def draw_polyline(self, points: Sequence[vec2], color: str = "black", width: float = 1):
         if any(p is None for p in points):
             return
         points_str = " ".join([f"{p.x},{p.y}" for p in points])
+        style = '' if width == 1 else f' stroke-width="{width}" stroke-linejoin="round"'
         self.m_data.append(
-            f'<polyline points="{points_str}" stroke="{color}" fill="none" />'
+            f'<polyline points="{points_str}" stroke="{color}"{style} fill="none" />'
         )
 
     def draw_circle(self, center: vec2, r: float, color: str = "black"):

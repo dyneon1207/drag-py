@@ -45,7 +45,7 @@ def draw_edge(img: SvgImage, p: EdgeAttr, opts: DrawingOptions, arrow_size: floa
     print("绘制分支:", p.u, p.v, " ".join([str(p) for p in p.points]))
 
     # draw the lines
-    img.draw_polyline(p.points, color)
+    img.draw_polyline(p.points, color, opts.edge_widths.get((p.u, p.v), 1))
     # HACK 张志龙的改动
     # radius = 15  # 这里要跟随图内节点的半径
     # adjusted_points = adjust_points_for_circles(p.points, radius)

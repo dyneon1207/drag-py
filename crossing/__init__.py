@@ -8,3 +8,4 @@ from .FastCrossingCounter import (
     count_double_layer_crossings,
     count_hierarchy_crossings,
 )
+from .path_ordering import PathAwareOrdering

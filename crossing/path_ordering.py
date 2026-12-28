@@ -1,0 +1,520 @@
+"""Ordering on fixed layers. No node coordinates or circular arcs are fitted."""
+
+import random
+from collections import defaultdict
+from itertools import pairwise
+from math import sqrt
+from typing import NamedTuple
+
+from graph import GraphAttr, Hierarchy
+
+from .BarycentricHeuristic import BarycentricHeuristic
+from .FastCrossingCounter import count_double_layer_crossings
+
+
+class OrderingScore(NamedTuple):
+    """Tuple comparison defines the priority of all complete layouts."""
+
+    zigzags: int
+    crossings: int
+    interval: float
+    change: float
+
+    def report(self):
+        # Preserve the existing path_ordering serialization.
+        return self.crossings, self.interval, self.zigzags, self.change
+
+
+def _prefix_conflicts(intervals):
+    """Largest forced move against each direction in every prefix."""
+    high, low = -float("inf"), float("inf")
+    right = left = 0.0
+    for lower, upper in intervals:
+        right = max(right, high - upper)
+        left = max(left, lower - low)
+        yield right, left
+        high, low = max(high, lower), min(low, upper)
+
+
+def interval_conflict(intervals):
+    """Minimum worst violation with at most one horizontal reversal (§4.4)."""
+    suffix = list(_prefix_conflicts(reversed(intervals)))
+    # Reversing the suffix also reverses the direction of travel.
+    return min(
+        min(max(r, back_r), max(l, back_l))
+        for (r, l), (back_r, back_l) in zip(
+            _prefix_conflicts(intervals), reversed(suffix)
+        )
+    )
+
+
+def _relative(slot, size):
+    return slot / (size - 1) if size > 1 else 0.5
+
+
+def _paths(starts, interior, successors):
+    for u in starts:
+        if u in interior:
+            continue
+        for v in successors[u]:
+            if v not in interior:
+                continue
+            path = [u, v]
+            while path[-1] in interior:
+                path.append(successors[path[-1]][0])
+            yield tuple(path)
+
+
+class PathOrdering:
+    def __init__(self, h, demands=None, canvas_width=None):
+        self.h = h
+        self.layers = h.layers
+        g = h.graph()
+        self.rank = {u: k for k, row in enumerate(h.layers) for u in row}
+        self.out = {u: tuple(g.out_neighbours(u)) for u in self.rank}
+        self.inc = {u: tuple(g.in_neighbours(u)) for u in self.rank}
+        self.edges = [[] for _ in h.layers]
+        for u, vs in self.out.items():
+            for v in vs:
+                if self.rank[v] == self.rank[u] + 1:
+                    self.edges[self.rank[u]].append((u, v))
+        serial = {u for u in self.rank if len(self.out[u]) == len(self.inc[u]) == 1}
+        self.dummy = {u for u in serial if g.is_dummy_node(u)}
+        self.long = list(_paths(self.rank, self.dummy, self.out))
+        # A feedback edge does not continue the forward flow on either side.
+        self.feedback = {p for p in self.long if (p[0], p[-1]) in h.reversed_branches}
+        for u, v in h.reversed_branches:
+            serial.discard(u)
+            serial.discard(v)
+        self.serial = [
+            p
+            for p in _paths(self.rank, serial, self.out)
+            if any(u not in self.dummy for u in p[1:-1])
+        ]
+        self.paths = self.long + self.serial
+        self.by_node = defaultdict(set)
+        for p in self.paths:
+            for u in p:
+                self.by_node[u].add(p)
+
+        # With the positioning module's uniform gap, row demand is order invariant.
+        if demands is not None:
+            self.width = {u: w for d in demands for u, w in zip(d["objects"], d["q"])}
+            self.gap = [d["g_min"] for d in demands]
+        else:
+            self.width = {
+                u: GraphAttr.node_size * (1 if u in self.dummy else 2)
+                for u in self.rank
+            }
+            self.gap = [GraphAttr.node_dist] * len(h.layers)
+        spans = [
+            sum(self.width[u] for u in row) + len(row) * self.gap[k]
+            for k, row in enumerate(h.layers)
+        ]
+        self.scale = canvas_width or max([1.0] + spans)
+        self.space = []
+        for k, span in enumerate(spans):
+            t = 2 * k / max(1, len(spans) - 1) - 1
+            target = self.scale * (sqrt(1 - t * t) if abs(t) < 1 else 1)
+            self.space.append(max(span, target))
+        self.refresh()
+
+    def refresh(self):
+        self.pos = {u: j for row in self.layers for j, u in enumerate(row)}
+        self.relative = {
+            u: _relative(self.pos[u], len(self.layers[k])) for u, k in self.rank.items()
+        }
+
+    def crossings(self):
+        return sum(
+            count_double_layer_crossings(a, b, edges)
+            for a, b, edges in zip(self.layers, self.layers[1:], self.edges)
+        )
+
+    def continuity(self, paths):
+        turns = 0
+        change = 0.0
+        for path in paths:
+            prev = self.relative[path[0]]
+            last = direction = flips = 0
+            total = 0.0
+            for i, u in enumerate(path[1:]):
+                x = self.relative[u]
+                step = x - prev
+                if i:
+                    total += abs(step - last)
+                if step:
+                    flips += direction * step < 0
+                    direction = step
+                prev, last = x, step
+            if path not in self.feedback:
+                turns += max(0, flips - 1)
+            change += total / (len(path) - 2)
+        return turns, round(change, 10)
+
+    def zigzag_branches(self):
+        """Map flagged paths back to real edges, including serial paths."""
+        branches = set()
+        for path in self.paths:
+            turns, _ = self.continuity([path])
+            if turns:
+                branches.update(pairwise(u for u in path if u not in self.dummy))
+        return sorted(branches)
+
+    def _row_bounds(self, k):
+        row, gap, space = self.layers[k], self.gap[k], self.space[k]
+        cursor = -space / 2 + gap / 2
+        slack = max(0, space - sum(self.width[u] + gap for u in row))
+        for u in row:
+            x = cursor + self.width[u] / 2
+            yield u, (x, x + slack)
+            cursor += self.width[u] + gap
+
+    def _conflict(self, bounds, paths):
+        return sum(interval_conflict([bounds[u] for u in p]) for p in paths)
+
+    def score(self):
+        bounds = dict(
+            item for k in range(len(self.layers)) for item in self._row_bounds(k)
+        )
+        conflict = self._conflict(bounds, self.long)
+        turns, change = self.continuity(self.paths)
+        return OrderingScore(
+            turns, self.crossings(), round(conflict / self.scale, 10), change
+        )
+
+    def greedy(self):
+        """Reduce extra reversals first, then crossings, then positional change."""
+        changed = True
+        while changed:
+            changed = False
+            for row in self.layers:
+                for i in range(len(row) - 1):
+                    u, v = row[i : i + 2]
+                    delta = 0
+                    for adj in (self.inc, self.out):
+                        for a in adj[u]:
+                            for b in adj[v]:
+                                delta += (self.pos[a] < self.pos[b]) - (
+                                    self.pos[a] > self.pos[b]
+                                )
+                    affected = self.by_node[u] | self.by_node[v]
+                    if not affected and delta >= 0:
+                        continue
+                    turns, change = self.continuity(affected)
+                    r = self.relative
+                    r[u], r[v] = r[v], r[u]
+                    new_turns, new_change = self.continuity(affected)
+                    if (new_turns, delta, new_change) >= (turns, 0, change):
+                        r[u], r[v] = r[v], r[u]
+                        continue
+                    row[i], row[i + 1] = v, u
+                    self.pos[u], self.pos[v] = i + 1, i
+                    changed = True
+        self.h.update_all_nodes_pos()
+
+    def _slots(self, path, i, *, wide=False, endpoints=False):
+        u = path[i]
+        n = len(self.layers[self.rank[u]])
+        old = self.pos[u]
+        if i == 0 or i == len(path) - 1:
+            if endpoints:
+                return range(max(0, old - 1), min(n, old + 2))
+            return [old]
+        if wide or n <= 7:
+            return range(n)
+        t = i / (len(path) - 1)
+        target = (1 - t) * self.relative[path[0]] + t * self.relative[path[-1]]
+        return sorted(
+            {
+                0,
+                n - 1,
+                old,
+                max(0, old - 1),
+                min(n - 1, old + 1),
+                round(target * (n - 1)),
+            }
+        )
+
+    def _transition(self, u, v, left, right):
+        """Crossings of u-v against background edges for each slot pair."""
+        # Sweep the upper slot across background sources. Each passed edge
+        # adds one crossing below its target and removes one above it.
+        k = self.rank[u]
+        events = [[] for _ in self.layers[k]]
+        counts = [0] * len(self.layers[k + 1])
+        for a, b in self.edges[k]:
+            if a == u or b == v:
+                continue
+            x = self.pos[a] - (self.pos[a] > self.pos[u])
+            y = self.pos[b] - (self.pos[b] > self.pos[v])
+            events[x].append(y)
+            counts[y] += 1
+        costs = {}
+        passed = start = 0
+        for j in left:
+            while passed < j:
+                for y in events[passed]:
+                    start += 1
+                    counts[y] -= 2
+                passed += 1
+            row = [start]
+            for delta in counts[:-1]:
+                row.append(row[-1] + delta)
+            costs[j] = {r: row[r] for r in right}
+        return costs
+
+    def _endpoint_delta(self, u, chain_neighbour, slot):
+        """Other incident edges of a real endpoint shifted by one slot."""
+        if slot == self.pos[u]:
+            return 0
+        v = self.layers[self.rank[u]][slot]
+        direction = 1 if slot > self.pos[u] else -1
+        delta = 0
+        for adj in (self.inc, self.out):
+            for a in adj[u]:
+                if a == chain_neighbour:
+                    continue
+                for b in adj[v]:
+                    delta += (self.pos[a] < self.pos[b]) - (self.pos[a] > self.pos[b])
+        return direction * delta
+
+    def proposals(self, path, *, wide=False, endpoints=False, limit=4):
+        """Top-K paths by extra turns, then crossings, then second differences."""
+        slots = [
+            self._slots(path, i, wide=wide, endpoints=endpoints)
+            for i in range(len(path))
+        ]
+        values = [
+            {j: _relative(j, len(self.layers[self.rank[u]])) for j in row}
+            for u, row in zip(path, slots)
+        ]
+        # Direction must survive equal-position steps. The first reversal
+        # is free, so a suffix depends on whether that allowance was used.
+        count_turns = path not in self.feedback
+        modes = ((0, False), (-1, False), (1, False), (-1, True), (1, True))
+        end = {k: (0, self._endpoint_delta(path[-1], path[-2], k)) for k in slots[-1]}
+        suffix = dict.fromkeys(modes, end)
+        arcs = [{} for _ in path]
+        for i in range(len(path) - 2, -1, -1):
+            costs = self._transition(path[i], path[i + 1], slots[i], slots[i + 1])
+            best = {mode: {} for mode in modes}
+            for j, row in costs.items():
+                x = values[i][j]
+                transitions = [
+                    (k, c, (values[i + 1][k] > x) - (values[i + 1][k] < x))
+                    for k, c in row.items()
+                ]
+                for mode in modes:
+                    direction, turned = mode
+                    minimum = None
+                    choices = []
+                    for k, c, sign in transitions:
+                        reverse = sign * direction < 0
+                        following = (sign or direction, turned or reverse)
+                        turns, cross = suffix[following][k]
+                        cost = (turns + (count_turns and turned and reverse), cross + c)
+                        if minimum is None or cost < minimum:
+                            minimum = cost
+                            choices = [(k, following)]
+                        elif cost == minimum:
+                            choices.append((k, following))
+                    best[mode][j] = minimum
+                    arcs[i][j, mode] = choices
+            suffix = best
+        start_mode = (0, False)
+        starts = {
+            j: (turns, c + self._endpoint_delta(path[0], path[1], j))
+            for j, (turns, c) in suffix[start_mode].items()
+        }
+        minimum = min(starts.values())
+        states = {
+            (None, j, start_mode): [(0.0, (j,))]
+            for j, c in starts.items()
+            if c == minimum
+        }
+        for i in range(1, len(path)):
+            updated = defaultdict(list)
+            for (t, j, mode), prefixes in states.items():
+                for k, following in arcs[i - 1][j, mode]:
+                    bend = (
+                        abs(values[i][k] - 2 * values[i - 1][j] + values[i - 2][t])
+                        if i > 1
+                        else 0.0
+                    )
+                    for change, prefix in prefixes:
+                        updated[j, k, following].append((change + bend, prefix + (k,)))
+            states = {key: sorted(items)[:limit] for key, items in updated.items()}
+        finalists = sorted(item for group in states.values() for item in group)
+        return [item[1] for item in finalists[:limit]]
+
+    def coordinate(self, paths, *, wide=False, endpoints=False):
+        accepted = 0
+        bounds = dict(
+            item for k in range(len(self.layers)) for item in self._row_bounds(k)
+        )
+        long_edges = set(self.long)
+
+        def local_score(pairs, affected):
+            cross = sum(
+                count_double_layer_crossings(
+                    self.layers[k], self.layers[k + 1], self.edges[k]
+                )
+                for k in pairs
+            )
+            turns, change = self.continuity(affected)
+            return OrderingScore(
+                turns,
+                cross,
+                round(self._conflict(bounds, long_edges & affected) / self.scale, 10),
+                change,
+            )
+
+        def apply(moves, undo=False):
+            for k, old, new in moves:
+                if undo:
+                    old, new = new, old
+                row = self.layers[k]
+                row.insert(new, row.pop(old))
+                for j, u in enumerate(row):
+                    self.pos[u] = j
+                    self.relative[u] = _relative(j, len(row))
+                bounds.update(self._row_bounds(k))
+
+        for path in paths:
+            if any(self.rank[v] != self.rank[u] + 1 for u, v in pairwise(path)):
+                continue
+            trials = []
+            for slots in self.proposals(path, wide=wide, endpoints=endpoints):
+                moves = [
+                    (self.rank[u], self.pos[u], slot)
+                    for u, slot in zip(path, slots)
+                    if self.pos[u] != slot
+                ]
+                if moves:
+                    trials.append(moves)
+            if not trials:
+                continue
+            # Use the same background for every candidate, including edges
+            # outside the chain's span when a real endpoint changes position.
+            rows = {k for moves in trials for k, _, _ in moves}
+            pairs = {
+                i for k in rows for i in (k - 1, k) if 0 <= i < len(self.layers) - 1
+            }
+            affected = {
+                p for k in rows for u in self.layers[k] for p in self.by_node[u]
+            }
+            best = local_score(pairs, affected)
+            winner = None
+            for moves in trials:
+                apply(moves)
+                score = local_score(pairs, affected)
+                apply(moves, undo=True)
+                if score < best:
+                    best, winner = score, moves
+            if winner:
+                apply(winner)
+                accepted += 1
+        self.h.update_all_nodes_pos()
+        return self.score(), accepted
+
+
+class PathAwareOrdering(BarycentricHeuristic):
+    """Alternate directional and bidirectional sweeps on a fixed hierarchy."""
+
+    def run(self, h: Hierarchy, demands=None, canvas_width=None) -> None:
+        search = PathOrdering(h, demands, canvas_width)
+        self.initial_score = self.best_score = search.score()
+        best = [row[:] for row in h.layers]
+        self.iterations = self.chain_moves = self.serial_moves = 0
+        for restart in range(self.random_iters):
+            if restart:
+                for row in h.layers:
+                    random.shuffle(row)
+                h.update_all_nodes_pos()
+            failures = 0
+            seen = set()
+            while failures < self.forgiveness:
+                phase = self.iterations % 4
+                signature = (phase, bool(failures), tuple(map(tuple, h.layers)))
+                if signature in seen:
+                    break
+                seen.add(signature)
+                self.barycenter(h, phase, bidirectional=phase >= 2)
+                search.refresh()
+                if self.trans:
+                    search.greedy()
+                score, moves = search.coordinate(search.long)
+                self.chain_moves += moves
+                self.iterations += 1
+                if score < self.best_score:
+                    self.best_score = score
+                    best = [row[:] for row in h.layers]
+                    failures = 0
+                else:
+                    failures += 1
+        self.vnd_passes = self.wide_moves = self.endpoint_moves = 0
+
+        def restore():
+            for row, saved in zip(h.layers, best):
+                row[:] = saved
+            h.update_all_nodes_pos()
+            search.refresh()
+
+        restore()
+        # Each accepted neighborhood resets the search. A rejected greedy
+        # sweep may change D_I, so retry the chain alone from the incumbent.
+        while True:
+            self.vnd_passes += 1
+            if self.trans:
+                search.greedy()
+            score, moves = search.coordinate(search.long)
+            self.chain_moves += moves
+            if score >= self.best_score and h.layers != best:
+                restore()
+                score, moves = search.coordinate(search.long)
+                self.chain_moves += moves
+            if score >= self.best_score:
+                score, moves = search.coordinate(search.long, wide=True)
+                self.wide_moves += moves
+            if score >= self.best_score and search.serial:
+                score, moves = search.coordinate(search.serial, wide=True)
+                self.serial_moves += moves
+            if score >= self.best_score:
+                score, moves = search.coordinate(
+                    search.paths, wide=True, endpoints=True
+                )
+                self.endpoint_moves += moves
+            if score >= self.best_score:
+                restore()
+                break
+            self.best_score = score
+            best = [row[:] for row in h.layers]
+        self.min_cross = self.best_score.crossings
+        self.zigzag_branches = search.zigzag_branches()
+
+    def barycenter(self, h: Hierarchy, i: int, bidirectional=False) -> None:
+        g = h.graph()
+        weights = {}
+
+        def relative(v):
+            return _relative(h.get_pos(v), len(h.get_layer(v)))
+
+        downward = i % 2 == 0
+        order = range(1, h.size()) if downward else range(h.size() - 2, -1, -1)
+        for k in order:
+            row = h.layers[k]
+            for u in row:
+                neighbours = g.in_neighbours(u) if downward else g.out_neighbours(u)
+                if not neighbours:
+                    weights[u] = relative(u)
+                    continue
+                weight = sum(relative(v) for v in neighbours) / len(neighbours)
+                if bidirectional and g.is_dummy_node(u):
+                    other = g.out_neighbours(u) if downward else g.in_neighbours(u)
+                    if other:
+                        weight = 0.75 * weight + 0.25 * relative(other[0])
+                weights[u] = weight
+            row.sort(key=lambda u: weights[u])
+            for j, u in enumerate(row):
+                h.set_pos(u, j)

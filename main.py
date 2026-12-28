@@ -18,7 +18,7 @@ from igraph import Graph as Digraph
 from draw import DrawingOptions, draw_svg_image
 from graph import Graph
 from layering import ShapeAwareLayering
-from layout import SugiyamaLayout
+from layout import Route1Config, SugiyamaLayout
 
 
 # ==================== 运行配置（修改这里后运行 pixi run run） ====================
@@ -105,24 +105,65 @@ def create_graph_from_file(filename, drop_isolated=True):
     return g
 
 
-def main():
+def has_extra_turns(points):
+    """Horizontal reversals on the final polyline, ignoring vertical segments."""
+    direction = turns = 0
+    for a, b in zip(points, points[1:]):
+        dx = b.x - a.x
+        if abs(dx) <= 1e-7:
+            continue
+        turns += direction * dx < 0
+        direction = dx
+    return turns > 1
+
+
+def zigzag_options(layout):
+    # Rank changes predict continuity but cannot identify visible reversals.
+    opts = DrawingOptions()
+    for edge in layout.edges():
+        if edge.u != edge.v and has_extra_turns(edge.points):
+            key = (edge.u, edge.v)
+            opts.edge_colors[key] = "red"
+            opts.edge_widths[key] = 6
+    return opts
+
+
+def main(v2_input=None, cycle_removed=False, mark_zigzags=False):
     # 读取文件创建有向图
-    g = create_graph_from_file(INPUT_PATH)
-    layout = SugiyamaLayout(g)
-    if USE_SHAPE_AWARE:
-        layout.reg_module(ShapeAwareLayering())
+    input_path = v2_input or INPUT_PATH
+    g = create_graph_from_file(input_path)
+    if v2_input:
+        mode = "cycle_removed" if cycle_removed else "strict"
+        layout = SugiyamaLayout(g, route1_config=Route1Config(mode=mode))
+        output_path = Path("out") / f"{Path(input_path).stem}-v2.svg"
+    else:
+        layout = SugiyamaLayout(g)
+        if USE_SHAPE_AWARE:
+            layout.reg_module(ShapeAwareLayering())
+        output_path = Path(OUTPUT_SVG)
     layout.run()
 
-    output_path = Path(OUTPUT_SVG)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    draw_svg_image(layout, DrawingOptions(), str(output_path))
+    opts = DrawingOptions()
+    if mark_zigzags:
+        output_path = output_path.with_stem(output_path.stem + "-zigzags")
+        opts = zigzag_options(layout)
+        print(f"marked_branches={len(opts.edge_colors)}")
+        for u,v in opts.edge_colors:
+            print(f"marked_edge={g.get_node_attr(u, 'label')}->{g.get_node_attr(v, 'label')}")
+    draw_svg_image(layout, opts, str(output_path))
 
-    png_path = Path(OUTPUT_PNG) if OUTPUT_PNG else output_path.with_suffix(".png")
+    png_path = Path(OUTPUT_PNG) if OUTPUT_PNG and not v2_input else output_path.with_suffix(".png")
     png_path.parent.mkdir(parents=True, exist_ok=True)
     cairosvg.svg2png(url=str(output_path), write_to=str(png_path))
 
-    print(f"input={INPUT_PATH}")
-    print(f"mode={'shape-aware' if USE_SHAPE_AWARE else 'default'}")
+    print(f"input={input_path}")
+    if v2_input:
+        print(f"mode=v2/{mode}")
+        for report in layout.route1_components:
+            print(f"ordering={report['path_ordering']}")
+    else:
+        print(f"mode={'shape-aware' if USE_SHAPE_AWARE else 'default'}")
     print(f"output={output_path}")
     print(f"png_output={png_path}")
     print(f"dimensions={layout.dimensions()}")
@@ -132,4 +173,15 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--v2", metavar="FILE", help="最长路径分层与通路连续性排序")
+    parser.add_argument("--cycle-removed", action="store_true", help="含环输入仅做去环诊断")
+    parser.add_argument("--mark-zigzags", action="store_true", help="按实际折线横坐标标红多次换向的分支")
+    args = parser.parse_args()
+    if args.mark_zigzags and not args.v2:
+        parser.error("--mark-zigzags 需要指定 --v2 FILE")
+    if args.cycle_removed and not args.v2:
+        parser.error("--cycle-removed 需要指定 --v2 FILE")
+    main(args.v2, args.cycle_removed, args.mark_zigzags)

@@ -75,6 +75,127 @@ def test_equal_crossings_keep_better_order_and_fixed_ranks():
     assert h.layers == saved
 
 
+def test_complete_score_counts_same_conflict_once():
+    search = PathOrdering(hierarchy())
+    bounds = {u: (0, 0) for u in search.rank}
+    path = max(search.long, key=len)
+    bounds[path[1]] = (10, 10)
+    assert search._score(bounds, search.paths, 0).infeasible == 1
+    assert search._complete_score(bounds, 0).infeasible == 1
+    assert search.propagation["chains"] == [(path[0], path[-1])]
+
+
+def test_complete_score_counts_only_proven_multichain_conflicts(monkeypatch):
+    search = PathOrdering(hierarchy())
+    bounds = search._bounds()
+    base = search._score(bounds, search.paths, search.crossings())
+    chains = [(p[0], p[-1]) for p in search.long[:2]]
+    conflict = {"status": "conflict", "chains": chains, "layers": [1], "rounds": 1}
+
+    monkeypatch.setattr("crossing.path_ordering.propagate", lambda *args: conflict)
+    score = search._complete_score(bounds, search.crossings())
+    assert score.infeasible == len(chains)
+    assert score[1:] == base[1:]
+    assert search.score() == score
+
+    round_limit = dict(conflict, status="round_limit")
+    monkeypatch.setattr("crossing.path_ordering.propagate", lambda *args: round_limit)
+    score = search._complete_score(bounds, search.crossings())
+    assert score == base
+
+
+def test_conflict_paths_returns_only_reported_long_chains(monkeypatch):
+    search = PathOrdering(hierarchy())
+    expected = search.long[:2]
+    chains = [(p[0], p[-1]) for p in expected]
+    report = {"status": "conflict", "chains": chains, "layers": [1], "rounds": 1}
+    monkeypatch.setattr("crossing.path_ordering.propagate", lambda *args: report)
+
+    search._complete_score(search._bounds(), search.crossings())
+    assert search.conflict_paths() == expected
+
+    search.propagation = dict(report, status="round_limit")
+    assert search.conflict_paths() == []
+
+
+def test_ordering_feedback_targets_conflict_chains(monkeypatch):
+    ordering = PathAwareOrdering()
+    ordering.random_iters = 0
+    ordering.trans = False
+    calls = []
+    h = hierarchy()
+    saved = [row[:] for row in h.layers]
+    chain = PathOrdering(h).long[0]
+    target = (chain[0], chain[-1])
+
+    def report(layers, paths, bounds):
+        if layers != saved:
+            return {"status": "stable"}
+        return {"status": "conflict", "chains": [target]}
+
+    def coordinate(self, paths, **kwargs):
+        calls.append((list(paths), kwargs))
+        if kwargs.get("feedback"):
+            assert self.layers == saved
+            return self.score(), 0
+        if kwargs.get("endpoints"):
+            self.layers[2].reverse()
+            self.refresh()
+        return self.score()._replace(infeasible=100), 0
+
+    monkeypatch.setattr(PathOrdering, "coordinate", coordinate)
+    monkeypatch.setattr("crossing.path_ordering.propagate", report)
+    ordering.run(h)
+    assert ordering.feedback_rounds == 1
+    paths, options = calls[-1]
+    assert paths == [chain]
+    assert options == {"wide": True, "endpoints": True, "feedback": True}
+    assert ordering.feedback_chains == [target]
+
+
+def test_solver_rounds_are_printed_individually(capsys):
+    from main import print_joint_rounds
+
+    report = {"turn_positioning": {"joint": {"rounds": [
+        {"round": 1, "status": "optimal", "cuts_added": 2}
+    ]}}}
+    print_joint_rounds(report)
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 1
+    assert lines[0].startswith("joint_round=")
+    assert "'round': 1" in lines[0] and "'cuts_added': 2" in lines[0]
+    print_joint_rounds({"turn_positioning": {}})
+    assert capsys.readouterr().out == ""
+
+
+def test_feedback_coordinate_scores_propagation_for_each_candidate(monkeypatch):
+    from crossing.path_ordering import OrderingScore
+
+    search = PathOrdering(hierarchy())
+    path = search.long[0]
+    chain = (path[0], path[-1])
+    conflict = {"status": "conflict", "chains": [chain], "layers": [1], "rounds": 1}
+    stable = {"status": "stable", "rounds": 1}
+    search.propagation = conflict
+    original = [search.pos[u] for u in path]
+    first = original[:]
+    first[2] = (first[2] + 1) % len(search.layers[search.rank[path[2]]])
+    second = original[:]
+    second[1] = (second[1] + 1) % len(search.layers[search.rank[path[1]]])
+    target = second[1]
+
+    def report(*args):
+        return stable if search.pos[path[1]] == target else conflict
+
+    monkeypatch.setattr(search, "proposals", lambda p, **kwargs: [first, second])
+    monkeypatch.setattr(search, "_score", lambda *args: OrderingScore(len(args[3]), 0, 0, 0))
+    monkeypatch.setattr("crossing.path_ordering.propagate", report)
+    score, moves = search.coordinate([path], wide=True, endpoints=True, feedback=True)
+    assert moves == 1
+    assert score.infeasible == 0
+    assert search.pos[path[1]] == target
+
+
 def test_v2_default_uses_fixed_layers_and_reports_actual_order():
     layout = SugiyamaLayout(network(), route1_config=Route1Config())
     layout.run()

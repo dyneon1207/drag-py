@@ -118,6 +118,12 @@ def zigzag_options(layout):
     return opts
 
 
+def print_joint_rounds(report):
+    rounds = report.get("turn_positioning", {}).get("joint", {}).get("rounds", [])
+    for record in rounds:
+        print(f"joint_round={record}")
+
+
 def main(v2_input=None, cycle_removed=False, mark_zigzags=False, order_only=False):
     # 读取文件创建有向图
     input_path = v2_input or INPUT_PATH
@@ -160,6 +166,7 @@ def main(v2_input=None, cycle_removed=False, mark_zigzags=False, order_only=Fals
         for report in layout.route1_components:
             print(f"ordering={report['path_ordering']}")
             print(f"turn_positioning={report['turn_positioning']}")
+            print_joint_rounds(report)
     else:
         print(f"mode={'shape-aware' if USE_SHAPE_AWARE else 'default'}")
     print(f"output={output_path}")

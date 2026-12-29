@@ -174,14 +174,27 @@ class PathOrdering:
     def _bounds(self):
         return dict(item for k in range(len(self.layers)) for item in self._row_bounds(k))
 
-    def _score(self, bounds, affected, cross):
-        costs = [self.chain_cost(tuple(bounds[u] for u in p))
+    def _score(self, bounds, affected, cross, conflicts=()):
+        costs = [((p[0], p[-1]), self.chain_cost(tuple(bounds[u] for u in p)))
                  for p in affected if p in self.long_set]
-        return OrderingScore(sum(c > EPS for c in costs), cross,
-                             round(sum(costs) / self.scale, 10), self.continuity(affected)[1])
+        bad = set(conflicts)
+        bad.update(chain for chain, cost in costs if cost > EPS)
+        return OrderingScore(len(bad), cross,
+                             round(sum(c for _, c in costs) / self.scale, 10), self.continuity(affected)[1])
+
+    def _complete_score(self, bounds, cross):
+        self.propagation = propagate(self.layers, self.long, bounds)
+        conflicts = self.propagation["chains"] if self.propagation["status"] == "conflict" else ()
+        return self._score(bounds, self.paths, cross, conflicts)
+
+    def conflict_paths(self):
+        if getattr(self, "propagation", {}).get("status") != "conflict":
+            return []
+        chains = set(self.propagation["chains"])
+        return [p for p in self.long if (p[0], p[-1]) in chains]
 
     def score(self):
-        return self._score(self._bounds(), self.paths, self.crossings())
+        return self._complete_score(self._bounds(), self.crossings())
 
     def greedy(self):
         """Compare the complete lexicographic objective on the affected paths."""
@@ -353,11 +366,13 @@ class PathOrdering:
         finalists = sorted(item for group in states.values() for item in group)
         return [item[1] for item in finalists[:limit]]
 
-    def coordinate(self, paths, *, wide=False, endpoints=False):
+    def coordinate(self, paths, *, wide=False, endpoints=False, feedback=False):
         accepted = 0
         bounds = self._bounds()
 
         def local_score(pairs, affected):
+            if feedback:
+                return self._complete_score(bounds, self.crossings())
             cross = sum(
                 count_double_layer_crossings(
                     self.layers[k], self.layers[k + 1], self.edges[k]
@@ -412,8 +427,7 @@ class PathOrdering:
                 apply(winner)
                 accepted += 1
         self.h.update_all_nodes_pos()
-        self.propagation = propagate(self.layers, self.long, bounds)
-        return self._score(bounds, self.paths, self.crossings()), accepted
+        return self._complete_score(bounds, self.crossings()), accepted
 
 
 class PathAwareOrdering(BarycentricHeuristic):
@@ -424,6 +438,8 @@ class PathAwareOrdering(BarycentricHeuristic):
         self.initial_score = self.best_score = search.score()
         best = [row[:] for row in h.layers]
         self.iterations = self.chain_moves = self.serial_moves = 0
+        self.feedback_rounds = self.feedback_moves = 0
+        self.feedback_chains = []
         for restart in range(self.random_iters):
             if restart:
                 for row in h.layers:
@@ -482,6 +498,18 @@ class PathAwareOrdering(BarycentricHeuristic):
                     search.paths, wide=True, endpoints=True
                 )
                 self.endpoint_moves += moves
+            if score >= self.best_score:
+                restore()
+                score = search.score()
+                feedback_paths = search.conflict_paths()
+                if not feedback_paths:
+                    break
+                self.feedback_chains = [(p[0], p[-1]) for p in feedback_paths]
+                score, moves = search.coordinate(
+                    feedback_paths, wide=True, endpoints=True, feedback=True
+                )
+                self.feedback_rounds += 1
+                self.feedback_moves += moves
             if score >= self.best_score:
                 restore()
                 break

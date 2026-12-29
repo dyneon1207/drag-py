@@ -8,6 +8,9 @@ from crossing.convexity import EPS, ellipse_factors
 from vec2 import cross, distance, dot, vec2
 
 
+_DECOMPOSITION_MIN_CHOICES = 100
+
+
 def polyline_quality(lines):
     """Measure turns and variation of signed circumcircle curvature within each edge."""
     maximum = variation = largest_jump = 0.0
@@ -130,19 +133,15 @@ def _row_constraints(solver, x, demands, width, factors):
             solver.Add(x[b] - x[a] >= row["g_min"] + (q[i] + q[i + 1]) / 2)
 
 
-def joint_positions(demands, chains, factors, minimum, limit, obstacles, deadline):
-    """Choose a single sign per long edge and a common ellipse width, without reordering."""
-    from ortools.linear_solver import pywraplp
-
-    if minimum > limit + EPS:
-        return None, None, {"status": "capacity_infeasible"}
-    solver = pywraplp.Solver.CreateSolver("SCIP")
-    if solver is None:
-        return None, None, {"status": "solver_unavailable"}
-    solver.SetSolverSpecificParametersAsString("numerics/feastol = 1e-8")
+def _positioning_model(solver, demands, factors, minimum, limit):
     width = solver.NumVar(min(minimum, limit), limit, "width")
     x = {u: solver.NumVar(0, limit, "") for d in demands for u in d["objects"]}
     _row_constraints(solver, x, demands, width, factors)
+    return width, x
+
+
+def _convex_master_model(solver, demands, chains, factors, minimum, limit):
+    width, x = _positioning_model(solver, demands, factors, minimum, limit)
     choices = {}
     for path in chains:
         if len(path) < 4:
@@ -153,27 +152,236 @@ def joint_positions(demands, chains, factors, minimum, limit, obstacles, deadlin
             bend = x[a] - 2 * x[b] + x[c]
             solver.Add(bend >= -2 * limit * (1 - sign))
             solver.Add(bend <= 2 * limit * sign)
+    return width, x, choices
+
+
+def _solve_record(info, phase, started):
+    record = {
+        "round": len(info["rounds"]) + 1,
+        "phase": phase,
+        "status": None,
+        "elapsed_ms": round((monotonic() - started) * 1000, 3),
+        "width": None,
+        "lower_bound": None,
+        "cuts_added": 0,
+    }
+    info["rounds"].append(record)
+    return record
+
+
+def _fixed_sign_positions(demands, chains, factors, minimum, limit, obstacles,
+                           signs, info, deadline):
+    """Solve the continuous positioning and obstacle model for fixed convex signs."""
+    from ortools.linear_solver import pywraplp
+
+    solver = pywraplp.Solver.CreateSolver("GLOP")
+    if solver is None:
+        return None, {"status": "solver_unavailable"}
+    # Dual simplex avoids GLOP's ABNORMAL status on degenerate obstacle cuts.
+    solver.SetSolverSpecificParametersAsString(
+        "use_dual_simplex: true use_preprocessing: false"
+    )
+    width, x = _positioning_model(solver, demands, factors, minimum, limit)
+    for path in chains:
+        if path[1] not in signs:
+            continue
+        sign = signs[path[1]]
+        for a, b, c in zip(path, path[1:], path[2:]):
+            solver.Add(sign * (x[a] - 2 * x[b] + x[c]) >= 0)
     solver.Minimize(width)
-    info = {}
+    while True:
+        remaining = int((deadline - monotonic()) * 1000)
+        if remaining <= 0:
+            return None, {"status": "time_limit"}
+        solver.SetTimeLimit(remaining)
+        started = monotonic()
+        status = solver.Solve()
+        record = _solve_record(info, "obstacle", started)
+        if status not in (solver.OPTIMAL, solver.FEASIBLE):
+            reason = {solver.INFEASIBLE: "infeasible", solver.NOT_SOLVED: "time_limit"}
+            record["status"] = reason.get(status, "solver_error")
+            return None, {"status": record["status"]}
+        record["status"] = "optimal" if status == solver.OPTIMAL else "feasible"
+        if not solver.VerifySolution(1e-6, False):
+            record["status"] = "numerical_error"
+            return None, {"status": "numerical_error"}
+        record["width"] = width.solution_value()
+        if status == solver.OPTIMAL:
+            record["lower_bound"] = record["width"]
+        result = {u: v.solution_value() for u, v in x.items()}
+        constraints = solver.NumConstraints()
+        added = _separate_obstacles(solver, x, result, obstacles)
+        record["cuts_added"] = solver.NumConstraints() - constraints
+        info["total_cuts_added"] += record["cuts_added"]
+        if not added:
+            return result, {"status": record["status"], "width": record["width"]}
+
+
+def _decomposed_positions(demands, chains, factors, minimum, limit, obstacles, deadline):
+    """Choose convex signs in a master problem and check fixed signs in an LP."""
+    from ortools.linear_solver import pywraplp
+
+    solver = pywraplp.Solver.CreateSolver("SCIP")
+    if solver is None:
+        return None, None, {"status": "solver_unavailable"}
+    solver.SetSolverSpecificParametersAsString("numerics/feastol = 1e-8")
+    _, _, choices = _convex_master_model(
+        solver, demands, chains, factors, minimum, limit
+    )
+    # Find a verified incumbent before spending the remaining budget on width.
+    solver.Minimize(0)
+    info = {
+        "rounds": [], "binary_choices": len(choices), "total_cuts_added": 0,
+        "decomposition": True, "candidates": 0, "no_good_cuts": 0,
+        "lower_bound": None,
+    }
     while True:
         remaining = int((deadline - monotonic()) * 1000)
         if remaining <= 0:
             return None, None, dict(info, status="time_limit")
         solver.SetTimeLimit(remaining)
+        started = monotonic()
         status = solver.Solve()
+        record = _solve_record(info, "master", started)
         if status not in (solver.OPTIMAL, solver.FEASIBLE):
             reason = {solver.INFEASIBLE: "infeasible", solver.NOT_SOLVED: "time_limit"}
-            return None, None, dict(info, status=reason.get(status, "solver_error"))
+            record["status"] = reason.get(status, "solver_error")
+            return None, None, dict(info, status=record["status"])
+        record["status"] = "optimal" if status == solver.OPTIMAL else "feasible"
         if not solver.VerifySolution(1e-6, False):
+            record["status"] = "numerical_error"
             return None, None, dict(info, status="numerical_error")
-        if not info and status == solver.OPTIMAL:
-            info["convex_width"] = width.solution_value()
-        result = {u: v.solution_value() for u, v in x.items()}
-        if _separate_obstacles(solver, x, result, obstacles):
-            continue
         signs = {v: 1 if var.solution_value() > 0.5 else -1 for v, var in choices.items()}
-        return result, signs, dict(info, status="optimal" if status == solver.OPTIMAL else "feasible",
-                                   width=width.solution_value(), lower_bound=solver.Objective().BestBound())
+        info["candidates"] += 1
+        result, report = _fixed_sign_positions(
+            demands, chains, factors, minimum, limit, obstacles, signs, info, deadline
+        )
+        if result is not None:
+            upper = report["width"]
+            info["initial_width"] = upper
+            if upper <= minimum + EPS:
+                return result, signs, dict(info, status="optimal", width=upper, lower_bound=minimum)
+            better, directions, optimization = _optimize_width(
+                demands, chains, factors, minimum, upper, obstacles, deadline,
+                incumbent=(result, signs),
+            )
+            for item in optimization["rounds"]:
+                item["round"] = len(info["rounds"]) + 1
+                info["rounds"].append(item)
+            info["total_cuts_added"] += optimization["total_cuts_added"]
+            info["optimization_status"] = optimization["status"]
+            info["lower_bound"] = optimization.get("lower_bound")
+            if better is not None and optimization["width"] <= upper:
+                return better, directions, dict(info, status=optimization["status"],
+                                                width=optimization["width"])
+            return result, signs, dict(info, status="feasible", width=upper)
+        if report["status"] != "infeasible":
+            return None, None, dict(info, status=report["status"])
+        if not choices:
+            return None, None, dict(info, status="infeasible")
+        # Exclude the complete failed assignment, not just one chain's sign.
+        terms = [
+            1 - var if var.solution_value() > 0.5 else var
+            for var in choices.values()
+        ]
+        solver.Add(solver.Sum(terms) >= 1)
+        info["no_good_cuts"] += 1
+
+
+def _decompose_after_timeout(demands, chains, factors, minimum, limit, obstacles,
+                              fallback_deadline, info):
+    if fallback_deadline is None:
+        return None, None, dict(info, status="time_limit")
+    result, signs, fallback = _decomposed_positions(
+        demands, chains, factors, minimum, limit, obstacles, fallback_deadline
+    )
+    original_cuts = info.get("total_cuts_added", 0)
+    combined = dict(info)
+    combined.update({key: value for key, value in fallback.items() if key != "rounds"})
+    combined["rounds"] = info.get("rounds", []) + fallback.get("rounds", [])
+    for number, record in enumerate(combined["rounds"], 1):
+        record["round"] = number
+    combined["total_cuts_added"] = original_cuts + fallback.get("total_cuts_added", 0)
+    combined["fallback_reason"] = "joint_time_limit"
+    return result, signs, combined
+
+
+def joint_positions(demands, chains, factors, minimum, limit, obstacles, deadline,
+                     *, fallback_deadline=None):
+    """Choose a single sign per long edge and a common ellipse width, without reordering."""
+    if minimum > limit + EPS:
+        return None, None, {"status": "capacity_infeasible"}
+    sign_choices = sum(len(path) >= 4 for path in chains)
+    if obstacles and sign_choices >= _DECOMPOSITION_MIN_CHOICES:
+        return _decomposed_positions(demands, chains, factors, minimum, limit, obstacles, deadline)
+    return _optimize_width(demands, chains, factors, minimum, limit, obstacles, deadline,
+                           fallback_deadline=fallback_deadline)
+
+
+def _optimize_width(demands, chains, factors, minimum, limit, obstacles, deadline,
+                    *, fallback_deadline=None, incumbent=None):
+    from ortools.linear_solver import pywraplp
+
+    solver = pywraplp.Solver.CreateSolver("SCIP")
+    if solver is None:
+        return None, None, {"status": "solver_unavailable", "rounds": [], "total_cuts_added": 0}
+    solver.SetSolverSpecificParametersAsString("numerics/feastol = 1e-8")
+    width, x, choices = _convex_master_model(
+        solver, demands, chains, factors, minimum, limit
+    )
+    solver.Minimize(width)
+    if incumbent is not None:
+        coords, signs = incumbent
+        solver.SetHint([width, *x.values(), *choices.values()],
+                       [limit, *(coords[u] for u in x), *(int(signs[v] > 0) for v in choices)])
+    info = {"rounds": [], "binary_choices": len(choices), "total_cuts_added": 0}
+    while True:
+        remaining = int((deadline - monotonic()) * 1000)
+        if remaining <= 0:
+            return _decompose_after_timeout(
+                demands, chains, factors, minimum, limit, obstacles,
+                fallback_deadline, dict(info, status="time_limit"),
+            )
+        # Reserve time to repair a narrower assignment with the continuous obstacle LP.
+        reserve = min(3000, remaining // 5) if incumbent is not None else 0
+        solver.SetTimeLimit(remaining - reserve)
+        started = monotonic()
+        status = solver.Solve()
+        record = _solve_record(info, "joint", started)
+        if status not in (solver.OPTIMAL, solver.FEASIBLE):
+            reason = {solver.INFEASIBLE: "infeasible", solver.NOT_SOLVED: "time_limit"}
+            record["status"] = reason.get(status, "solver_error")
+            if record["status"] == "time_limit":
+                return _decompose_after_timeout(
+                    demands, chains, factors, minimum, limit, obstacles,
+                    fallback_deadline, info,
+                )
+            return None, None, dict(info, status=record["status"])
+        record["status"] = "optimal" if status == solver.OPTIMAL else "feasible"
+        if not solver.VerifySolution(1e-6, False):
+            record["status"] = "numerical_error"
+            return None, None, dict(info, status="numerical_error")
+        if record["round"] == 1 and status == solver.OPTIMAL:
+            info["convex_width"] = width.solution_value()
+        record["width"] = width.solution_value()
+        record["lower_bound"] = solver.Objective().BestBound()
+        info["lower_bound"] = record["lower_bound"]
+        signs = {v: 1 if var.solution_value() > 0.5 else -1 for v, var in choices.items()}
+        result = {u: v.solution_value() for u, v in x.items()}
+        constraints = solver.NumConstraints()
+        added = _separate_obstacles(solver, x, result, obstacles)
+        record["cuts_added"] = solver.NumConstraints() - constraints
+        info["total_cuts_added"] += record["cuts_added"]
+        if added:
+            if incumbent is not None:
+                repaired, report = _fixed_sign_positions(
+                    demands, chains, factors, minimum, limit, obstacles, signs, info, deadline
+                )
+                if repaired is not None and report["width"] < limit - EPS:
+                    return repaired, signs, dict(info, status="feasible", width=report["width"])
+            continue
+        return result, signs, dict(info, status=record["status"],
+                                   width=record["width"], lower_bound=record["lower_bound"])
 
 
 def solve_positions(demands, chains, initial, width_limit, obstacles=(), signs=None, *,
@@ -184,10 +392,10 @@ def solve_positions(demands, chains, initial, width_limit, obstacles=(), signs=N
     solver = pywraplp.Solver.CreateSolver("GLOP")
     if solver is None:
         return None, "solver_unavailable"
-    if smooth_step:
-        solver.SetSolverSpecificParametersAsString(
-            "use_dual_simplex: true use_preprocessing: false"
-        )
+    # Use the same stable dual-simplex path for compaction and smoothing.
+    solver.SetSolverSpecificParametersAsString(
+        "use_dual_simplex: true use_preprocessing: false"
+    )
     infinity = solver.infinity()
     x = {u: solver.NumVar(0, width_limit, "") for u in initial}
     factors = ellipse_factors(len(demands)) if signs is not None else [1] * len(demands)
@@ -342,8 +550,10 @@ def position_chains(positioning, h, long_edges, origin, width):
     initial = {u: nodes[u].pos.x - origin for row in h.layers for u in row}
     before = sum(_extra_turns(initial[u] for u in path) for path in chains)
     obstacles = list(_obstacles(h, nodes))
+    started = monotonic()
     result, signs, joint = joint_positions(
-        demands, chains, factors, max(capacity, reference), limit, obstacles, monotonic() + 90
+        demands, chains, factors, max(capacity, reference), limit, obstacles,
+        started + 90, fallback_deadline=started + 180,
     )
     report = {"status": "feasible", "chains": len(chains), "zigzags_before": before,
               "capacity_width": capacity, "width_limit": limit, "joint": joint}

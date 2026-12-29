@@ -22,6 +22,7 @@ class Hierarchy:
 
     def __init__(self, g: Subgraph, val: int = -1):
         self.g = g
+        self.ellipse_contour = False
         # Real endpoints in DAG direction, before long edges are split.
         self.reversed_branches = set()
         g.set_all_nodes_attr("rank", val)

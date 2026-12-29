@@ -433,7 +433,7 @@ class PathOrdering:
 class PathAwareOrdering(BarycentricHeuristic):
     """Alternate directional and bidirectional sweeps on a fixed hierarchy."""
 
-    def run(self, h: Hierarchy, demands=None, canvas_width=None) -> None:
+    def run(self, h: Hierarchy, demands=None, canvas_width=None, *, contour=None) -> None:
         search = PathOrdering(h, demands, canvas_width)
         self.initial_score = self.best_score = search.score()
         best = [row[:] for row in h.layers]
@@ -515,10 +515,15 @@ class PathAwareOrdering(BarycentricHeuristic):
                 break
             self.best_score = score
             best = [row[:] for row in h.layers]
+        h.ellipse_contour = bool(contour and contour(h, search.long))
+        if h.ellipse_contour:
+            search.refresh()
+            self.best_score = search.score()
         self.min_cross = self.best_score.crossings
         self.zigzag_branches = search.zigzag_branches()
         bounds = search._bounds()
         self.geometry = {
+            "ellipse_contour": h.ellipse_contour,
             "capacity_width": search.capacity, "reference_width": search.scale,
             "overflow_layers": search.overflow,
             "propagation": propagate(h.layers, search.long, bounds),

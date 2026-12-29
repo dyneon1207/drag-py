@@ -211,6 +211,72 @@ def test_v2_default_uses_fixed_layers_and_reports_actual_order():
         assert len({layout.nodes[u].pos.y for u in row}) == 1
 
 
+def test_vertical_terminal_releases_the_ellipse_boundary():
+    from positioning.TurnConstrained import arrange_contour, position_chains
+    from crossing.convexity import ellipse_factors
+    from vec2 import vec2
+
+    g = Graph(Digraph(directed=True))
+    for path in [(0, 1, 2, 3, 4, 5, 6), (0, 7, 8, 9, 10, 11, 6), (0, 12, 13)]:
+        for edge in pairwise(path):
+            g.add_edge(*edge)
+    layout = SugiyamaLayout(g, route1_config=Route1Config())
+    layout.__init_module_before_run__()
+    h = LpmLayering().run(Subgraph(g))
+    longs, _ = h.add_dummy_nodes()
+    layout.update_dummy_nodes()
+    chain = longs[0].path
+    for u in chain[:-1]:
+        row = h.get_layer(u)
+        row.remove(u)
+        row.insert(0, u)
+    h.update_all_nodes_pos()
+    positioning = layout.positioning_module
+    h.ellipse_contour = arrange_contour(positioning, h, [chain])
+    assert h.ellipse_contour
+    assert all(h.get_pos(u) == 1 for u in chain[:-1])
+    dims, _ = positioning.run(h, vec2(0, 0))
+    width, report = position_chains(positioning, h, longs, 0, dims.x)
+    assert report["status"] == "feasible"
+    assert max(abs(layout.nodes[u].pos.x - layout.nodes[13].pos.x) for u in chain) < 1e-6
+    factors = ellipse_factors(h.size())
+    for i, row in enumerate(positioning.layer_demand(h)[2:-1], 2):
+        a, b = row["objects"][0], row["objects"][-1]
+        margin = width * (1 - factors[i]) / 2
+        assert abs(layout.nodes[a].pos.x - margin - row["b_left"] - row["q"][0] / 2) < 1e-6
+        assert abs(width - layout.nodes[b].pos.x - margin - row["b_right"] - row["q"][-1] / 2) < 1e-6
+
+
+def test_centered_terminal_rows_keep_long_branches_vertical():
+    g = Graph(Digraph(directed=True))
+    for edge in [(0, 1), (1, 2), (2, 3), (3, 4), (5, 2), (1, 6)]:
+        g.add_edge(*edge)
+    layout = SugiyamaLayout(g, route1_config=Route1Config())
+    layout.run()
+    for left, right in [(0, 5), (4, 6)]:
+        assert abs(layout.nodes[left].pos.x + layout.nodes[right].pos.x - layout.dimensions().x) < 1e-6
+    terminal = [p for p in layout.paths if p.u in (0, 5) or p.v in (4, 6)]
+    assert len(terminal) == 4
+    assert sum(len(p.points) > 2 for p in terminal) == 2
+    for path in terminal:
+        for a, b in pairwise(path.points):
+            assert abs(a.x - b.x) < 1e-6 and a.y > b.y
+
+
+def test_two_sources_share_neighbor_symmetrically_and_sink_is_centered():
+    g = Graph(Digraph(directed=True))
+    for edge in [(0, 2), (1, 2), (2, 3)]:
+        g.add_edge(*edge)
+    layout = SugiyamaLayout(g, route1_config=Route1Config())
+    layout.run()
+    a, b, junction, sink = (layout.nodes[u].pos for u in range(4))
+    assert abs(a.x - b.x) > 1
+    assert abs(a.x + b.x - 2 * junction.x) < 1e-6
+    assert abs(junction.x - sink.x) < 1e-6
+    assert abs(2 * sink.x - layout.dimensions().x) < 1e-6
+    assert all(len(p.points) == 2 for p in layout.paths)
+
+
 def test_greedy_improves_continuity_at_equal_crossings():
     g = network()
     for edge in [(1, 6), (6, 4), (0, 7), (7, 2)]:

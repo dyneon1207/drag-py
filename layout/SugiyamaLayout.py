@@ -33,7 +33,7 @@ from positioning import (
     measure_graph_labels,
 )
 from router import SimpleEdgeRouter, EdgeRouter
-from positioning.TurnConstrained import has_extra_turns, polyline_quality, position_chains
+from positioning.TurnConstrained import arrange_contour, has_extra_turns, polyline_quality, position_chains
 from layering import calculate_metrics
 from .Route1Config import (
     Route1Config,
@@ -683,7 +683,9 @@ class SugiyamaLayout:
         if self._uses_path_ordering():
             canvas = self.positioning_module.canvas_config
             self.crossing_module.run(
-                h, self.positioning_module.layer_demand(h), getattr(canvas, "width", None)
+                h, self.positioning_module.layer_demand(h), getattr(canvas, "width", None),
+                contour=(lambda hierarchy, chains: arrange_contour(self.positioning_module, hierarchy, chains))
+                if isinstance(self.layering_module, LpmLayering) else None,
             )
         else:
             self.crossing_module.run(h)

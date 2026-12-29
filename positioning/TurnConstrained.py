@@ -1,5 +1,6 @@
 """Fixed-order horizontal positioning and smoothing of single-turn chains."""
 
+from collections import defaultdict
 from itertools import pairwise
 from math import atan, atan2, degrees, hypot, radians, sin, tan
 from time import monotonic
@@ -121,16 +122,164 @@ def _soft_turn_limits(solver, x, result, chains, height, limited, peak):
     return added
 
 
+def _terminal_constraints(h, demands):
+    """Center physical terminal rows and align their one-branch paths."""
+    graph = h.graph()
+    for row, terminals, adjacent in (
+        (demands[0], graph.original_sources, graph.out_neighbours),
+        (demands[-1], graph.original_sinks, graph.in_neighbours),
+    ):
+        if not terminals:
+            continue
+        row["centered"] = True
+        groups = defaultdict(list)
+        for u in row["objects"]:
+            neighbors = adjacent(u)
+            if u not in terminals or len(neighbors) != 1:
+                continue
+            path = [u, neighbors[0]]
+            while graph.is_dummy_node(path[-1]):
+                path.append(adjacent(path[-1])[0])
+            groups[path[-1]].append(path)
+        row["terminal_groups"] = list(groups.values())
+
+
+def _boundary_path(h, excluded, reverse):
+    """Find a continuous inner-layer path with the least displacement from one side."""
+    paths = {}
+    for k, layer in enumerate(h.layers[1:-1], 1):
+        current = {}
+        for slot, u in enumerate(reversed(layer) if reverse else layer):
+            if u in excluded:
+                continue
+            if k == 1:
+                current[u] = slot, (u,)
+                continue
+            prev = min((paths[v] for v in h.graph().in_neighbours(u) if v in paths),
+                       default=None)
+            if prev is not None:
+                current[u] = prev[0] + slot, prev[1] + (u,)
+        paths = current
+    return min(paths.values())[1] if paths else ()
+
+
+def _width_limits(demands, factors, canvas):
+    capacity = max(d["R"] / f for d, f in zip(demands, factors))
+    fixed = canvas is not None and canvas.mode == "fixed"
+    reference = canvas.width if fixed else capacity
+    scale = canvas.max_width_scale if canvas and canvas.max_width_scale is not None else 2.0
+    return capacity, reference, reference if fixed else reference * scale
+
+
+def arrange_contour(positioning, h, chains):
+    """Free the slots of vertical terminal chains that block the ellipse near its widest row."""
+    from ortools.linear_solver import pywraplp
+
+    if h.size() < 5 or any(len(row) < 2 for row in h.layers[1:-1]):
+        return False
+    demands = positioning.layer_demand(h)
+    _terminal_constraints(h, demands)
+    middle = h.layers[h.size() // 2]
+    floating = set()
+    for row in (demands[0], demands[-1]):
+        for group in row.get("terminal_groups", ()):
+            if len(group) != 1:
+                continue
+            path = group[0]
+            if middle[0] in path[1:-1] or middle[-1] in path[1:-1]:
+                floating.update(u for u in path[1:] if 0 < h.get_rank(u) < h.size() - 1)
+    if not floating:
+        return False
+    left = _boundary_path(h, floating, False)
+    right = _boundary_path(h, floating.union(left), True)
+    if not left or not right:
+        return False
+    factors = ellipse_factors(len(demands))
+    capacity, reference, limit = _width_limits(demands, factors, positioning.canvas_config)
+    if capacity > limit + EPS:
+        return False
+    for row, a, b in zip(demands[1:-1], left, right):
+        ids = row["objects"]
+        widths = dict(zip(ids, row["q"]))
+        row["objects"] = [a] + [u for u in ids if u not in (a, b)] + [b]
+        row["q"] = [widths[u] for u in row["objects"]]
+        row["floating"] = floating
+    _anchor_contour(demands)
+    solver = pywraplp.Solver.CreateSolver("SCIP")
+    if solver is None:
+        return False
+    width, x, _ = _convex_master_model(solver, demands, chains, factors, reference, limit)
+    for row in demands[1:-1]:
+        ids = row["objects"]
+        q = dict(zip(ids, row["q"]))
+        for u in floating.intersection(ids):
+            for v in ids:
+                if u == v or (v in floating and v < u):
+                    continue
+                gap = row["g_min"] + (q[u] + q[v]) / 2
+                if v == ids[0]:
+                    solver.Add(x[u] >= x[v] + gap)
+                elif v == ids[-1]:
+                    solver.Add(x[u] <= x[v] - gap)
+                else:
+                    side = solver.BoolVar("")
+                    solver.Add(x[u] - x[v] >= gap - (limit + gap) * side)
+                    solver.Add(x[v] - x[u] >= gap - (limit + gap) * (1 - side))
+    # Discourage slots that force a sharp corner on an adjacent chain.
+    peak = solver.NumVar(0, 2 * limit, "")
+    for path in chains:
+        for a, b, c in zip(path, path[1:], path[2:]):
+            bend = x[a] - 2 * x[b] + x[c]
+            solver.Add(peak >= bend)
+            solver.Add(peak >= -bend)
+    solver.Minimize(width + peak)
+    solver.SetTimeLimit(15000)
+    if solver.Solve() not in (solver.OPTIMAL, solver.FEASIBLE) or not solver.VerifySolution(1e-6, False):
+        return False
+    for layer in h.layers[1:-1]:
+        layer.sort(key=lambda u: x[u].solution_value())
+    h.update_all_nodes_pos()
+    return True
+
+
+def _anchor_contour(demands):
+    # A vertical terminal can already fix a boundary node's x through centering.
+    vertical = {v for row in (demands[0], demands[-1])
+                for group in row.get("terminal_groups", ()) if len(group) == 1
+                for v in group[0]}
+    for row in demands[1:-1]:
+        ids = row["objects"]
+        row["anchor"] = ids[0] not in vertical and ids[-1] not in vertical
+
+
 def _row_constraints(solver, x, demands, width, factors):
     for row, factor in zip(demands, factors):
         ids, q = row["objects"], row["q"]
+        if row.get("floating"):
+            ids, q = zip(*((v, size) for v, size in zip(ids, q) if v not in row["floating"]))
         if not ids:
             continue
         margin = width * ((1 - factor) / 2) if factor < 1 else 0
         solver.Add(x[ids[0]] >= margin + row["b_left"] + q[0] / 2)
         solver.Add(x[ids[-1]] <= width - margin - row["b_right"] - q[-1] / 2)
+        if row.get("anchor"):
+            solver.Add(x[ids[0]] == margin + row["b_left"] + q[0] / 2)
+            solver.Add(x[ids[-1]] == width - margin - row["b_right"] - q[-1] / 2)
         for i, (a, b) in enumerate(pairwise(ids)):
             solver.Add(x[b] - x[a] >= row["g_min"] + (q[i] + q[i + 1]) / 2)
+        if row.get("centered"):
+            solver.Add(x[ids[0]] + x[ids[-1]] == width)
+        for group in row.get("terminal_groups", ()):
+            if len(group) == 1:
+                path = group[0]
+                for v in path[1:]:
+                    solver.Add(x[v] == x[path[0]])
+            else:
+                # Distinct terminals sharing one neighbor cannot occupy the same column.
+                solver.Add(x[group[0][0]] + x[group[-1][0]] == 2 * x[group[0][-1]])
+                for path in group:
+                    for a, b, c in zip(path, path[1:], path[2:]):
+                        solver.Add(x[a] + x[c] == 2 * x[b])
 
 
 def _positioning_model(solver, demands, factors, minimum, limit):
@@ -432,6 +581,14 @@ def solve_positions(demands, chains, initial, width_limit, obstacles=(), signs=N
     else:
         solver.Minimize(solver.Sum(movement) + 4 * solver.Sum(bends))
 
+    # With fixed width, maximizing the occupied span minimizes both ellipse margins.
+    if signs is not None and not any(row.get("anchor") for row in demands):
+        for row in demands[1:-1]:
+            ids = row["objects"]
+            if len(ids) > 1:
+                solver.Objective().SetCoefficient(x[ids[0]], 10)
+                solver.Objective().SetCoefficient(x[ids[-1]], -10)
+
     # Only branch on a chain if its relaxed solution actually turns twice.
     stack = []
     if deadline is None:
@@ -538,12 +695,11 @@ def position_chains(positioning, h, long_edges, origin, width):
     canvas = positioning.canvas_config
     diagnostics = positioning.canvas_diagnostics
     demands = positioning.layer_demand(h)
+    _terminal_constraints(h, demands)
+    if h.ellipse_contour:
+        _anchor_contour(demands)
     factors = ellipse_factors(len(demands))
-    capacity = max(d["R"] / f for d, f in zip(demands, factors))
-    fixed = canvas is not None and canvas.mode == "fixed"
-    reference = canvas.width if fixed else capacity
-    scale = canvas.max_width_scale if canvas and canvas.max_width_scale is not None else 2.0
-    limit = reference if fixed else reference * scale
+    capacity, reference, limit = _width_limits(demands, factors, canvas)
     # Use the same layer/slot order as the hull checks for reproducible branching.
     order = {u: i for i, u in enumerate(u for row in h.layers for u in row)}
     chains = sorted((edge.path for edge in long_edges), key=lambda p: (order[p[0]], p[1]))

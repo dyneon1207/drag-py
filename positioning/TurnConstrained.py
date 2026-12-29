@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 from itertools import pairwise
-from math import atan, atan2, degrees, hypot, radians, sin, tan
+from math import atan, atan2, degrees, hypot, radians, sin, sqrt, tan
 from time import monotonic
 
 from crossing.convexity import EPS, ellipse_factors
@@ -135,7 +135,7 @@ def _terminal_constraints(h, demands):
         groups = defaultdict(list)
         for u in row["objects"]:
             neighbors = adjacent(u)
-            if u not in terminals or len(neighbors) != 1:
+            if u not in terminals or u in h.contour_terminals or len(neighbors) != 1:
                 continue
             path = [u, neighbors[0]]
             while graph.is_dummy_node(path[-1]):
@@ -144,13 +144,13 @@ def _terminal_constraints(h, demands):
         row["terminal_groups"] = list(groups.values())
 
 
-def _boundary_path(h, excluded, reverse):
+def _boundary_path(h, excluded, reverse, start=None, end=None):
     """Find a continuous inner-layer path with the least displacement from one side."""
     paths = {}
     for k, layer in enumerate(h.layers[1:-1], 1):
         current = {}
         for slot, u in enumerate(reversed(layer) if reverse else layer):
-            if u in excluded:
+            if u in excluded or (k == 1 and start is not None and u != start):
                 continue
             if k == 1:
                 current[u] = slot, (u,)
@@ -160,7 +160,54 @@ def _boundary_path(h, excluded, reverse):
             if prev is not None:
                 current[u] = prev[0] + slot, prev[1] + (u,)
         paths = current
+    if end is not None:
+        return paths[end][1] if end in paths else ()
     return min(paths.values())[1] if paths else ()
+
+
+def _terminal_contour(h, demands):
+    """Trace both outer terminal chains, including their real endpoints."""
+    pairs = []
+    for row in (demands[0], demands[-1]):
+        paths = {group[0][0]: group[0] for group in row.get("terminal_groups", ())
+                 if len(group) == 1 and len(group[0]) > 2}
+        a, b = row["objects"][0], row["objects"][-1]
+        pairs.append((paths[a], paths[b]) if a != b and a in paths and b in paths else None)
+    if not any(pairs):
+        return None
+    starts, ends = [(pair[0][1], pair[1][1]) if pair else (None, None) for pair in pairs]
+    left = _boundary_path(h, set(), False, starts[0], ends[0])
+    right = _boundary_path(h, set(left), True, starts[1], ends[1])
+    if not left or not right:
+        return None
+    rows = [[a] + [v for v in row if v not in (a, b)] + [b]
+            for a, b, row in zip(left, right, h.layers[1:-1])]
+    rows = [h.layers[0][:], *rows, h.layers[-1][:]]
+    terminals = set()
+    for pair, k, neighbor in zip(pairs, (0, -1), (1, -2)):
+        if pair:
+            terminals.update(path[0] for path in pair)
+        else:
+            slots = {u: i for i, u in enumerate(rows[neighbor])}
+            targets = {p[0]: p[1] for group in demands[k].get("terminal_groups", ()) for p in group}
+            rows[k].sort(key=lambda u: slots.get(targets.get(u), h.get_pos(u)))
+    return rows, terminals
+
+
+def _ellipse_centers(demands, terminals, factors, capacity):
+    # Truncate the same ellipse at the terminal row to leave space between endpoints.
+    edge = factors[1]
+    pad = max(max(r["b_left"] + r["q"][0] / 2, r["b_right"] + r["q"][-1] / 2)
+              for r in demands)
+    span = max(r["R"] - r["b_left"] - r["b_right"] - (r["q"][0] + r["q"][-1]) / 2
+               for r in (demands[0], demands[-1]) if r["objects"][0] in terminals)
+    ratio = span / max(span + demands[0]["g_min"], capacity * edge - 2 * pad, EPS)
+    for i, (row, f) in enumerate(zip(demands, factors)):
+        if i in (0, len(demands) - 1):
+            if row["objects"][0] not in terminals:
+                continue
+            f = 0
+        row["ellipse"] = (edge, pad, sqrt(ratio**2 + (1 - ratio**2) * (f / edge)**2))
 
 
 def _width_limits(demands, factors, canvas):
@@ -172,13 +219,21 @@ def _width_limits(demands, factors, canvas):
 
 
 def arrange_contour(positioning, h, chains):
-    """Free the slots of vertical terminal chains that block the ellipse near its widest row."""
+    """Prefer terminal-to-terminal contours before moving obstructing vertical branches."""
     from ortools.linear_solver import pywraplp
 
     if h.size() < 5 or any(len(row) < 2 for row in h.layers[1:-1]):
         return False
     demands = positioning.layer_demand(h)
     _terminal_constraints(h, demands)
+    candidate = _terminal_contour(h, demands)
+    if candidate:
+        rows, terminals = candidate
+        for layer, row in zip(h.layers, rows):
+            layer[:] = row
+        h.update_all_nodes_pos()
+        h.contour_terminals = terminals
+        return True
     middle = h.layers[h.size() // 2]
     floating = set()
     for row in (demands[0], demands[-1]):
@@ -262,7 +317,12 @@ def _row_constraints(solver, x, demands, width, factors):
         margin = width * ((1 - factor) / 2) if factor < 1 else 0
         solver.Add(x[ids[0]] >= margin + row["b_left"] + q[0] / 2)
         solver.Add(x[ids[-1]] <= width - margin - row["b_right"] - q[-1] / 2)
-        if row.get("anchor"):
+        if "ellipse" in row:
+            edge, pad, ratio = row["ellipse"]
+            radius = (width * (edge / 2) - pad) * ratio
+            solver.Add(x[ids[0]] == width * 0.5 - radius)
+            solver.Add(x[ids[-1]] == width * 0.5 + radius)
+        elif row.get("anchor"):
             solver.Add(x[ids[0]] == margin + row["b_left"] + q[0] / 2)
             solver.Add(x[ids[-1]] == width - margin - row["b_right"] - q[-1] / 2)
         for i, (a, b) in enumerate(pairwise(ids)):
@@ -696,10 +756,12 @@ def position_chains(positioning, h, long_edges, origin, width):
     diagnostics = positioning.canvas_diagnostics
     demands = positioning.layer_demand(h)
     _terminal_constraints(h, demands)
-    if h.ellipse_contour:
-        _anchor_contour(demands)
     factors = ellipse_factors(len(demands))
     capacity, reference, limit = _width_limits(demands, factors, canvas)
+    if h.contour_terminals:
+        _ellipse_centers(demands, h.contour_terminals, factors, capacity)
+    elif h.ellipse_contour:
+        _anchor_contour(demands)
     # Use the same layer/slot order as the hull checks for reproducible branching.
     order = {u: i for i, u in enumerate(u for row in h.layers for u in row)}
     chains = sorted((edge.path for edge in long_edges), key=lambda p: (order[p[0]], p[1]))

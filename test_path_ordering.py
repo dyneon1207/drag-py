@@ -211,6 +211,31 @@ def test_v2_default_uses_fixed_layers_and_reports_actual_order():
         assert len({layout.nodes[u].pos.y for u in row}) == 1
 
 
+def test_outer_terminal_chains_follow_one_ellipse_in_both_directions():
+    for reverse in (False, True):
+        g = Graph(Digraph(directed=True))
+        for path in [(0, 1, 2), (3, 4, 5), (1, *range(6, 22)), (4, 6)]:
+            for a, b in pairwise(path):
+                g.add_edge(b, a) if reverse else g.add_edge(a, b)
+        layout = SugiyamaLayout(g, route1_config=Route1Config())
+        layout.run()
+        report = layout.route1_components[0]
+        assert report["turn_positioning"]["status"] == "feasible"
+        assert report["path_ordering"]["geometry"]["ellipse_contour"]
+        rows = report["ordering"][::-1] if reverse else report["ordering"]
+        assert set((rows[-1][0], rows[-1][-1])) == {2, 5}
+        x = lambda u: layout.nodes[u].pos.x
+        assert abs(x(0) - x(1)) < 1e-6 and abs(x(3) - x(4)) < 1e-6
+        # On an ellipse, squared half-width is quadratic in the equally spaced layer index.
+        squared = []
+        for row in rows[1:]:
+            left, right = x(row[0]), x(row[-1])
+            assert abs(left + right - layout.width()) < 1e-6
+            squared.append(((right - left) / 2) ** 2)
+        second = [a - 2*b + c for a, b, c in zip(squared, squared[1:], squared[2:])]
+        assert max(second) < 0 and max(second) - min(second) < 1e-5
+
+
 def test_vertical_terminal_releases_the_ellipse_boundary():
     from positioning.TurnConstrained import arrange_contour, position_chains
     from crossing.convexity import ellipse_factors

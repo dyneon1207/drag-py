@@ -196,14 +196,18 @@ class PathOrdering:
     def score(self):
         return self._complete_score(self._bounds(), self.crossings())
 
-    def greedy(self):
+    def greedy(self, *, interior=False):
         """Compare the complete lexicographic objective on the affected paths."""
         bounds = self._bounds()
         changed = True
         while changed:
             changed = False
             for k, row in enumerate(self.layers):
-                for i in range(len(row) - 1):
+                # Keep the contour and both terminal interfaces fixed.
+                if interior and not 1 < k < len(self.layers) - 2:
+                    continue
+                slots = range(1, len(row) - 2) if interior else range(len(row) - 1)
+                for i in slots:
                     u, v = row[i : i + 2]
                     delta = 0
                     for adj in (self.inc, self.out):
@@ -518,6 +522,8 @@ class PathAwareOrdering(BarycentricHeuristic):
         h.ellipse_contour = bool(contour and contour(h, search.long))
         if h.ellipse_contour:
             search.refresh()
+            if h.contour_terminals and self.trans:
+                search.greedy(interior=True)
             self.best_score = search.score()
         self.min_cross = self.best_score.crossings
         self.zigzag_branches = search.zigzag_branches()

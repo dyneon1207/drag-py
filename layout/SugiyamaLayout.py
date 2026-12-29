@@ -33,6 +33,7 @@ from positioning import (
     measure_graph_labels,
 )
 from router import SimpleEdgeRouter, EdgeRouter
+from positioning.TurnConstrained import has_extra_turns, polyline_quality, position_chains
 from layering import calculate_metrics
 from .Route1Config import (
     Route1Config,
@@ -175,7 +176,8 @@ class SugiyamaLayout:
         if self.routing_module is None:
             self.routing_module = SimpleEdgeRouter(self.attrs, self.nodes, self.paths)
 
-    def run(self):
+    def run(self, *, order_only=None):
+        """If supplied, order_only consumes each sorted hierarchy before positioning."""
         # 执行前初始化module,确保module可以正常执行
         run_start = time.perf_counter()
         self.__init_module_before_run__()
@@ -215,7 +217,7 @@ class SugiyamaLayout:
                 )
                 self.route1_diagnostics["evaluation_status"] = "rejected_cycle"
                 raise Route1CycleError(cycle_diagnostics)
-            if route1_config.mode == ROUTE1_MODE_CYCLE_REMOVED:
+            if route1_config.mode == ROUTE1_MODE_CYCLE_REMOVED or order_only is not None:
                 original_edges = [
                     (edge.source, edge.target, dict(edge.attributes()))
                     for edge in self.g.g.es
@@ -261,6 +263,17 @@ class SugiyamaLayout:
         self.init_nodes()
         self.layout_metrics = []
         self.route1_components = []
+
+        if order_only is not None:
+            try:
+                for g in subgraphs:
+                    h, rev, long_edges, _, _ = self._order_subgraph(g)
+                    order_only(h, rev, long_edges)
+            finally:
+                if original_edges is not None:
+                    self._restore_original_edges(original_edges)
+            self.run_time = time.perf_counter() - run_start
+            return
 
         start: vec2 = vec2()
         isolated_x = None
@@ -610,8 +623,13 @@ class SugiyamaLayout:
                 horizontal.update(fields)
                 horizontal["smoothing_diagnostics"] = dict(diagnostics)
 
-    def process_subgraph(self, g: Subgraph, start) -> vec2:
-        component_start = time.perf_counter()
+    def _uses_path_ordering(self):
+        return (
+            isinstance(self.crossing_module, PathAwareOrdering)
+            and isinstance(self.positioning_module, FastAndSimplePositioning)
+        )
+
+    def _order_subgraph(self, g: Subgraph):
         # 1-去环
         reversed_edges = self.cycle_module.run(g)
         # 2-分层
@@ -662,14 +680,20 @@ class SugiyamaLayout:
         }
         # total_elements = sum(len(sublist) for sublist in h.layers)
         # 3-交叉最小化
-        if (isinstance(self.crossing_module, PathAwareOrdering)
-                and isinstance(self.positioning_module, FastAndSimplePositioning)):
+        if self._uses_path_ordering():
             canvas = self.positioning_module.canvas_config
             self.crossing_module.run(
                 h, self.positioning_module.layer_demand(h), getattr(canvas, "width", None)
             )
         else:
             self.crossing_module.run(h)
+        return h, reversed_edges, long_edges, structural_metrics, before_order_metrics
+
+    def process_subgraph(self, g: Subgraph, start) -> vec2:
+        component_start = time.perf_counter()
+        h, reversed_edges, long_edges, structural_metrics, before_order_metrics = (
+            self._order_subgraph(g)
+        )
         self.enlarge_loop_boxes(reversed_edges)
         # 4-节点定位
         dimensions, cross = self.positioning_module.run(h, start)
@@ -697,6 +721,11 @@ class SugiyamaLayout:
                 default=start.x,
             ) + self.attrs.node_size
             dimensions = vec2(max(0.0, right - start.x), dimensions.y)
+        turn_report = None
+        if self._uses_path_ordering() and isinstance(self.layering_module, LpmLayering):
+            dimensions.x, turn_report = position_chains(
+                self.positioning_module, h, long_edges, start.x, dimensions.x
+            )
         self.conflicts.extend(getattr(self.positioning_module, "conflicts", []))
         geometric_metrics = calculate_metrics(
             h, nodes=self.nodes, boxes=self.boxes
@@ -738,6 +767,17 @@ class SugiyamaLayout:
             report["strict_direction_valid"] = False
             report["acceptance"]["strict_direction"] = False
             report["accepted"] = all(report["acceptance"].values())
+        if turn_report is not None:
+            turn_report["after_routing"] = polyline_quality(
+                p.points for p in component_paths if p.u != p.v
+            )
+            turn_report["zigzags_after"] = sum(
+                has_extra_turns(p.points) for p in component_paths if p.u != p.v
+            )
+            report["turn_positioning"] = turn_report
+            report["acceptance"]["no_extra_turns"] = turn_report["zigzags_after"] == 0
+            report["acceptance"]["turn_positioning"] = turn_report["status"] == "feasible"
+            report["accepted"] = all(report["acceptance"].values())
         ordering = self.crossing_module
         if isinstance(ordering, PathAwareOrdering):
             report["path_ordering"] = {
@@ -749,6 +789,8 @@ class SugiyamaLayout:
                 "endpoint_moves": ordering.endpoint_moves,
                 "initial": ordering.initial_score.report(),
                 "best": ordering.best_score.report(),
+                "score_fields": ("crossings", "convex_conflict", "infeasible_chains", "change"),
+                "geometry": ordering.geometry,
                 "zigzag_branches": ordering.zigzag_branches,
                 "reversed_branches": sorted((v, u) for u, v in h.reversed_branches),
             }

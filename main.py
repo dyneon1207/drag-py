@@ -16,9 +16,11 @@ import cairosvg
 from igraph import Graph as Digraph
 
 from draw import DrawingOptions, draw_svg_image
+from draw.svg_draw import draw_ordering
 from graph import Graph
 from layering import ShapeAwareLayering
 from layout import Route1Config, SugiyamaLayout
+from positioning.TurnConstrained import has_extra_turns
 
 
 # ==================== 运行配置（修改这里后运行 pixi run run） ====================
@@ -105,18 +107,6 @@ def create_graph_from_file(filename, drop_isolated=True):
     return g
 
 
-def has_extra_turns(points):
-    """Horizontal reversals on the final polyline, ignoring vertical segments."""
-    direction = turns = 0
-    for a, b in zip(points, points[1:]):
-        dx = b.x - a.x
-        if abs(dx) <= 1e-7:
-            continue
-        turns += direction * dx < 0
-        direction = dx
-    return turns > 1
-
-
 def zigzag_options(layout):
     # Rank changes predict continuity but cannot identify visible reversals.
     opts = DrawingOptions()
@@ -128,7 +118,7 @@ def zigzag_options(layout):
     return opts
 
 
-def main(v2_input=None, cycle_removed=False, mark_zigzags=False):
+def main(v2_input=None, cycle_removed=False, mark_zigzags=False, order_only=False):
     # 读取文件创建有向图
     input_path = v2_input or INPUT_PATH
     g = create_graph_from_file(input_path)
@@ -141,9 +131,16 @@ def main(v2_input=None, cycle_removed=False, mark_zigzags=False):
         if USE_SHAPE_AWARE:
             layout.reg_module(ShapeAwareLayering())
         output_path = Path(OUTPUT_SVG)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    if order_only:
+        output_path = output_path.with_stem(output_path.stem + "-order")
+        draw_ordering(layout, str(output_path))
+        png_path = output_path.with_suffix(".png")
+        cairosvg.svg2png(url=str(output_path), write_to=str(png_path))
+        print(f"output={output_path}\npng_output={png_path}")
+        return
     layout.run()
 
-    output_path.parent.mkdir(parents=True, exist_ok=True)
     opts = DrawingOptions()
     if mark_zigzags:
         output_path = output_path.with_stem(output_path.stem + "-zigzags")
@@ -162,6 +159,7 @@ def main(v2_input=None, cycle_removed=False, mark_zigzags=False):
         print(f"mode=v2/{mode}")
         for report in layout.route1_components:
             print(f"ordering={report['path_ordering']}")
+            print(f"turn_positioning={report['turn_positioning']}")
     else:
         print(f"mode={'shape-aware' if USE_SHAPE_AWARE else 'default'}")
     print(f"output={output_path}")
@@ -178,10 +176,14 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--v2", metavar="FILE", help="最长路径分层与通路连续性排序")
     parser.add_argument("--cycle-removed", action="store_true", help="含环输入仅做去环诊断")
-    parser.add_argument("--mark-zigzags", action="store_true", help="按实际折线横坐标标红多次换向的分支")
+    drawing = parser.add_mutually_exclusive_group()
+    drawing.add_argument("--mark-zigzags", action="store_true", help="按实际折线横坐标标红多次换向的分支")
+    drawing.add_argument("--order-only", action="store_true", help="排序后按层内相对序号绘制折线，跳过定位和路由")
     args = parser.parse_args()
     if args.mark_zigzags and not args.v2:
         parser.error("--mark-zigzags 需要指定 --v2 FILE")
+    if args.order_only and not args.v2:
+        parser.error("--order-only 需要指定 --v2 FILE")
     if args.cycle_removed and not args.v2:
         parser.error("--cycle-removed 需要指定 --v2 FILE")
-    main(args.v2, args.cycle_removed, args.mark_zigzags)
+    main(args.v2, args.cycle_removed, args.mark_zigzags, args.order_only)

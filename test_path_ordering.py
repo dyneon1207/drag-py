@@ -82,6 +82,12 @@ def test_v2_default_uses_fixed_layers_and_reports_actual_order():
     assert not layout.positioning_module.use_nonuniform_y
     report = layout.route1_components[0]
     assert report["path_ordering"]["best"][0] == report["ordering_crossing_count"]
+    assert report["turn_positioning"]["status"] == "feasible"
+    assert report["turn_positioning"]["zigzags_after"] == 0
+    assert report["acceptance"]["min_gap_satisfied"]
+    for row in report["ordering"]:
+        assert row == sorted(row, key=lambda u: layout.nodes[u].pos.x)
+        assert len({layout.nodes[u].pos.y for u in row}) == 1
 
 
 def test_greedy_improves_continuity_at_equal_crossings():
@@ -150,7 +156,7 @@ def test_after_expansion_no_greedy_lexicographic_improvement_left():
     assert ordering.best_score == search.score()
     search.greedy()
     assert search.score() >= ordering.best_score
-    assert ordering.best_score.zigzags == 0
+    assert ordering.best_score.infeasible == 0
     assert ordering.min_cross == ordering.best_score.crossings <= 2
 
 
@@ -223,7 +229,7 @@ def test_expanded_neighborhood_can_reach_an_omitted_slot():
     assert list(search._slots(path, 0, wide=True)) == [0]
 
 
-def test_zero_extra_turns_take_priority_over_zero_crossings():
+def test_ordinal_reversals_do_not_force_crossings_when_a_convex_chain_fits():
     g = Graph(Digraph(directed=True))
     for edge in [
         (0, 3),
@@ -248,17 +254,16 @@ def test_zero_extra_turns_take_priority_over_zero_crossings():
     h.update_all_nodes_pos()
     search = PathOrdering(h)
     before = search.score()
-    assert (before.zigzags, before.crossings) == (2, 0)
+    assert (before.infeasible, before.crossings) == (0, 0)
+    assert search.continuity(search.paths)[0] == 2
     assert search.zigzag_branches() == [(1, 12)]
     score, moves = search.coordinate(search.long)
-    assert moves == 1
-    assert (score.zigzags, score.crossings) == (0, 2)
-    assert not search.zigzag_branches()
-    assert score < before
+    assert moves == 0
+    assert score == before
     assert score.crossings == h.count_crossings()
-    assert score.report()[:3] == (2, score.interval, 0)
+    assert score.report()[:3] == (0, score.convex, 0)
     search.greedy()
-    assert search.score().zigzags == 0
+    assert search.score() == before
 
 
 def test_feedback_chain_is_not_a_forward_zigzag_but_still_counts_crossings():
@@ -286,6 +291,7 @@ def test_cycle_removed_preserves_feedback_identity_through_dummy_insertion():
     layout = SugiyamaLayout(g, route1_config=Route1Config(mode="cycle_removed"))
     layout.run()
     report = layout.route1_components[0]["path_ordering"]
+    assert layout.route1_components[0]["turn_positioning"]["chains"] == 1
     assert report["reversed_branches"] == [(4, 1)]
     assert (1, 4) not in report["zigzag_branches"]
     assert any(
@@ -306,3 +312,163 @@ def test_visible_zigzags_ignore_vertical_runs_and_arrow_direction():
         points = [vec2(x, y) for y, x in enumerate(xs)]
         assert has_extra_turns(points) is expected
         assert has_extra_turns(points[::-1]) is expected
+
+
+def test_joint_positioning_detects_infeasible_order_and_uses_extra_width():
+    from positioning.TurnConstrained import has_extra_turns, solve_positions
+    from vec2 import vec2
+
+    rows = [[0, 4], [5, 1], [2, 6], [7, 3]]
+    demands = [
+        dict(objects=row, q=[10, 10], g_min=10, b_left=0, b_right=0) for row in rows
+    ]
+    paths = [[0, 1, 2, 3], [4, 5, 6, 7]]
+    initial = {u: 5 + 20 * i for row in rows for i, u in enumerate(row)}
+    # At width 30 every layer fits, but both chains are forced to turn twice.
+    assert solve_positions(demands, paths, initial, 30) == (None, "infeasible")
+    xs, status = solve_positions(demands, paths, initial, 50)
+    assert status == "feasible"
+    assert all(5 <= xs[a] <= xs[b] - 20 <= 25 for a, b in rows)
+    for path in paths:
+        assert not has_extra_turns([vec2(xs[u], k) for k, u in enumerate(path)])
+
+
+def test_packed_inner_layers_force_a_real_endpoint_to_move():
+    from positioning.TurnConstrained import solve_positions
+
+    rows = [[0], [4, 5, 1], [2, 6, 7], [3]]
+    demands = [
+        dict(objects=row, q=[10] * len(row), g_min=10, b_left=0, b_right=0)
+        for row in rows
+    ]
+    initial = {u: 5 + 20 * i for row in rows for i, u in enumerate(row)}
+    initial[0] = initial[3] = 25
+    xs, status = solve_positions(demands, [[0, 1, 2, 3]], initial, 50)
+    assert status == "feasible"
+    assert (xs[1], xs[2]) == (45, 5)
+    assert xs[0] == 45 or xs[3] == 5
+
+
+def test_steep_segment_clears_neighbor_circle():
+    from math import hypot
+    from positioning.TurnConstrained import solve_positions
+
+    demands = [
+        dict(objects=[0, 1], q=[10, 10], g_min=5, b_left=0, b_right=0),
+        dict(objects=[2], q=[10], g_min=5, b_left=0, b_right=0),
+    ]
+    xs, status = solve_positions(
+        demands, [], {0: 5, 1: 20, 2: 105}, 120, [(0, 2, 1, 1, 20, 5)]
+    )
+    assert status == "feasible"
+    distance = (xs[1] - xs[0]) * 20 / hypot(20, xs[2] - xs[0])
+    assert distance >= 5 - 1e-6
+
+
+def test_infeasible_fixed_canvas_preserves_routes_and_reports_failure():
+    from positioning import CanvasConfig
+
+    config = Route1Config(canvas=CanvasConfig.fixed(60, 440))
+    layout = SugiyamaLayout(network(), route1_config=config)
+    layout.run()
+    report = layout.route1_components[0]
+    assert report["turn_positioning"]["status"] == "infeasible"
+    assert not report["accepted"]
+    assert not report["width_expansion_applied"]
+    assert any(c["type"] == "turn_positioning" for c in layout.conflicts)
+    assert len(layout.edges()) == 7
+
+
+def test_signed_curvature_distinguishes_a_circle_from_an_s_bend():
+    from positioning.TurnConstrained import polyline_quality
+    from vec2 import vec2
+
+    circle = [vec2(-4, -3), vec2(0, -5), vec2(3, -4), vec2(5, 0)]
+    s_bend = [vec2(0, 0), vec2(1, 1), vec2(1, 2), vec2(2, 3)]
+    assert polyline_quality([circle])["curvature_variation"] < 1e-12
+    assert polyline_quality([circle[:3], circle[1:]])["curvature_variation"] == 0
+    quality = polyline_quality([s_bend])
+    assert quality["curvature_variation"] > 0
+    assert quality["max_turn_deg"] == 45
+    assert quality["over_45_deg"] == 0
+    assert polyline_quality([s_bend[::-1]]) == quality
+
+
+def test_smoothing_improves_routed_turns_and_curvature_within_fixed_canvas():
+    from positioning import CanvasConfig
+    from positioning.TurnConstrained import polyline_quality
+
+    config = Route1Config(canvas=CanvasConfig.fixed(400, 440))
+    layout = SugiyamaLayout(network(), route1_config=config)
+    layout.run()
+    report = layout.route1_components[0]
+    turns = report["turn_positioning"]
+    assert turns["smoothing"] == "applied"
+    before, after = turns["before_smoothing"], turns["after_routing"]
+    assert after == polyline_quality(p.points for p in layout.edges())
+    assert after["max_turn_deg"] < before["max_turn_deg"]
+    assert after["curvature_variation"] < before["curvature_variation"]
+    assert turns["zigzags_after"] == 0
+    assert report["accepted"]
+    assert layout.width() == 400
+
+
+def test_soft_angle_target_keeps_forced_corner_feasible():
+    from positioning.TurnConstrained import solve_positions
+
+    rows = [[0, 3], [4, 1], [2, 5]]
+    demands = [
+        dict(objects=row, q=[10, 10], g_min=10, b_left=0, b_right=0) for row in rows
+    ]
+    xs = {u: 5 + 20 * i for row in rows for i, u in enumerate(row)}
+    assert solve_positions(demands, [[0, 1, 2]], xs, 30, smooth_step=20) == (xs, "feasible")
+
+
+def test_smoothing_timeout_keeps_verified_single_turn_layout(monkeypatch):
+    from positioning import TurnConstrained
+    from pytest import approx
+
+    solve = TurnConstrained.solve_positions
+
+    def timeout(*args, **kwargs):
+        if kwargs.get("smooth_step"):
+            return None, "time_limit"
+        return solve(*args, **kwargs)
+
+    monkeypatch.setattr(TurnConstrained, "solve_positions", timeout)
+    layout = SugiyamaLayout(network(), route1_config=Route1Config())
+    layout.run()
+    turns = layout.route1_components[0]["turn_positioning"]
+    assert turns["smoothing"] == "time_limit"
+    assert turns["status"] == "feasible"
+    assert turns["zigzags_after"] == 0
+    assert turns["after_routing"] == approx(turns["before_smoothing"])
+
+
+def test_order_only_draws_dummy_slots_before_positioning_and_routing(tmp_path, monkeypatch):
+    import xml.etree.ElementTree as ET
+    from draw.svg_draw import draw_ordering
+    from positioning import FastAndSimplePositioning
+    from router import SimpleEdgeRouter
+
+    def forbidden(*args, **kwargs):
+        raise AssertionError("order-only drawing must stop after ordering")
+
+    monkeypatch.setattr(FastAndSimplePositioning, "run", forbidden)
+    monkeypatch.setattr(SimpleEdgeRouter, "run", forbidden)
+    g = network()
+    edges = g.g.get_edgelist()
+    layout = SugiyamaLayout(g, route1_config=Route1Config())
+    path = tmp_path / "ordered.svg"
+    draw_ordering(layout, str(path))
+    svg = ET.parse(path)
+    lines = svg.findall(".//{*}polyline")
+    assert len(lines) == len(edges)
+    assert len(svg.findall(".//{*}circle[@r='23']")) == 6
+    dots = svg.findall(".//{*}circle[@r='4']")
+    assert len(dots) == 5
+    assert sorted((p.get("cx"), p.get("cy")) for p in dots) == sorted(
+        tuple(point.split(",")) for line in lines for point in line.get("points").split()[1:-1]
+    )
+    assert g.g.get_edgelist() == edges and g.node_count() == 6
+    assert not layout.edges()

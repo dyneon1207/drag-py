@@ -5,6 +5,8 @@ from typing import Sequence, cast
 from graph import EdgeAttr, NodeAttr
 from layout import SugiyamaLayout
 import math
+from xml.sax.saxutils import escape
+from crossing.path_ordering import _relative
 from .DrawingOptions import DrawingOptions
 from .SvgImage import SvgImage
 
@@ -61,6 +63,54 @@ def draw_edge(img: SvgImage, p: EdgeAttr, opts: DrawingOptions, arrow_size: floa
     img.draw_arrow(p.points[-2], p.points[-1], arrow_size, color)
     if p.bidirectional:
         img.draw_arrow(p.points[1], p.points[0], arrow_size, color)
+
+
+def draw_ordering(layout: SugiyamaLayout, filename: str):
+    """Draw normalized order slots on a temporary grid, without assigning node positions."""
+    image = SvgImage(vec2())
+
+    def draw_component(h, rev, long_edges):
+        graph = h.graph()
+        span = 96 * (max(map(len, h.layers)) - 1)
+        panel = SvgImage(vec2(span + 140, 100 * h.size()), 12)
+        positions = {}
+        for k, row in enumerate(h.layers):
+            y = 100 * (h.size() - k) - 50
+            panel.draw_text(vec2(26, y), f"L{k+1}", 19, "#60758a")
+            for i, u in enumerate(row):
+                positions[u] = vec2(96 + span * _relative(i, len(row)), y)
+
+        chains = {(e.path[0], e.path[1]): e.path for e in long_edges}
+        for u in positions:
+            if graph.is_dummy_node(u):
+                continue
+            for v in graph.out_neighbours(u):
+                path = chains.get((u, v), (u, v))
+                points = adjust_points_for_circles([positions[w] for w in path], 23)
+                color = "#344960"
+                if rev.reversed.contains(u, v):
+                    points.reverse()
+                    color = "#c65b16"
+                panel.draw_polyline(points, color, 2)
+                panel.draw_arrow(points[-2], points[-1], 12, color)
+                if rev.collapsed.contains(u, v):
+                    panel.draw_arrow(points[1], points[0], 12, color)
+
+        for u, point in positions.items():
+            if graph.is_dummy_node(u):
+                panel.draw_circle(point, 4, "#007fc5")
+                continue
+            try:
+                label = graph.get_node_attr(u, "label")
+            except KeyError:
+                label = None
+            panel.draw_circle(point, 23, "#142a40")
+            panel.draw_text(point, escape(str(u if label is None else label)), 19, "#142a40")
+        image.add_image(panel)
+        print(f"layers={h.size()} crossings={h.count_crossings()} long_edges={len(long_edges)}")
+
+    layout.run(order_only=draw_component)
+    image.save(filename)
 
 
 def draw_svg_image(layout: SugiyamaLayout, opts: DrawingOptions, filename: str):

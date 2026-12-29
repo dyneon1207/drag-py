@@ -3,26 +3,26 @@
 import random
 from collections import defaultdict
 from itertools import pairwise
-from math import sqrt
+from functools import lru_cache
 from typing import NamedTuple
 
 from graph import GraphAttr, Hierarchy
 
 from .BarycentricHeuristic import BarycentricHeuristic
 from .FastCrossingCounter import count_double_layer_crossings
+from .convexity import EPS, convex_conflict, ellipse_factors, propagate
 
 
 class OrderingScore(NamedTuple):
     """Tuple comparison defines the priority of all complete layouts."""
 
-    zigzags: int
+    infeasible: int
     crossings: int
-    interval: float
+    convex: float
     change: float
 
     def report(self):
-        # Preserve the existing path_ordering serialization.
-        return self.crossings, self.interval, self.zigzags, self.change
+        return self.crossings, self.convex, self.infeasible, self.change
 
 
 def _prefix_conflicts(intervals):
@@ -81,6 +81,8 @@ class PathOrdering:
         serial = {u for u in self.rank if len(self.out[u]) == len(self.inc[u]) == 1}
         self.dummy = {u for u in serial if g.is_dummy_node(u)}
         self.long = list(_paths(self.rank, self.dummy, self.out))
+        self.long_set = set(self.long)
+        self.chain_cost = lru_cache(maxsize=8192)(convex_conflict)
         # A feedback edge does not continue the forward flow on either side.
         self.feedback = {p for p in self.long if (p[0], p[-1]) in h.reversed_branches}
         for u, v in h.reversed_branches:
@@ -111,12 +113,11 @@ class PathOrdering:
             sum(self.width[u] for u in row) + len(row) * self.gap[k]
             for k, row in enumerate(h.layers)
         ]
-        self.scale = canvas_width or max([1.0] + spans)
-        self.space = []
-        for k, span in enumerate(spans):
-            t = 2 * k / max(1, len(spans) - 1) - 1
-            target = self.scale * (sqrt(1 - t * t) if abs(t) < 1 else 1)
-            self.space.append(max(span, target))
+        factors = ellipse_factors(len(spans))
+        self.capacity = max((r / f for r, f in zip(spans, factors)), default=0.0)
+        self.scale = canvas_width or self.capacity or 1.0
+        self.space = [self.scale * f for f in factors]
+        self.overflow = [k + 1 for k, r in enumerate(spans) if r > self.space[k] + EPS]
         self.refresh()
 
     def refresh(self):
@@ -164,31 +165,31 @@ class PathOrdering:
     def _row_bounds(self, k):
         row, gap, space = self.layers[k], self.gap[k], self.space[k]
         cursor = -space / 2 + gap / 2
-        slack = max(0, space - sum(self.width[u] + gap for u in row))
+        slack = space - sum(self.width[u] + gap for u in row)
         for u in row:
             x = cursor + self.width[u] / 2
             yield u, (x, x + slack)
             cursor += self.width[u] + gap
 
-    def _conflict(self, bounds, paths):
-        return sum(interval_conflict([bounds[u] for u in p]) for p in paths)
+    def _bounds(self):
+        return dict(item for k in range(len(self.layers)) for item in self._row_bounds(k))
+
+    def _score(self, bounds, affected, cross):
+        costs = [self.chain_cost(tuple(bounds[u] for u in p))
+                 for p in affected if p in self.long_set]
+        return OrderingScore(sum(c > EPS for c in costs), cross,
+                             round(sum(costs) / self.scale, 10), self.continuity(affected)[1])
 
     def score(self):
-        bounds = dict(
-            item for k in range(len(self.layers)) for item in self._row_bounds(k)
-        )
-        conflict = self._conflict(bounds, self.long)
-        turns, change = self.continuity(self.paths)
-        return OrderingScore(
-            turns, self.crossings(), round(conflict / self.scale, 10), change
-        )
+        return self._score(self._bounds(), self.paths, self.crossings())
 
     def greedy(self):
-        """Reduce extra reversals first, then crossings, then positional change."""
+        """Compare the complete lexicographic objective on the affected paths."""
+        bounds = self._bounds()
         changed = True
         while changed:
             changed = False
-            for row in self.layers:
+            for k, row in enumerate(self.layers):
                 for i in range(len(row) - 1):
                     u, v = row[i : i + 2]
                     delta = 0
@@ -201,14 +202,17 @@ class PathOrdering:
                     affected = self.by_node[u] | self.by_node[v]
                     if not affected and delta >= 0:
                         continue
-                    turns, change = self.continuity(affected)
+                    before = self._score(bounds, affected, 0)
+                    old_u, old_v = bounds[u], bounds[v]
+                    row[i], row[i + 1] = v, u
+                    bounds.update(self._row_bounds(k))
                     r = self.relative
                     r[u], r[v] = r[v], r[u]
-                    new_turns, new_change = self.continuity(affected)
-                    if (new_turns, delta, new_change) >= (turns, 0, change):
+                    if self._score(bounds, affected, delta) >= before:
+                        row[i], row[i + 1] = u, v
+                        bounds[u], bounds[v] = old_u, old_v
                         r[u], r[v] = r[v], r[u]
                         continue
-                    row[i], row[i + 1] = v, u
                     self.pos[u], self.pos[v] = i + 1, i
                     changed = True
         self.h.update_all_nodes_pos()
@@ -280,7 +284,7 @@ class PathOrdering:
         return direction * delta
 
     def proposals(self, path, *, wide=False, endpoints=False, limit=4):
-        """Top-K paths by extra turns, then crossings, then second differences."""
+        """Generate local DP candidates. Only the full hull score accepts a move."""
         slots = [
             self._slots(path, i, wide=wide, endpoints=endpoints)
             for i in range(len(path))
@@ -291,8 +295,9 @@ class PathOrdering:
         ]
         # Direction must survive equal-position steps. The first reversal
         # is free, so a suffix depends on whether that allowance was used.
-        count_turns = path not in self.feedback
-        modes = ((0, False), (-1, False), (1, False), (-1, True), (1, True))
+        # Wide search also tries minimum-crossing paths missed by the ordinal proxy.
+        count_turns = not wide and path not in self.feedback
+        modes = ((0, False), (-1, False), (1, False), (-1, True), (1, True)) if count_turns else ((0, False),)
         end = {k: (0, self._endpoint_delta(path[-1], path[-2], k)) for k in slots[-1]}
         suffix = dict.fromkeys(modes, end)
         arcs = [{} for _ in path]
@@ -311,7 +316,7 @@ class PathOrdering:
                     choices = []
                     for k, c, sign in transitions:
                         reverse = sign * direction < 0
-                        following = (sign or direction, turned or reverse)
+                        following = (sign or direction, turned or reverse) if count_turns else mode
                         turns, cross = suffix[following][k]
                         cost = (turns + (count_turns and turned and reverse), cross + c)
                         if minimum is None or cost < minimum:
@@ -350,10 +355,7 @@ class PathOrdering:
 
     def coordinate(self, paths, *, wide=False, endpoints=False):
         accepted = 0
-        bounds = dict(
-            item for k in range(len(self.layers)) for item in self._row_bounds(k)
-        )
-        long_edges = set(self.long)
+        bounds = self._bounds()
 
         def local_score(pairs, affected):
             cross = sum(
@@ -362,13 +364,7 @@ class PathOrdering:
                 )
                 for k in pairs
             )
-            turns, change = self.continuity(affected)
-            return OrderingScore(
-                turns,
-                cross,
-                round(self._conflict(bounds, long_edges & affected) / self.scale, 10),
-                change,
-            )
+            return self._score(bounds, affected, cross)
 
         def apply(moves, undo=False):
             for k, old, new in moves:
@@ -416,7 +412,8 @@ class PathOrdering:
                 apply(winner)
                 accepted += 1
         self.h.update_all_nodes_pos()
-        return self.score(), accepted
+        self.propagation = propagate(self.layers, self.long, bounds)
+        return self._score(bounds, self.paths, self.crossings()), accepted
 
 
 class PathAwareOrdering(BarycentricHeuristic):
@@ -463,7 +460,7 @@ class PathAwareOrdering(BarycentricHeuristic):
 
         restore()
         # Each accepted neighborhood resets the search. A rejected greedy
-        # sweep may change D_I, so retry the chain alone from the incumbent.
+        # sweep may change the intervals, so retry the chain alone from the incumbent.
         while True:
             self.vnd_passes += 1
             if self.trans:
@@ -492,6 +489,15 @@ class PathAwareOrdering(BarycentricHeuristic):
             best = [row[:] for row in h.layers]
         self.min_cross = self.best_score.crossings
         self.zigzag_branches = search.zigzag_branches()
+        bounds = search._bounds()
+        self.geometry = {
+            "capacity_width": search.capacity, "reference_width": search.scale,
+            "overflow_layers": search.overflow,
+            "propagation": propagate(h.layers, search.long, bounds),
+            "extra_turns": search.continuity(search.paths)[0],
+            "interval_conflict": sum(interval_conflict([bounds[u] for u in p])
+                                     for p in search.long) / search.scale,
+        }
 
     def barycenter(self, h: Hierarchy, i: int, bidirectional=False) -> None:
         g = h.graph()

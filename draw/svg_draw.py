@@ -65,7 +65,7 @@ def draw_edge(img: SvgImage, p: EdgeAttr, opts: DrawingOptions, arrow_size: floa
         img.draw_arrow(p.points[1], p.points[0], arrow_size, color)
 
 
-def draw_ordering(layout: SugiyamaLayout, filename: str):
+def draw_ordering(layout: SugiyamaLayout, filename: str, *, aspect=None):
     """Draw normalized order slots on a temporary grid, without assigning node positions."""
     image = SvgImage(vec2())
 
@@ -110,10 +110,10 @@ def draw_ordering(layout: SugiyamaLayout, filename: str):
         print(f"layers={h.size()} crossings={h.count_crossings()} long_edges={len(long_edges)}")
 
     layout.run(order_only=draw_component)
-    image.save(filename)
+    image.save(filename, aspect=aspect)
 
 
-def draw_svg_image(layout: SugiyamaLayout, opts: DrawingOptions, filename: str):
+def draw_svg_image(layout: SugiyamaLayout, opts: DrawingOptions, filename: str, *, aspect=None):
     img = SvgImage(layout.dimensions(), opts.margin)
     node_count = layout.original_vertex_count
 
@@ -139,4 +139,4 @@ def draw_svg_image(layout: SugiyamaLayout, opts: DrawingOptions, filename: str):
         img.draw_text(node.pos, label, opts.font_size, color)
 
     # 保存svg文件
-    img.save(filename)
+    img.save(filename, aspect=aspect)

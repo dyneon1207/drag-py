@@ -10,11 +10,14 @@
     INPUT_PATH = "data/1.txt"
 """
 
+from math import ceil
 from pathlib import Path
 
 import cairosvg
 from igraph import Graph as Digraph
 
+from crossing.convexity import ellipse_factors
+from positioning.CanvasConfig import CanvasConfig
 from draw import DrawingOptions, draw_svg_image
 from draw.svg_draw import draw_ordering
 from graph import Graph
@@ -124,13 +127,22 @@ def print_joint_rounds(report):
         print(f"joint_round={record}")
 
 
+def widescreen_canvas(demands, radius):
+    """Reserve margins and node diameters outside the first-to-last layer span."""
+    border = 2 * DrawingOptions().margin
+    capacity = max(d["R"] / f for d, f in zip(demands, ellipse_factors(len(demands))))
+    height = 2 * radius + border + 70 * (len(demands) - 1)
+    unit = ceil(max(240, height / 9, (capacity + border) / 16))
+    return CanvasConfig.fixed(16 * unit - border, 9 * unit - border - 2 * radius)
+
+
 def main(v2_input=None, cycle_removed=False, mark_zigzags=False, order_only=False):
     # 读取文件创建有向图
     input_path = v2_input or INPUT_PATH
     g = create_graph_from_file(input_path)
     if v2_input:
         mode = "cycle_removed" if cycle_removed else "strict"
-        layout = SugiyamaLayout(g, route1_config=Route1Config(mode=mode))
+        layout = SugiyamaLayout(g, route1_config=Route1Config(mode=mode, canvas_for_layers=widescreen_canvas))
         output_path = Path("out") / f"{Path(input_path).stem}-v2.svg"
     else:
         layout = SugiyamaLayout(g)
@@ -138,11 +150,13 @@ def main(v2_input=None, cycle_removed=False, mark_zigzags=False, order_only=Fals
             layout.reg_module(ShapeAwareLayering())
         output_path = Path(OUTPUT_SVG)
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    aspect = 16 / 9 if v2_input else None
+    size = {"output_width": 3840, "output_height": 2160} if v2_input else {}
     if order_only:
         output_path = output_path.with_stem(output_path.stem + "-order")
-        draw_ordering(layout, str(output_path))
+        draw_ordering(layout, str(output_path), aspect=aspect)
         png_path = output_path.with_suffix(".png")
-        cairosvg.svg2png(url=str(output_path), write_to=str(png_path))
+        cairosvg.svg2png(url=str(output_path), write_to=str(png_path), **size)
         print(f"output={output_path}\npng_output={png_path}")
         return
     layout.run()
@@ -154,11 +168,11 @@ def main(v2_input=None, cycle_removed=False, mark_zigzags=False, order_only=Fals
         print(f"marked_branches={len(opts.edge_colors)}")
         for u,v in opts.edge_colors:
             print(f"marked_edge={g.get_node_attr(u, 'label')}->{g.get_node_attr(v, 'label')}")
-    draw_svg_image(layout, opts, str(output_path))
+    draw_svg_image(layout, opts, str(output_path), aspect=aspect)
 
     png_path = Path(OUTPUT_PNG) if OUTPUT_PNG and not v2_input else output_path.with_suffix(".png")
     png_path.parent.mkdir(parents=True, exist_ok=True)
-    cairosvg.svg2png(url=str(output_path), write_to=str(png_path))
+    cairosvg.svg2png(url=str(output_path), write_to=str(png_path), **size)
 
     print(f"input={input_path}")
     if v2_input:

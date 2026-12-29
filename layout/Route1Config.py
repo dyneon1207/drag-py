@@ -24,6 +24,8 @@ class Route1Config:
         Callable[[str, str, float, float], Optional[float]]
     ] = None
 
+    canvas_for_layers: Optional[Callable[[list, float], CanvasConfig]] = None
+
     def __post_init__(self):
         if self.mode not in (
             ROUTE1_MODE_STRICT,

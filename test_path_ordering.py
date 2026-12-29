@@ -684,3 +684,25 @@ def test_order_only_draws_dummy_slots_before_positioning_and_routing(tmp_path, m
     )
     assert g.g.get_edgelist() == edges and g.node_count() == 6
     assert not layout.edges()
+
+
+def test_v2_widescreen_canvas_and_export(tmp_path, monkeypatch):
+    import struct
+    import xml.etree.ElementTree as ET
+    from main import main, widescreen_canvas
+
+    for count, demand in [(31, 100), (78, 100), (5, 6000)]:
+        canvas = widescreen_canvas([{"R": demand}] * count, 15)
+        assert (canvas.width + 20) * 9 == (canvas.height + 50) * 16
+        assert canvas.height >= 70 * (count - 1)
+        assert canvas.width >= demand
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "a.txt").write_text("1 2\n2 3\n1 3\n")
+    for diagnostic in (False, True):
+        main("a.txt", order_only=diagnostic)
+        stem = "a-v2-order" if diagnostic else "a-v2"
+        path = tmp_path / "out" / stem
+        svg = ET.parse(path.with_suffix(".svg")).getroot()
+        w, h = map(float, svg.attrib["viewBox"].split()[2:])
+        assert abs(w * 9 - h * 16) < 1e-6
+        assert struct.unpack(">II", path.with_suffix(".png").read_bytes()[16:24]) == (3840, 2160)

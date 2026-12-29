@@ -681,9 +681,13 @@ class SugiyamaLayout:
         # total_elements = sum(len(sublist) for sublist in h.layers)
         # 3-交叉最小化
         if self._uses_path_ordering():
+            demands = self.positioning_module.layer_demand(h)
             canvas = self.positioning_module.canvas_config
+            if self.route1_config and self.route1_config.canvas_for_layers:
+                canvas = self.route1_config.canvas_for_layers(demands, self.attrs.node_size)
+                self.positioning_module.canvas_config = canvas
             self.crossing_module.run(
-                h, self.positioning_module.layer_demand(h), getattr(canvas, "width", None),
+                h, demands, getattr(canvas, "width", None),
                 contour=(lambda hierarchy, chains: arrange_contour(self.positioning_module, hierarchy, chains))
                 if isinstance(self.layering_module, LpmLayering) else None,
             )

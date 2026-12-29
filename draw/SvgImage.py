@@ -59,10 +59,18 @@ class SvgImage:
             max(self.m_size.y, img.m_size.y + 2 * img.m_margin),
         )
 
-    def save(self, filename: str):
+    def save(self, filename: str, *, aspect=None):
         with open(filename, "w") as file:
             w = self.m_size.x + 2 * self.m_margin
             h = self.m_size.y + 2 * self.m_margin
+
+            dx = dy = self.m_margin
+            if aspect:
+                # Center multiple components or a diagnostic grid without stretching.
+                outer_w, outer_h = max(w, h * aspect), max(h, w / aspect)
+                dx += (outer_w - w) / 2
+                dy += (outer_h - h) / 2
+                w, h = outer_w, outer_h
 
             file.write("<svg xmlns='http://www.w3.org/2000/svg'\n")
             # \t 转义字符，表示一个制表符（tab）
@@ -73,7 +81,7 @@ class SvgImage:
             file.write("<polygon fill='white' stroke='transparent' ")
             file.write(f"points='0,0 0,{h} {w},{h} {w},0'/>\n")
 
-            file.write(f"<g transform='translate({self.m_margin}, {self.m_margin})'>\n")
+            file.write(f"<g transform='translate({dx}, {dy})'>\n")
             file.write("\n".join(self.m_data))
             file.write("\n")
             file.write("</g>\n")

@@ -880,6 +880,9 @@ def position_chains(positioning, h, long_edges, origin, width, *, widescreen_mar
         result = compact
     report["compaction"] = status
     base = result
+    # A slow compaction must not consume the V2 pre-smoothing budget.
+    if widescreen_margin is not None and chains:
+        deadline = monotonic() + 40
     result = _refine(args, nodes, result, report, deadline)
     if widescreen_margin is not None and chains:
         from positioning.TrustRegion import optimize

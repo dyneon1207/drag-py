@@ -730,3 +730,21 @@ def test_junction_contour_stops_before_single_terminal_in_both_directions():
         for k,row in enumerate(rows[1:-2], 1):
             assert abs(x[row[0]] + x[row[-1]] - 2*mid) < 1e-6
             assert abs((mid-x[row[0]])**2/(k*(5-k)) - (mid-x[rows[1][0]])**2/4) < 1e-5
+
+
+def test_v2_presmoothing_has_its_own_time_budget(monkeypatch):
+    from main import widescreen_canvas
+    from positioning import TurnConstrained
+
+    deadlines = []
+    original = TurnConstrained._refine
+
+    def capture(args, nodes, result, report, deadline):
+        deadlines.append(deadline - TurnConstrained.monotonic())
+        return original(args, nodes, result, report, deadline)
+
+    monkeypatch.setattr(TurnConstrained, "_refine", capture)
+    config = Route1Config(canvas_for_layers=widescreen_canvas, widescreen_margin=10)
+    layout = SugiyamaLayout(network(), route1_config=config)
+    layout.run()
+    assert 39 <= deadlines[0] <= 40

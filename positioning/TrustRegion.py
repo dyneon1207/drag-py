@@ -11,11 +11,18 @@ from crossing.convexity import ellipse_factors
 from positioning.CanvasConfig import WIDE_X, WIDE_Y
 
 TURN = pi / 6
+BAND = 0.10
+WEIGHT_DELTA = 0.01
+SAFETY = 0.50
+MAX_SAG_RATIO = 0.50
 EPS = 1e-7
 NAMES = (
     "turn_peak",
     "turn_square",
-    "arc_peak",
+    "radial_safety",
+    "excess_square",
+    "direction_peak",
+    "radial_square",
     "curvature_peak",
     "curvature_mean",
     "expansion",
@@ -39,25 +46,55 @@ def arc_offset(q, n, s, t):
 
 def arc_bound(q, n):
     length = hypot(q, n)
-    return min(0.5 * length * (1 - 1e-8), 0.5 * n * length / (length + abs(q)))
+    return min(MAX_SAG_RATIO * length / 2, 0.5 * n * length / (length + abs(q)))
+
+
+def _radial(u, v, length, t):
+    """Signed distance and implicit derivative denominator in the chord frame.
+
+    t is signed relative sag. Rationalization avoids a singular center at zero.
+    A zero denominator marks a projection outside the minor arc.
+    """
+    a = length * (1 - t * t)
+    b = a + 4 * t * v
+    if t and 2 * abs(u) * a > length * b:
+        return hypot(abs(u) - length / 2, v), 0.0
+    norm = hypot(4 * t * u, b)
+    num = 4 * t * (u * u + v * v - length * length / 4) + 2 * a * v
+    return num / (norm + length * (1 + t * t)), norm
 
 
 def initial_sag(xs, d, sign, indices):
-    """Minimax fit by monotonicity of the signed offset at every interior layer."""
+    """Bounded minimax fit of one minor arc, including both limiting shapes."""
     n = len(xs) - 1
     q = (xs[-1] - xs[0]) / d
-    low, high = 0.0, arc_bound(q, n)
-    for _ in range(32):
-        mid = (high + low) / 2
-        errors = [
-            sign * ((xs[i] - xs[0]) / d - q * i / n - arc_offset(q, n, sign * mid, i / n - 0.5)[0])
-            for i in indices
-        ]
-        if min(errors) + max(errors) > 0:
-            high = mid
+    length = hypot(q, n)
+    points = []
+    for i in indices:
+        x = (xs[i] - xs[0]) / d
+        points.append(((q * x + n * i) / length - length / 2, (q * i - n * x) / length))
+
+    def error(t):
+        return max(abs(_radial(u, v, length, sign * t)[0]) for u, v in points)
+
+    lo, hi = 0.0, 2 * arc_bound(q, n) / length
+    best = min((error(lo), lo), (error(hi), hi))
+    ratio = (sqrt(5) - 1) / 2
+    a, b = hi * (1 - ratio), hi * ratio
+    fa, fb = error(a), error(b)
+    for _ in range(48):
+        best = min(best, (fa, a), (fb, b))
+        # Outside the arc sector, endpoint distance can be flat at small sag.
+        # On a tie keep the larger-sag interval where the projection may enter.
+        if fa < fb:
+            hi, b, fb = b, a, fa
+            a = hi - ratio * (hi - lo)
+            fa = error(a)
         else:
-            low = mid
-    return sign * low * d
+            lo, a, fa = a, b, fb
+            b = lo + ratio * (hi - lo)
+            fb = error(b)
+    return sign * best[1] * length * d / 2
 
 
 def geometry(xs, d, sag, indices, dx=None, dd=0.0, ds=0.0):
@@ -94,12 +131,38 @@ def geometry(xs, d, sag, indices, dx=None, dd=0.0, ds=0.0):
         return
     s = sag / d
     ds = (ds - s * dd) / d
-    yield "sag", s / length, ds / length - s * q / length**3 * dq
+    dl = q / length * dq
+    t = 2 * s / length
+    dt = (2 * ds - t * dl) / length
+    yield "sag", t, dt
+    ref = {0: (0.0, 0.0), n: (q, dq)}
     for i in indices:
         w, gq, gs = arc_offset(q, n, s, i / n - 0.5)
-        offset = (xs[i] - xs[0]) / d
-        dr = (dx[i] - dx[0] - offset * dd) / d - (i / n + gq) * dq - gs * ds
-        yield "arc", offset - i / n * q - w, dr
+        ref[i] = (q * i / n + w, (i / n + gq) * dq + gs * ds)
+        x = (xs[i] - xs[0]) / d
+        delta = (dx[i] - dx[0] - x * dd) / d
+        u = (q * x + n * i) / length - length / 2
+        v = (q * i - n * x) / length
+        r, norm = _radial(u, v, length, t)
+        if norm == 0:
+            z = x if u < 0 else x - q
+            dr = z / r * (delta if u < 0 else delta - dq)
+        else:
+            du = (q * delta + x * dq - (u + length) * dl) / length
+            dv = (i * dq - n * delta - v * dl) / length
+            # Differentiate the rationalized circle equation, including t == 0.
+            dr = (
+                4 * t * u * du + (4 * t * v + length * (1 - t * t)) * dv
+                + (v * (1 - t * t) - t * length - r * (1 + t * t)) * dl
+                + 2 * (u * u + v * v - length * length / 4 - r * r - length * t * (v + r)) * dt
+            ) / norm
+        yield "arc", r, dr
+        yield "horizontal", x - ref[i][0], delta - ref[i][1]
+    for i in range(n):
+        if i in ref and i + 1 in ref:
+            z = ref[i + 1][0] - ref[i][0]
+            dz = ref[i + 1][1] - ref[i][1]
+            yield "direction", atan(slopes[i]) - atan(z), changes[i] / (1 + slopes[i]**2) - dz / (1 + z*z)
 
 
 @dataclass
@@ -109,12 +172,13 @@ class Point:
     rho: float
 
 
-def evaluate(paths, point, d, rho0):
+def evaluate(paths, point, d, rho0, *, deviations=None):
     turns, arcs, peaks, means, lines, sags, arc_means = [], [], [], [], [], [], []
+    radial, directions, horizontal = [], [], []
     sharp = 0
     worst_arc = None
     for path, indices in paths:
-        jumps, errors, angles = [], [], []
+        jumps, errors, angles, distances = [], [], [], []
         for kind, value, _ in geometry(
             [point.x[u] for u in path], d, point.sag.get(path[1]), indices
         ):
@@ -127,11 +191,16 @@ def evaluate(paths, point, d, rho0):
                         "endpoints": [path[0], path[-1]],
                         "layer_offset": indices[len(errors)],
                         "deviation": a,
-                        "excess": max(0.0, a - 0.1),
+                        "excess": max(0.0, a - BAND),
                     }
-                errors.append(max(0.0, a - 0.1))
+                distances.append(a)
+                errors.append(max(0.0, a - BAND))
             elif kind == "jump":
                 jumps.append(a)
+            elif kind == "direction":
+                directions.append(a)
+            elif kind == "horizontal":
+                horizontal.append(a)
             elif kind == "line":
                 lines.append(a)
             else:
@@ -139,7 +208,10 @@ def evaluate(paths, point, d, rho0):
         sharp += max(angles, default=0.0) > 1e-9
         turns.extend(angles)
         if errors:
+            if deviations is not None:
+                deviations[path[1]] = max(distances)
             arcs.append(max(errors))
+            radial.append(sum(v * v for v in distances) / len(distances))
             arc_means.append(sum(v * v for v in errors) / len(errors))
         if jumps:
             peaks.append(max(jumps))
@@ -147,7 +219,10 @@ def evaluate(paths, point, d, rho0):
     scores = (
         max(turns, default=0.0),
         sum(v * v for v in turns),
-        max(arcs, default=0.0),
+        max(0.0, max(arcs, default=0.0) - (SAFETY - BAND)),
+        sum(a * a for a in arcs) / max(1, len(arcs)),
+        max(directions, default=0.0),
+        sum(radial) / max(1, len(radial)),
         max(peaks, default=0.0),
         sum(means) / max(1, len(means)),
         point.rho / rho0 - 1,
@@ -155,6 +230,10 @@ def evaluate(paths, point, d, rho0):
     )
     return scores, {
         "sharp": sharp,
+        "outside_safety": sum(v > SAFETY - BAND + 1e-9 for v in arcs),
+        "direction_degrees": scores[4] * 180 / pi,
+        "radial_mse": scores[5],
+        "horizontal_peak": max(horizontal, default=0.0),
         "over_30": sum(v > 1e-9 for v in turns),
         "arc_mean": sum(arc_means) / max(1, len(arc_means)),
         "arcs": len(sags),
@@ -182,15 +261,29 @@ def square(solver, residual, current, span):
 
 
 def _model_scores(
-    lp, paths, point, d, dx, dd, sag, rho, rho0, level, radius, locks, peak, protected
+    lp, paths, point, d, dx, dd, sag, rho, rho0, level, radius, locks, peak, protected, weights, threshold,
+    focus=None, direction_limit=None,
 ):
     arc, jump = [lp.NumVar(0, lp.infinity(), "") for _ in range(2)]
-    turns, means, sags, lines = [], [], [], []
+    direction = lp.NumVar(0, lp.infinity(), "")
+    turns, means, sags, lines, excess, radial = [], [], [], [], [], []
+    arc_count = max(1, len(point.sag))
     for path, indices in paths:
         v = path[1]
         jumps = []
         s = point.sag.get(v)
-        ds = sag[v] - s if s is not None else 0.0
+        ds = 0.0
+        band = None
+        worst = 0.0
+        if s is not None:
+            a, b = path[0], path[-1]
+            q = (point.x[b] - point.x[a]) / d
+            n = len(path) - 1
+            length = hypot(q, n)
+            dl = (q * (dx[b] - dx[a]) + n * n * dd) / length
+            ds = length * d / 2 * sag[v] - s + s / (length * d) * dl
+            if level >= 3 and (weights is not None or v not in protected):
+                band = lp.NumVar(0, lp.infinity(), "")
         for kind, val, change in geometry(
             [point.x[u] for u in path], d, s, indices, [dx[u] for u in path], dd, ds
         ):
@@ -204,23 +297,46 @@ def _model_scores(
                     lp.Add(a >= -expr - TURN)
                     turns.append(square(lp, a, max(0.0, abs(val) - TURN), 2 * radius))
             elif kind == "arc":
-                if v in protected:
+                if weights is None and v in protected:
                     # Leave part of the existing slack for linearization error.
-                    bound = 0.1 - 0.2 * max(0.0, 0.1 - abs(val))
+                    bound = BAND - 0.2 * max(0.0, BAND - abs(val))
                     lp.Add(expr <= bound)
                     lp.Add(expr >= -bound)
                 elif level >= 2:
-                    lp.Add(arc >= expr - 0.1)
-                    lp.Add(arc >= -expr - 0.1)
-            elif kind == "jump" and level >= 3:
+                    # Keep the nonlinear trial inside the locked safety band.
+                    safe = SAFETY if level == 2 else SAFETY - min(0.01, 0.2 * radius**2)
+                    lp.Add(arc >= expr - safe)
+                    lp.Add(arc >= -expr - safe)
+                    if band is not None:
+                        lp.Add(band >= expr - threshold)
+                        lp.Add(band >= -expr - threshold)
+                        worst = max(worst, abs(val) - BAND)
+                if focus is not None:
+                    # Local L1 model weighted by the current radial residual.
+                    a = lp.NumVar(0, lp.infinity(), "")
+                    lp.Add(a >= expr)
+                    lp.Add(a >= -expr)
+                    excess.append((abs(val) + WEIGHT_DELTA) * a / len(indices))
+                if level >= 5:
+                    a = lp.NumVar(0, lp.infinity(), "")
+                    lp.Add(a >= expr)
+                    lp.Add(a >= -expr)
+                    radial.append(square(lp, a, abs(val), radius) / len(indices))
+            elif kind == "direction" and focus is not None:
+                lp.Add(expr <= direction_limit)
+                lp.Add(-expr <= direction_limit)
+            elif kind == "direction" and level >= 4:
+                lp.Add(direction >= expr)
+                lp.Add(direction >= -expr)
+            elif kind == "jump" and level >= 6:
                 lp.Add(jump >= expr)
                 lp.Add(jump >= -expr)
-                if level >= 4 and locks[3] > 0:
+                if level >= 7 and locks[6] > 0:
                     a = lp.NumVar(0, lp.infinity(), "")
                     lp.Add(a >= expr)
                     lp.Add(a >= -expr)
                     jumps.append(square(lp, a, abs(val), 4 * radius))
-            elif kind in ("line", "sag") and level == 6:
+            elif kind in ("line", "sag") and level == 9:
                 a = lp.NumVar(0, lp.infinity(), "")
                 lp.Add(a >= expr)
                 lp.Add(a >= -expr)
@@ -228,12 +344,22 @@ def _model_scores(
                     lines.append(a)
                 else:
                     sags.append(square(lp, a, abs(val), radius))
+        if band is not None:
+            if focus is not None:
+                excess.append((2 if v == focus else 1) * (worst + WEIGHT_DELTA) * band)
+            elif weights is None:
+                excess.append(square(lp, band, worst, radius))
+            else:
+                excess.append(weights[v] * band)
         if jumps:
             means.append(lp.Sum(jumps) / len(jumps))
     return (
         peak,
         lp.Sum(turns),
         arc,
+        lp.Sum(excess) / arc_count,
+        direction,
+        lp.Sum(radial) / arc_count,
         jump,
         lp.Sum(means) / max(1, len(means)),
         rho / rho0 - 1,
@@ -258,6 +384,13 @@ def _step(
     deadline,
     values,
     protected,
+    fixed_sag=False,
+    *,
+    weights=None,
+    threshold=BAND,
+    frozen=(),
+    fixed_scale=False,
+    focus=None,
 ):
     from positioning.TurnConstrained import _row_constraints
 
@@ -265,9 +398,13 @@ def _step(
     lp.SetSolverSpecificParametersAsString("use_dual_simplex: true")
     r = 0.02 * start * radius
     rho = lp.NumVar(max(rho0, point.rho - r), min(1.5 * rho0, point.rho + r), "")
+    if fixed_scale:
+        rho.SetBounds(point.rho, point.rho)
     width = WIDE_X * rho - border
     dd = (rho - point.rho) * (WIDE_Y / (len(demands) - 1))
     x = {u: lp.NumVar(0, 1.5 * WIDE_X * rho0, "") for u in point.x}
+    for u in frozen:
+        x[u].SetBounds(point.x[u], point.x[u])
     _row_constraints(lp, x, demands, width, ellipse_factors(len(demands)))
     for row in demands[1:-1]:
         if "min_span_fraction" in row:
@@ -286,6 +423,8 @@ def _step(
     dx = {v: x[v] - a for v, a in point.x.items()}
     steps = [(rho - point.rho, r)]
     for u, a in point.x.items():
+        if u in frozen:
+            continue
         local = dx[u] - (rho - point.rho) * (WIDE_X * a / (WIDE_X * point.rho - border))
         steps.append((local, radius * d0 * (0.5 if u in dummy else 0.25)))
     sag = {}
@@ -295,33 +434,37 @@ def _step(
         for a, b, c in zip(path, path[1:], path[2:]):
             lp.Add(sign * (x[a] - 2 * x[b] + x[c]) >= 0)
         if v in point.sag:
-            sg = lp.NumVar(0, lp.infinity(), "")
-            sag[v] = sign * sg
-            steps.append((sag[v] - point.sag[v], 0.25 * d0 * radius))
-            # Linearize the monotone arc bound on both sides of a vertical chord.
             a, b = path[0], path[-1]
-            q = point.x[b] - point.x[a]
+            q = (point.x[b] - point.x[a]) / d
             n = len(path) - 1
-            length = hypot(q, n * d)
-            limit = arc_bound(q / d, n) * d
-            derivative = -0.5 * (n * d) ** 3 / (length * (length + abs(q)) ** 2)
-            for side in (-1, 1):
-                lp.Add(
-                    sg
-                    <= (limit - derivative * abs(q)) * (1 + dd / d)
-                    + derivative * side * (x[b] - x[a])
-                )
+            length = hypot(q, n)
+            current = 2 * abs(point.sag[v]) / (d * length)
+            sg = lp.NumVar(0, MAX_SAG_RATIO, "")
+            sag[v] = sign * sg
+            if fixed_sag:
+                lp.Add(sg == current)
+                if current > 0:
+                    reach = n * (1 - current**2) / (2 * current)
+                    for side in (-1, 1):
+                        lp.Add(side * (x[b] - x[a]) <= reach * (d + dd))
+            else:
+                steps.append((sg - current, 0.5 * radius / length))
+                limit = n / (length + abs(q))
+                for side in (-1, 1):
+                    delta = (side * (x[b] - x[a]) - abs(q) * (d + dd)) / d
+                    lp.Add(sg <= limit - limit / length * delta)
     for delta, bound in steps[1:]:
         lp.Add(delta <= bound)
         lp.Add(delta >= -bound)
     scores = _model_scores(
-        lp, paths, point, d, dx, dd, sag, rho, rho0, level, radius, locks, peak, protected
+        lp, paths, point, d, dx, dd, sag, rho, rho0, level, radius, locks, peak, protected,
+        weights, threshold, focus, values[4],
     )
     for i, (expr, bound) in enumerate(zip(scores, locks)):
         # Reserve a small fraction of unused tolerance for linearization error.
         current = values[i]
         reserve = 0.2 * max(0.0, bound - current)
-        if 0 < i < 5:
+        if 0 < i < 8:
             reserve = max(reserve, min(0.005, radius**2) * bound)
         lp.Add(expr <= bound - reserve)
     lp.Minimize(scores[level])
@@ -331,6 +474,8 @@ def _step(
     low = d + (rho.lb() - point.rho) * dh
     high = d + (rho.ub() - point.rho) * dh
     for u, v, w, side, _, size in obstacles:
+        if fixed_scale and u in frozen and v in frozen and w in frozen:
+            continue
         slope = side * (point.x[v] - point.x[u]) / d
         extent = radius * d0 + abs(slope) * r * abs(WIDE_X * d / (WIDE_X * point.rho - border) - dh)
         reach = extent / low
@@ -344,7 +489,7 @@ def _step(
             lp.Add(gap >= size * f + (size * rate / denom) * z)
     if monotonic() >= deadline:
         return None
-    # Do not let a single degenerate LP exhaust the entire seven-stage budget.
+    # Do not let a single degenerate LP exhaust the entire optimization budget.
     lp.SetTimeLimit(min(5000, max(1, int(1000 * (deadline - monotonic())))))
     status = lp.Solve()
     if status != lp.OPTIMAL or not lp.VerifySolution(1e-6, False):
@@ -358,7 +503,8 @@ def _step(
         if v in sag:
             q = (coords[path[-1]] - coords[path[0]]) / height
             bound = height * arc_bound(q, len(path) - 1)
-            candidate.sag[v] = signs[v] * min(abs(candidate.sag[v]), bound)
+            physical = abs(candidate.sag[v]) * height * hypot(q, len(path) - 1) / 2
+            candidate.sag[v] = signs[v] * min(physical, bound)
     hit = any(abs(e.solution_value()) >= 0.99 * b for e, b in steps)
     return candidate, lp.Objective().Value(), hit
 
@@ -388,7 +534,57 @@ def _valid(paths, point, d, obstacles):
 def lock(level, value):
     if level == 0:
         return value + pi / 360 if value > 1e-9 else 0.0
-    return value * 1.05 if level < 5 else value
+    # A zero local linearization error can still leave a second-order residual.
+    if level in (4, 5):
+        return max(value * 1.05, 1e-5 if level == 4 else 1e-9)
+    return value * 1.05 if level < 8 else value
+
+
+def _reweight(demands, paths, signs, obstacles, point, spacing, rho0, border, locks,
+              deadline, refit, sharp_limit):
+    """Search with weighted L1, retain the best true (count, squared excess)."""
+    deviations = {}
+    values, stats = evaluate(paths, point, spacing(point), rho0, deviations=deviations)
+    start = monotonic()
+    count = stats["arcs_outside_band"]
+    report = dict(delta=WEIGHT_DELTA, initial=count, attempts=0, accepted=0,
+                  reason="iteration_limit")
+    best = point, values, stats
+    radius = 1.0
+    for _ in range(20):
+        if not count or radius < 0.005 or monotonic() >= deadline:
+            report["reason"] = "zero" if not count else ("timeout" if monotonic() >= deadline else "stalled")
+            break
+        excess = {v: max(0., a - BAND) for v, a in deviations.items()}
+        weights = {v: 1 / (a + WEIGHT_DELTA) for v, a in excess.items()}
+        report["attempts"] += 1
+        d = spacing(point)
+        # Aim slightly inside the band to absorb linearization error at its edge.
+        target = BAND - min(0.003, radius**2 * 0.1)
+        step = _step(demands, paths, signs, obstacles, point, d, rho0, border, 3,
+                     locks, radius, d, point.rho, deadline, values, set(),
+                     weights=weights, threshold=target)
+        if step is None or not _valid(paths, step[0], spacing(step[0]), obstacles):
+            radius *= 0.5
+            continue
+        trial = step[0]
+        refit(trial)
+        after = {}
+        scores, metrics = evaluate(paths, trial, spacing(trial), rho0, deviations=after)
+        new_count = metrics["arcs_outside_band"]
+        gain = sum(weights[v] * (excess[v] - max(0., a - BAND)) for v, a in after.items())
+        if (new_count > count or metrics["sharp"] > sharp_limit
+                or any(a > b + 1e-9 for a, b in zip(scores, locks))
+                or (new_count == count and gain <= 1e-7)):
+            radius *= 0.5
+            continue
+        report["accepted"] += 1
+        if (new_count, scores[3]) < (count, best[1][3]):
+            best = trial, scores, metrics
+        point, values, deviations, count = trial, scores, after, new_count
+        radius = min(1., 1.4 * radius)
+    report.update(final=best[2]["arcs_outside_band"], elapsed=monotonic() - start)
+    return (*best, report)
 
 
 def optimize(demands, chains, signs, obstacles, initial, base, width, height, border, seconds=120, *,
@@ -418,34 +614,48 @@ def optimize(demands, chains, signs, obstacles, initial, base, width, height, bo
     paths = [(p, [i for i in range(1, len(p) - 1) if p[i] not in excluded]) for p in chains]
     signs = dict(signs)
     baseline = Point(base, {}, start_rho)
-    sharp_limit = evaluate(paths, baseline, spacing(baseline), rho0)[1]["sharp"]
     point = Point(initial, {}, start_rho)
-    rejected_start = evaluate(paths, point, spacing(point), rho0)[1]["sharp"] > sharp_limit
+    for p, indices in paths:
+        xs = [point.x[u] for u in p]
+        signs.setdefault(p[1], 1 if xs[0] + xs[-1] >= 2 * xs[1] else -1)
+
+    def refit(candidate):
+        for p, indices in paths:
+            if len(indices) >= 2:
+                candidate.sag[p[1]] = initial_sag(
+                    [candidate.x[u] for u in p], spacing(candidate), signs[p[1]], indices
+                )
+
+    refit(baseline)
+    refit(point)
+    base_stats = evaluate(paths, baseline, spacing(baseline), rho0)[1]
+    sharp_limit = base_stats["sharp"]
+    arc_limit = base_stats["arcs_outside_band"]
+    values, stats = evaluate(paths, point, spacing(point), rho0)
+    rejected_start = stats["sharp"] > sharp_limit or stats["arcs_outside_band"] > arc_limit
     if rejected_start:
         point = baseline
+        values, stats = evaluate(paths, point, spacing(point), rho0)
     # Preserve the soft contour from pre-smoothing where no ellipse was anchored.
     demands = [dict(row) for row in demands]
     for row in demands[1:-1]:
         ids = row["objects"]
         if len(ids) > 1 and "ellipse" not in row and not row.get("anchor"):
             row["min_span_fraction"] = (point.x[ids[-1]] - point.x[ids[0]]) / width
-    for p, indices in paths:
-        xs = [point.x[u] for u in p]
-        signs.setdefault(p[1], 1 if xs[0] + xs[-1] >= 2 * xs[1] else -1)
-        if len(indices) >= 2:
-            point.sag[p[1]] = initial_sag(xs, spacing(point), signs[p[1]], indices)
     protected = set()
     for p, indices in paths:
         if p[1] not in point.sag:
             continue
         terms = geometry([point.x[u] for u in p], spacing(point), point.sag[p[1]], indices)
-        if all(abs(value) <= 0.1 + 1e-9 for kind, value, _ in terms if kind == "arc"):
+        if all(abs(value) <= BAND + 1e-9 for kind, value, _ in terms if kind == "arc"):
             protected.add(p[1])
-    values, stats = evaluate(paths, point, spacing(point), rho0)
-    arc_limit = stats["arcs_outside_band"]
+
+    count_limit = arc_limit
     records, locks = [], []
     info = {
         "status": "completed",
+        "metric": "radial",
+        "base_stats": base_stats,
         "initial": values,
         "initial_stats": stats,
         "limit": sharp_limit,
@@ -453,15 +663,33 @@ def optimize(demands, chains, signs, obstacles, initial, base, width, height, bo
         "pre_smoothing_rejected": rejected_start,
         "stages": records,
     }
-    for level, name in enumerate(NAMES):
+    # Alternate fixed relative sag coordinate steps and independent minimax fits.
+    warm_level = next((i for i in range(4) if values[i] > 1e-10), None)
+    schedule = list(enumerate(NAMES))
+    if point.sag and warm_level is not None:
+        schedule.insert(0, (warm_level, "alternating"))
+    for level, name in schedule:
+        warm = name == "alternating"
+        active_locks = list(values[:level]) if warm else locks
+        if not warm and level == 3 and stats["arcs_outside_band"]:
+            point, values, stats, info["reweighted_l1"] = _reweight(
+                demands, paths, signs, obstacles, point, spacing, rho0, border,
+                locks, deadline, refit, sharp_limit,
+            )
+            count_limit = stats["arcs_outside_band"]
+            # Preserve the count, not the identities of the branches within the band.
+            protected.clear()
         stage_start = monotonic()
         radius = 1.0
         small = rejected = 0
         d0, start = spacing(point), point.rho
         rec = {"name": name, "attempts": 0, "accepted": 0, "reason": "iteration_limit"}
-        records.append(rec)
-        for _ in range(30):
-            if values[level] <= (1e-18 if level in (1, 4) else 1e-10):
+        if warm:
+            info["alternating"] = rec
+        else:
+            records.append(rec)
+        for _ in range(4 if warm else 30):
+            if values[level] <= (1e-18 if level in (1, 3, 5, 7) else 1e-10):
                 rec["reason"] = "zero"
                 break
             if monotonic() >= deadline:
@@ -478,13 +706,14 @@ def optimize(demands, chains, signs, obstacles, initial, base, width, height, bo
                 rho0,
                 border,
                 level,
-                locks,
+                active_locks,
                 radius,
                 d0,
                 start,
                 deadline,
                 values,
                 protected,
+                warm,
             )
             accepted = False
             reason = "lp_failure"
@@ -497,29 +726,36 @@ def optimize(demands, chains, signs, obstacles, initial, base, width, height, bo
                 reason = "geometry"
                 if gain > 0 and _valid(paths, trial, spacing(trial), obstacles):
                     # The peak alone leaves the other sag variables underdetermined.
-                    if level < 6:
-                        for p, indices in paths:
-                            v = p[1]
-                            if v in trial.sag:
-                                trial.sag[v] = initial_sag(
-                                    [trial.x[u] for u in p], spacing(trial), signs[v], indices
-                                )
+                    if warm or level <= 2:
+                        refit(trial)
                     scores, metrics = evaluate(paths, trial, spacing(trial), rho0)
                     actual = values[level] - scores[level]
                     ratio = actual / gain
                     reason = "insufficient_gain"
                     if metrics["sharp"] > sharp_limit:
                         reason = "sharp_count"
-                    elif metrics["arcs_outside_band"] > arc_limit:
+                    elif metrics["arcs_outside_band"] > count_limit:
                         reason = "arc_count"
-                    elif any(v > bound + 1e-9 for v, bound in zip(scores, locks)):
+                        if not warm and level >= 3:
+                            # Retry with a local guard after an unrestricted swap failed.
+                            deviations = {}
+                            evaluate(paths, point, spacing(point), rho0, deviations=deviations)
+                            protected = {v for v, a in deviations.items() if a <= BAND + 1e-9}
+                    elif any(v > bound + 1e-9 for v, bound in zip(scores, active_locks)):
                         reason = "locked"
+                    elif level > 3 and info.get("local", {}).get("accepted") and (
+                        scores[5] > info["local"]["final"][5] + 1e-9
+                        or metrics["outside_safety"] > info["local"]["outside_safety"]
+                    ):
+                        reason = "local_quality"
                     elif ratio >= 0.1:
                         accepted = True
                         rejected = 0
                         rec["accepted"] += 1
                         small = small + 1 if actual < 1e-4 * values[level] else 0
                         point, values, stats = trial, scores, metrics
+                        if not warm and level >= 3:
+                            count_limit = min(count_limit, stats["arcs_outside_band"])
                         if ratio < 0.25:
                             radius *= 0.5
                         elif ratio >= 0.75 and hit:
@@ -537,26 +773,51 @@ def optimize(demands, chains, signs, obstacles, initial, base, width, height, bo
         if monotonic() >= deadline:
             rec["reason"] = info["status"] = "timeout"
             break
-        if level < 6:
+        if warm:
+            rec["scores"] = values
+            rec["stats"] = stats
+            continue
+        if level == 3 and stats["arcs_outside_band"] and rec["reason"] in (
+            "stalled", "stationary_model", "iteration_limit"
+        ):
+            from positioning.ChainNeighborhood import coordinate
+
+            point, values, stats, info["local"] = coordinate(
+                demands, paths, signs, obstacles, point, spacing, rho0, border, locks,
+                min(deadline, monotonic() + min(60., seconds * 0.30)),
+            )
+            if info["local"]["accepted"]:
+                count_limit = min(count_limit, stats["arcs_outside_band"])
+                deviations = {}
+                evaluate(paths, point, spacing(point), rho0, deviations=deviations)
+                protected = {v for v, a in deviations.items() if a <= BAND + 1e-9}
+                rec["value"] = values[level]
+        if level < len(NAMES) - 1:
             locks.append(lock(level, values[level]))
             rec["limit"] = locks[-1]
     info.update(
+        count_limit=count_limit,
         final=values,
         final_stats=stats,
         scale=point.rho / rho0,
         elapsed=seconds + monotonic() - deadline,
     )
     # A minimax objective leaves slack on noncritical arcs. Diagnose the geometry
-    # independently without changing the accepted sag or its level-seven cost.
+    # independently without changing the accepted sag or its straightness cost.
     fit = Point(point.x, {}, point.rho)
-    for path, indices in paths:
-        v = path[1]
-        if v in point.sag:
-            fit.sag[v] = initial_sag([point.x[u] for u in path], spacing(point), signs[v], indices)
+    refit(fit)
     _, fitted = evaluate(paths, fit, spacing(fit), rho0)
     info["refitted_arcs"] = {
-        key: fitted[key] for key in ("arcs", "arcs_outside_band", "worst_arc", "arc_mean")
+        key: fitted[key]
+        for key in (
+            "arcs", "arcs_outside_band", "worst_arc", "arc_mean", "outside_safety",
+            "direction_degrees", "radial_mse", "horizontal_peak",
+        )
     }
+    if fitted["arcs_outside_band"] and seconds > 0 and all("q" in row for row in demands):
+        from positioning.ArcDiagnostics import diagnose
+
+        info["diagnostics"] = diagnose(demands, paths, signs, obstacles, fit, spacing(fit), rho0, border)
     info["objectives"] = NAMES
     info["outer_size"] = (WIDE_X * point.rho, WIDE_Y * point.rho)
     info["layer_gap"] = spacing(point)

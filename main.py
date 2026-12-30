@@ -10,6 +10,7 @@
     INPUT_PATH = "data/1.txt"
 """
 
+import json
 from math import ceil
 from pathlib import Path
 
@@ -136,6 +137,40 @@ def widescreen_canvas(demands, radius):
     return CanvasConfig.fixed(WIDE_X * unit - border, WIDE_Y * unit - border - 2 * radius)
 
 
+def write_arc_diagnostics(graph, components, output_path):
+    reports = []
+
+    def label(u):
+        return graph.get_node_attr(u, "label")
+
+    def original(pair):
+        a, b = pair
+        if graph.get_edge(a, b, directed=True) < 0 and graph.get_edge(b, a, directed=True) >= 0:
+            a, b = b, a
+        return [label(a), label(b)]
+
+    for index, component in enumerate(components):
+        tr = component.get("turn_positioning", {}).get("trust_region", {})
+        report = tr.get("diagnostics")
+        if not report and not tr.get("local"):
+            continue
+        report = report or {"thresholds": []}
+        for group in report["thresholds"]:
+            for branch in group["branches"]:
+                branch["original_labels"] = original(branch["endpoints"])
+                branch["neighbor_labels"] = [label(u) for u in branch["neighbors"]]
+                branch["neighboring_labels"] = [original(p) for p in branch["neighboring_chains"]]
+        local = tr.get("local")
+        if local:
+            for move in local["moves"]:
+                move["original_labels"] = original(move["endpoints"])
+        reports.append(dict(component=index, reweighted_l1=tr.get("reweighted_l1"),
+                            local=local, **report))
+    path = output_path.with_suffix(".diagnostics.json")
+    path.write_text(json.dumps(reports, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"arc_diagnostics={path}")
+
+
 def main(v2_input=None, cycle_removed=False, mark_zigzags=False, order_only=False):
     # 读取文件创建有向图
     input_path = v2_input or INPUT_PATH
@@ -180,6 +215,7 @@ def main(v2_input=None, cycle_removed=False, mark_zigzags=False, order_only=Fals
     print(f"input={input_path}")
     if v2_input:
         print(f"mode=v2/{mode}")
+        write_arc_diagnostics(g, layout.route1_components, output_path)
         for report in layout.route1_components:
             print(f"ordering={report['path_ordering']}")
             print(f"turn_positioning={report['turn_positioning']}")

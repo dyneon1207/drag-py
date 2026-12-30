@@ -4,6 +4,7 @@ import pytest
 from ortools.linear_solver import pywraplp
 
 from positioning.TrustRegion import (
+    NAMES,
     Point,
     arc_offset,
     evaluate,
@@ -59,7 +60,7 @@ def test_square_piecewise_and_locks():
     assert lock(0, 0) == 0
     assert lock(0, 0.2) == pytest.approx(0.2 + math.pi / 360)
     assert lock(4, 0.2) == pytest.approx(0.21)
-    assert lock(5, 0.2) == 0.2
+    assert lock(NAMES.index("expansion"), 0.2) == 0.2
 
 
 def test_sharp_counts_chains_and_excludes_contour():
@@ -67,7 +68,7 @@ def test_sharp_counts_chains_and_excludes_contour():
         [([0, 1, 2, 3], [])], Point({0: 100.0, 1: 0.0, 2: 0.0, 3: 100.0}, {}, 768), 70, 768
     )
     assert stats["sharp"] == 1 and stats["over_30"] == 2
-    assert scores[2:] == (0.0,) * 5
+    assert scores[2:] == (0.0,) * (len(NAMES) - 2)
 
 
 def test_full_optimization_and_timeout():
@@ -78,11 +79,12 @@ def test_full_optimization_and_timeout():
     _changed, w, h, info = optimize(*args)
     assert info["status"] == "completed"
     assert (w + 20) / (h + 50) == pytest.approx(5 / 6)
-    assert len(info["stages"]) == 7
+    assert [stage["name"] for stage in info["stages"]] == list(NAMES)
     fit = info["refitted_arcs"]
     assert fit["arcs"] == 1
-    assert fit["worst_arc"]["excess"] <= info["final"][2] + 1e-7
-    assert info["final"][2] < info["initial"][2] or info["final"][6] < info["initial"][6]
+    assert fit["worst_arc"]["deviation"] <= 0.1 + 1e-7
+    assert info["metric"] == "radial"
+    assert info["final"][2] < info["initial"][2] or info["final"][-1] < info["initial"][-1]
 
 
 def test_zero_lock_rejects_sharp_trial_and_preserves_baseline(monkeypatch):
@@ -139,7 +141,9 @@ def test_upper_arc_bound_at_horizontal_tangent():
 def test_arc_report_uses_actual_deviation_and_layer_offset():
     point = Point({0: 0.0, 1: -1.0, 2: -20.0, 3: 0.0}, {1: 0.0}, 768.0)
     values, stats = evaluate([([0, 1, 2, 3], [1, 2])], point, 100.0, 768.0)
-    assert values[2] == pytest.approx(0.1)
+    assert values[2] == 0
+    assert values[3] == pytest.approx(0.01)
+    assert values[5] == pytest.approx(0.02005)
     assert stats["arcs_outside_band"] == 1
     assert stats["worst_arc"]["layer_offset"] == 2
     assert stats["worst_arc"]["endpoints"] == [0, 3]
@@ -196,4 +200,59 @@ def test_expanded_start_keeps_original_scale_reference():
     assert (width, span) == (4780.0, 5710.0)
     assert info["scale"] == 1.25
     assert info["layer_gap"] == 2855.0
-    assert info["initial"][5] == pytest.approx(0.25)
+    assert info["initial"][NAMES.index("expansion")] == pytest.approx(0.25)
+
+
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_radial_projection_and_bound(sign):
+    from positioning.TrustRegion import _radial, arc_bound
+
+    assert arc_bound(0, 8) == 2
+    assert arc_bound(8, 6) == pytest.approx(5 / 3)
+    # Chord length 8, sag 2, center at -3 and radius 5 in the normal frame.
+    assert abs(_radial(2, sign, 8, sign * 0.5)[0]) == pytest.approx(5 - math.sqrt(20))
+    assert _radial(6, sign, 8, sign * 0.5)[0] == pytest.approx(math.sqrt(5))
+    assert _radial(2, sign, 8, 0)[0] == sign
+    assert _radial(2, sign, 8, 1e-14)[0] == pytest.approx(sign)
+
+
+def test_radial_fit_and_direction_on_slope():
+    xs = [15*i + 50*arc_offset(1.2, 4, -0.7, i/4 - 0.5)[0] for i in range(5)]
+    sag = initial_sag(xs, 50, -1, [1, 2, 3])
+    assert sag == pytest.approx(-35)
+    terms = list(geometry(xs, 50, sag, [1, 2, 3]))
+    assert max(abs(v) for kind, v, _ in terms if kind in ("arc", "direction")) < 1e-8
+    sparse = list(geometry(xs, 50, sag, [1, 3]))
+    assert sum(kind == "direction" for kind, _, _ in sparse) == 2
+    assert initial_sag([0, 15, 30, 45], 50, 1, [1, 2]) == 0
+
+
+def test_radial_count_rejects_pre_smoothing_without_sharp_turns():
+    path = list(range(6))
+    rows = [{"objects": [i]} for i in path]
+    base = dict.fromkeys(path, 1800.0)
+    bad = dict(enumerate([1800., 1440., 1530., 1620., 1710., 1800.]))
+    _, _, _, info = optimize(rows, [path], {1: 1}, [], bad, base,
+                             3820., 4558., 20., seconds=0)
+    stats = evaluate([(path, path[1:-1])], Point(bad, {}, 768), 4558 / 5, 768)[1]
+    assert stats["sharp"] == 0
+    assert info["pre_smoothing_rejected"]
+    assert info["arc_limit"] == info["final_stats"]["arcs_outside_band"] == 0
+
+
+def test_minimax_fit_leaves_endpoint_plateau():
+    xs = [0, -5.56, -2.81, -5.99, -6.15, -9.06, -8.21, -9.57, -14, -14.41, -13.6, -17, -14.92]
+    indices = list(range(1, len(xs)-1))
+    sag = initial_sag(xs, 1, 1, indices)
+    errors = [abs(v) for kind, v, _ in geometry(xs, 1, sag, indices) if kind == "arc"]
+    assert max(errors) < 2.30
+
+
+def test_alternating_start_reduces_peak_and_preserves_budget():
+    x = dict(enumerate([1900., 850., 1200., 1550., 1900.]))
+    rows = [{"objects": [i], "q": [10], "b_left": 5, "b_right": 5, "g_min": 5} for i in x]
+    report = optimize(rows, [list(x)], {1: 1}, [], x, x, 3820., 4558., 20.)[3]
+    warm = report["alternating"]
+    assert 0 < warm["accepted"] <= warm["attempts"] <= 4
+    assert warm["scores"][0] < report["initial"][0]
+    assert report["final_stats"]["arcs_outside_band"] <= report["arc_limit"]

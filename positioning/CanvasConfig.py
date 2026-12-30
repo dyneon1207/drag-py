@@ -4,6 +4,10 @@ from dataclasses import dataclass
 from typing import Callable, Optional
 
 
+WIDE_X, WIDE_Y = 5, 6
+BASE_UNIT = 3840 // WIDE_X
+
+
 @dataclass(frozen=True)
 class CanvasConfig:
     """Route-I canvas mode: fixed evaluation, aspect search or adaptive output."""

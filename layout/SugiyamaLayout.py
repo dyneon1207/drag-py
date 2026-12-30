@@ -730,8 +730,10 @@ class SugiyamaLayout:
         turn_report = None
         if self._uses_path_ordering() and isinstance(self.layering_module, LpmLayering):
             dimensions.x, turn_report = position_chains(
-                self.positioning_module, h, long_edges, start.x, dimensions.x
+                self.positioning_module, h, long_edges, start.x, dimensions.x,
+                widescreen_margin=getattr(self.route1_config, "widescreen_margin", None),
             )
+            dimensions.y += turn_report.get("height_change", 0.)
         self.conflicts.extend(getattr(self.positioning_module, "conflicts", []))
         geometric_metrics = calculate_metrics(
             h, nodes=self.nodes, boxes=self.boxes

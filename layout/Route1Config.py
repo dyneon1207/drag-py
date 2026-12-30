@@ -24,6 +24,7 @@ class Route1Config:
         Callable[[str, str, float, float], Optional[float]]
     ] = None
 
+    widescreen_margin: Optional[float] = None
     canvas_for_layers: Optional[Callable[[list, float], CanvasConfig]] = None
 
     def __post_init__(self):

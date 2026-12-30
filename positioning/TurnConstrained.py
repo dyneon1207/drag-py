@@ -144,10 +144,10 @@ def _terminal_constraints(h, demands):
         row["terminal_groups"] = list(groups.values())
 
 
-def _boundary_path(h, excluded, reverse, start=None, end=None):
+def _boundary_path(h, excluded, reverse, start=None, end=None, *, inner=None):
     """Find a continuous inner-layer path with the least displacement from one side."""
     paths = {}
-    for k, layer in enumerate(h.layers[1:-1], 1):
+    for k, layer in enumerate(h.layers[1:-1] if inner is None else inner, 1):
         current = {}
         for slot, u in enumerate(reversed(layer) if reverse else layer):
             if u in excluded or (k == 1 and start is not None and u != start):
@@ -218,14 +218,60 @@ def _width_limits(demands, factors, canvas):
     return capacity, reference, reference if fixed else reference * scale
 
 
+def _junction_contour(h, demands):
+    """Terminate the two contours at the sole neighbor of a single terminal."""
+    first = 2 if len(h.layers[1]) == 1 else 1
+    stop = len(h.layers) - (2 if len(h.layers[-2]) == 1 else 1)
+    inner = h.layers[first:stop]
+    if len(inner) < 3 or any(len(row) < 2 for row in inner):
+        return False
+    # A common endpoint must be connected to both sides and centered by its terminal.
+    for k in (1, -2):
+        if len(h.layers[k]) == 1:
+            end = demands[0 if k == 1 else -1]
+            if not end.get("terminal_groups") or h.graph().is_dummy_node(h.layers[k][0]):
+                return False
+    blocked = {v for row in (demands[0], demands[-1])
+               for group in row.get("terminal_groups", ()) for p in group if len(p)>2
+               for v in p[1:]}
+    left = _boundary_path(h, blocked, False, inner=inner)
+    right = _boundary_path(h, blocked.union(left), True, inner=inner)
+    if not left or not right:
+        return False
+    for row, a, b in zip(inner, left, right):
+        row[:] = [a] + [v for v in row if v not in (a,b)] + [b]
+    for k, adj in ((0, 1), (-1, -2)):
+        slots = {u:i for i,u in enumerate(h.layers[adj])}
+        targets = {p[0]:p[1] for group in demands[k].get("terminal_groups", ()) for p in group}
+        h.layers[k].sort(key=lambda u: slots.get(targets.get(u),h.get_pos(u)))
+    h.update_all_nodes_pos()
+    h.junction_contour = True
+    return True
+
+
+def _junction_ellipse(demands):
+    first = 2 if len(demands[1]["objects"]) == 1 else 1
+    stop = len(demands) - (2 if len(demands[-2]["objects"]) == 1 else 1)
+    inner = demands[first:stop]
+    local = ellipse_factors(len(inner)+2)[1:-1]
+    outer = ellipse_factors(len(demands))[first:stop]
+    ratio = min(1., min(a/b for a,b in zip(outer,local)))
+    pad = max(max(r["b_left"]+r["q"][0]/2, r["b_right"]+r["q"][-1]/2)/f
+              for r,f in zip(inner,local))
+    for row,f in zip(inner,local):
+        row["ellipse"] = (ratio,pad,f)
+
+
 def arrange_contour(positioning, h, chains):
     """Prefer terminal-to-terminal contours before moving obstructing vertical branches."""
     from ortools.linear_solver import pywraplp
 
-    if h.size() < 5 or any(len(row) < 2 for row in h.layers[1:-1]):
+    if h.size() < 5:
         return False
     demands = positioning.layer_demand(h)
     _terminal_constraints(h, demands)
+    if any(len(row) < 2 for row in h.layers[1:-1]):
+        return _junction_contour(h, demands)
     candidate = _terminal_contour(h, demands)
     if candidate:
         rows, terminals = candidate
@@ -750,7 +796,16 @@ def _refine(args, nodes, result, report, deadline):
     return result
 
 
-def position_chains(positioning, h, long_edges, origin, width):
+def _shift_layers(positioning, demands, delta):
+    for k, row in enumerate(demands):
+        dy = delta * (1 - k / (len(demands) - 1))
+        for u in row["objects"]:
+            positioning.nodes[u].pos.y += dy
+            if positioning.boxes is not None:
+                positioning.boxes[u].center.y += dy
+
+
+def position_chains(positioning, h, long_edges, origin, width, *, widescreen_margin=None):
     nodes = positioning.nodes
     canvas = positioning.canvas_config
     diagnostics = positioning.canvas_diagnostics
@@ -758,7 +813,9 @@ def position_chains(positioning, h, long_edges, origin, width):
     _terminal_constraints(h, demands)
     factors = ellipse_factors(len(demands))
     capacity, reference, limit = _width_limits(demands, factors, canvas)
-    if h.contour_terminals:
+    if h.junction_contour:
+        _junction_ellipse(demands)
+    elif h.contour_terminals:
         _ellipse_centers(demands, h.contour_terminals, factors, capacity)
     elif h.ellipse_contour:
         _anchor_contour(demands)
@@ -769,10 +826,43 @@ def position_chains(positioning, h, long_edges, origin, width):
     before = sum(_extra_turns(initial[u] for u in path) for path in chains)
     obstacles = list(_obstacles(h, nodes))
     started = monotonic()
+    # A fixed aspect ratio permits larger feasible starts within the same scale budget.
+    retry = widescreen_margin is not None and chains and h.junction_contour
+    initial_span = canvas.height if widescreen_margin is not None else None
     result, signs, joint = joint_positions(
         demands, chains, factors, max(capacity, reference), limit, obstacles,
-        started + 90, fallback_deadline=started + 180,
+        started + (15 if retry else 90), fallback_deadline=started + (15 if retry else 180),
     )
+    if retry and result is None and joint["status"] in ("time_limit", "infeasible"):
+        from positioning.CanvasConfig import WIDE_X, WIDE_Y
+
+        attempts = [(reference, joint["status"])]
+        for scale, seconds in ((1.25, 45), (1.5, 90)):
+            extra = (reference + 2 * widescreen_margin) * (scale - 1)
+            span = canvas.height + extra * WIDE_Y / WIDE_X
+            step = span / (len(demands) - 1)
+            checks = [(a, b, v, side, step, r) for a, b, v, side, _, r in obstacles]
+            result, signs, joint = joint_positions(
+                demands, chains, factors, reference + extra, reference + extra,
+                checks, started + seconds,
+            )
+            attempts.append((reference + extra, joint["status"]))
+            if result is not None:
+                obstacles = checks
+                initial_span = span
+                _shift_layers(positioning, demands, span - canvas.height)
+                break
+        joint["scale_attempts"] = attempts
+    if result is None and h.junction_contour and joint["status"] == "infeasible":
+        # Keep the new order but release the optional ellipse if it blocks positioning.
+        for row in demands:
+            row.pop("ellipse", None)
+        h.junction_contour = h.ellipse_contour = False
+        result, signs, joint = joint_positions(
+            demands, chains, factors, max(capacity, reference), limit, obstacles,
+            started + 90, fallback_deadline=started + 180,
+        )
+        joint["junction_contour_released"] = True
     report = {"status": "feasible", "chains": len(chains), "zigzags_before": before,
               "capacity_width": capacity, "width_limit": limit, "joint": joint}
     if result is None:
@@ -789,7 +879,25 @@ def position_chains(positioning, h, long_edges, origin, width):
     if compact is not None:
         result = compact
     report["compaction"] = status
+    base = result
     result = _refine(args, nodes, result, report, deadline)
+    if widescreen_margin is not None and chains:
+        from positioning.TrustRegion import optimize
+
+        result, selected, span, refinement = optimize(
+            demands, chains, signs, obstacles, result, base, selected, initial_span,
+            2 * widescreen_margin, reference_width=reference,
+        )
+        report["trust_region"] = refinement
+        report["height_change"] = span - canvas.height
+        diagnostics["expanded_canvas"]["height"] = span
+        step = span / (len(demands) - 1)
+        positioning.layer_y = [k * step for k in range(len(demands))]
+        positioning.vertical_diagnostics.update(
+            layer_y=positioning.layer_y, layer_gaps=[step] * (len(demands) - 1),
+            selected_target_width=selected,
+        )
+        _shift_layers(positioning, demands, span - initial_span)
     for u, value in result.items():
         nodes[u].pos.x = origin + value
     diagnostics["original_canvas"]["width"] = reference

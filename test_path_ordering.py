@@ -693,7 +693,7 @@ def test_v2_widescreen_canvas_and_export(tmp_path, monkeypatch):
 
     for count, demand in [(31, 100), (78, 100), (5, 6000)]:
         canvas = widescreen_canvas([{"R": demand}] * count, 15)
-        assert (canvas.width + 20) * 9 == (canvas.height + 50) * 16
+        assert (canvas.width + 20) * 6 == (canvas.height + 50) * 5
         assert canvas.height >= 70 * (count - 1)
         assert canvas.width >= demand
     monkeypatch.chdir(tmp_path)
@@ -704,5 +704,29 @@ def test_v2_widescreen_canvas_and_export(tmp_path, monkeypatch):
         path = tmp_path / "out" / stem
         svg = ET.parse(path.with_suffix(".svg")).getroot()
         w, h = map(float, svg.attrib["viewBox"].split()[2:])
-        assert abs(w * 9 - h * 16) < 1e-6
-        assert struct.unpack(">II", path.with_suffix(".png").read_bytes()[16:24]) == (3840, 2160)
+        assert abs(w * 6 - h * 5) < 1e-6
+        assert struct.unpack(">II", path.with_suffix(".png").read_bytes()[16:24]) == (3840, 4608)
+
+
+def test_junction_contour_stops_before_single_terminal_in_both_directions():
+    from main import widescreen_canvas
+
+    for reverse in (False, True):
+        g = Graph(Digraph(directed=True))
+        for path in [(0, 1, 2, 3, 4, 5, 6), (7, 8, 9, 10, 11, 5)]:
+            for a, b in pairwise(path):
+                g.add_edge(b, a) if reverse else g.add_edge(a, b)
+        layout = SugiyamaLayout(g, route1_config=Route1Config(canvas_for_layers=widescreen_canvas))
+        layout.run()
+        report = layout.route1_components[0]
+        assert report["path_ordering"]["geometry"]["ellipse_contour"]
+        assert report["turn_positioning"]["status"] == "feasible"
+        rows = report["ordering"][::-1] if reverse else report["ordering"]
+        assert rows[-2:] == [[5], [6]]
+        mid = layout.width() / 2
+        x = [node.pos.x for node in layout.nodes]
+        assert abs(x[5]-mid) < 1e-6 and abs(x[6]-mid) < 1e-6
+        assert abs(x[0]-x[1]) < 1e-6 and abs(x[7]-x[8]) < 1e-6
+        for k,row in enumerate(rows[1:-2], 1):
+            assert abs(x[row[0]] + x[row[-1]] - 2*mid) < 1e-6
+            assert abs((mid-x[row[0]])**2/(k*(5-k)) - (mid-x[rows[1][0]])**2/4) < 1e-5

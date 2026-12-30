@@ -17,7 +17,7 @@ import cairosvg
 from igraph import Graph as Digraph
 
 from crossing.convexity import ellipse_factors
-from positioning.CanvasConfig import CanvasConfig
+from positioning.CanvasConfig import BASE_UNIT, CanvasConfig, WIDE_X, WIDE_Y
 from draw import DrawingOptions, draw_svg_image
 from draw.svg_draw import draw_ordering
 from graph import Graph
@@ -132,8 +132,8 @@ def widescreen_canvas(demands, radius):
     border = 2 * DrawingOptions().margin
     capacity = max(d["R"] / f for d, f in zip(demands, ellipse_factors(len(demands))))
     height = 2 * radius + border + 70 * (len(demands) - 1)
-    unit = ceil(max(240, height / 9, (capacity + border) / 16))
-    return CanvasConfig.fixed(16 * unit - border, 9 * unit - border - 2 * radius)
+    unit = ceil(max(BASE_UNIT, height / WIDE_Y, (capacity + border) / WIDE_X))
+    return CanvasConfig.fixed(WIDE_X * unit - border, WIDE_Y * unit - border - 2 * radius)
 
 
 def main(v2_input=None, cycle_removed=False, mark_zigzags=False, order_only=False):
@@ -142,7 +142,10 @@ def main(v2_input=None, cycle_removed=False, mark_zigzags=False, order_only=Fals
     g = create_graph_from_file(input_path)
     if v2_input:
         mode = "cycle_removed" if cycle_removed else "strict"
-        layout = SugiyamaLayout(g, route1_config=Route1Config(mode=mode, canvas_for_layers=widescreen_canvas))
+        layout = SugiyamaLayout(g, route1_config=Route1Config(
+            mode=mode, canvas_for_layers=widescreen_canvas,
+            widescreen_margin=DrawingOptions().margin,
+        ))
         output_path = Path("out") / f"{Path(input_path).stem}-v2.svg"
     else:
         layout = SugiyamaLayout(g)
@@ -150,8 +153,8 @@ def main(v2_input=None, cycle_removed=False, mark_zigzags=False, order_only=Fals
             layout.reg_module(ShapeAwareLayering())
         output_path = Path(OUTPUT_SVG)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    aspect = 16 / 9 if v2_input else None
-    size = {"output_width": 3840, "output_height": 2160} if v2_input else {}
+    aspect = WIDE_X / WIDE_Y if v2_input else None
+    size = {"output_width": BASE_UNIT * WIDE_X, "output_height": BASE_UNIT * WIDE_Y} if v2_input else {}
     if order_only:
         output_path = output_path.with_stem(output_path.stem + "-order")
         draw_ordering(layout, str(output_path), aspect=aspect)

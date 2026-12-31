@@ -33,7 +33,7 @@ from positioning import (
     measure_graph_labels,
 )
 from router import SimpleEdgeRouter, EdgeRouter
-from positioning.TurnConstrained import arrange_contour, has_extra_turns, polyline_quality, position_chains
+from positioning.TurnConstrained import align_terminal_order, arrange_contour, has_extra_turns, polyline_quality, position_chains
 from layering import calculate_metrics
 from .Route1Config import (
     Route1Config,
@@ -688,6 +688,8 @@ class SugiyamaLayout:
                 self.positioning_module.canvas_config = canvas
             self.crossing_module.run(
                 h, demands, getattr(canvas, "width", None),
+                seconds=self.route1_config.order_seconds if self.route1_config else Route1Config.order_seconds,
+                align_terminals=align_terminal_order if isinstance(self.layering_module, LpmLayering) else None,
                 contour=(lambda hierarchy, chains: arrange_contour(self.positioning_module, hierarchy, chains))
                 if isinstance(self.layering_module, LpmLayering) else None,
             )
@@ -734,6 +736,12 @@ class SugiyamaLayout:
                 widescreen_margin=getattr(self.route1_config, "widescreen_margin", None),
             )
             dimensions.y += turn_report.get("height_change", 0.)
+            if turn_report.get("terminal_slots", {}).get("accepted"):
+                from crossing.path_ordering import PathOrdering
+                search = PathOrdering(h, self.positioning_module.layer_demand(h),
+                                      turn_report["width_limit"])
+                self.crossing_module.best_score = search.score()
+                self.crossing_module.record_order(h, search)
         self.conflicts.extend(getattr(self.positioning_module, "conflicts", []))
         geometric_metrics = calculate_metrics(
             h, nodes=self.nodes, boxes=self.boxes

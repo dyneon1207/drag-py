@@ -24,6 +24,51 @@ def hierarchy():
     return h
 
 
+def test_large_component_split_keeps_depth_first_order():
+    from graph.Subgraph import split_graph
+
+    g = Graph(Digraph(n=2200, edges=[(v + (v % 2), v + 1 - (v % 2))
+                                    for v in range(2199)], directed=True))
+    assert list(split_graph(g)[0].get_all_nodes()) == list(range(2200))
+
+
+def test_ordering_timeout_inside_sweep_keeps_verified_best(monkeypatch):
+    h = hierarchy()
+    ordering = PathAwareOrdering()
+    clock = [0.]
+    monkeypatch.setattr("crossing.path_ordering.monotonic", lambda: clock[0])
+    original = ordering.barycenter
+
+    def sweep(*args, **kwargs):
+        original(*args, **kwargs)
+        clock[0] = 2.
+
+    monkeypatch.setattr(ordering, "barycenter", sweep)
+    def unexpected_proposal(*args, **kwargs):
+        raise AssertionError("DP started after the ordering deadline")
+
+    monkeypatch.setattr(PathOrdering, "proposals", unexpected_proposal)
+    ordering.run(h, seconds=1.)
+    assert ordering.geometry["order_stop"] == "time_limit"
+    assert ordering.vnd_passes == 0
+    assert ordering.best_score <= ordering.initial_score
+    assert ordering.best_score == PathOrdering(h).score()
+    assert all(h.get_pos(u) == j for row in h.layers for j, u in enumerate(row))
+
+
+def test_ordering_budget_is_validated_and_reported():
+    import pytest
+
+    for seconds in (0, -1, float("nan"), float("inf")):
+        with pytest.raises(ValueError, match="order_seconds"):
+            Route1Config(order_seconds=seconds)
+    layout = SugiyamaLayout(network(), route1_config=Route1Config(order_seconds=15))
+    layout.run()
+    info = layout.route1_components[0]["path_ordering"]["geometry"]
+    assert info["order_seconds"] == 15
+    assert info["order_stop"] == "completed"
+
+
 def test_interval_conflict_matches_discrete_one_turn_feasibility():
     def continuous(xs):
         diffs = [b - a for a, b in pairwise(xs) if a != b]
@@ -270,6 +315,212 @@ def test_vertical_terminal_releases_the_ellipse_boundary():
         margin = width * (1 - factors[i]) / 2
         assert abs(layout.nodes[a].pos.x - margin - row["b_left"] - row["q"][0] / 2) < 1e-6
         assert abs(width - layout.nodes[b].pos.x - margin - row["b_right"] - row["q"][-1] / 2) < 1e-6
+
+
+def test_source_and_sink_vertical_chains_repair_a_shared_layer_inversion():
+    from positioning.TurnConstrained import (
+        _terminal_constraints, _terminal_width_check, align_terminal_order,
+    )
+
+    g = Graph(Digraph(directed=True))
+    for e in [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (6, 4)]:
+        g.add_edge(*e)
+    h = LpmLayering().run(Subgraph(g))
+    longs, _ = h.add_dummy_nodes()
+    source = next(e.path for e in longs if e.path[0] == 6)
+    sink = next(e.path for e in longs if e.path[-1] == 5)
+    for k in range(h.size()):
+        h.layers[k] = list(dict.fromkeys([source[k], k, sink[k]]))
+    h.layers[2].reverse()
+    h.update_all_nodes_pos()
+    saved = [row[:] for row in h.layers]
+
+    def check(limit):
+        demands = [dict(objects=row, q=[2] * len(row), g_min=1, b_left=1, b_right=1)
+                   for row in h.layers]
+        _terminal_constraints(h, demands)
+        return _terminal_width_check(demands, [1] * len(demands), limit)
+
+    assert check(100)["status"] == "infeasible"
+    h.ellipse_contour = True
+    assert align_terminal_order(h)["conflict_layer"] == 3
+    assert h.layers == saved
+    h.ellipse_contour = False
+    info = align_terminal_order(h)
+    assert info["changed_layers"] == [3]
+    assert info["conflicting_pairs"] == [(6, 5)]
+    assert all(h.get_pos(a) < h.get_pos(b) for a, b in zip(source, sink))
+    assert all(h.get_pos(u) == i for row in h.layers for i, u in enumerate(row))
+    assert check(100)["status"] == "fits"
+    assert check(5)["status"] == "exceeds_limit"
+    assert not align_terminal_order(h)["changed_layers"]
+
+    # A single badly ordered terminal row must not overturn the entire chain.
+    h.layers[0].reverse()
+    h.update_all_nodes_pos()
+    assert align_terminal_order(h)["changed_layers"] == [1]
+    assert all(h.get_pos(a) < h.get_pos(b) for a, b in zip(source, sink))
+
+
+def test_terminal_slots_restore_a_vertical_column_and_rollback_on_failure(monkeypatch):
+    from types import SimpleNamespace
+    import positioning.TurnConstrained as tc
+    from vec2 import vec2
+
+    layers = [[0, 3], [4, 5, 6, 7, 1, 8], [2, 9]]
+    graph = Subgraph(Graph(Digraph(n=10, directed=True, edges=[(0, 1), (1, 2)])))
+    h = SimpleNamespace(layers=layers, graph=lambda: graph, update_all_nodes_pos=lambda: None)
+    nodes = {v: SimpleNamespace(pos=vec2(0, k * 30), size=1)
+             for k, row in enumerate(layers) for v in row}
+    demands = [dict(objects=row[:], q=[2] * len(row), b_left=1, b_right=1, g_min=1)
+               for row in layers]
+    demands[0].update(centered=True, terminal_groups=[[[0, 1, 2]]])
+    factors = [1, 1, 1]
+    assert tc._terminal_width_check(demands, factors, 19)["status"] == "exceeds_limit"
+    args = (h, nodes, demands, [[0, 1, 2]], factors, 19, None, None)
+    with monkeypatch.context() as patch:
+        patch.setattr(tc, "joint_positions", lambda *a: (None, None, {"status": "time_limit"}))
+        info = {}
+        assert tc._retry_terminal_slots(*args, info) is None
+        assert info["status"] == "time_limit"
+        assert layers == [d["objects"] for d in demands]
+    info = {}
+    _, _, x, _, _, _ = tc._retry_terminal_slots(*args, info)
+    assert info["accepted"] and info["changed_layers"] == [2]
+    assert layers[1] == [4, 5, 1, 6, 7, 8]
+    assert max(x[i] for i in range(3)) - min(x[i] for i in range(3)) < 1e-6
+
+
+def test_vertical_column_rejects_three_side_changes_but_accepts_two():
+    from positioning.TurnConstrained import _vertical_conflicts
+
+    rows = [dict(objects=r) for r in ([0, 4], [5, 1], [2, 6], [7, 3])]
+    rows[0]["terminal_groups"] = [[[0, 1, 2, 3]]]
+    chains = [[4, 5, 6, 7]]
+    assert _vertical_conflicts(rows, chains) == [(0, 4, 7, [1, 2, 3, 4])]
+    rows[3]["objects"].reverse()
+    assert not _vertical_conflicts(rows, chains)
+
+
+def test_chain_reinsert_crosses_an_ordinary_node_and_preserves_fixed_slots():
+    import positioning.TurnConstrained as tc
+
+    # The two interior slots are exactly x=3 and x=6. A 3,6 zigzag between
+    # endpoints at x=4.5 must become either 3,3 or 6,6.
+    layers = [[0], [4, 1, 5, 6], [7, 8, 2, 9], [3]]
+    rows = [dict(objects=r, q=[2] * len(r), g_min=1) for r in layers]
+    rank = {v: i for i, r in enumerate(layers) for v in r}
+    fixed = {0: 4.5, 3: 4.5, 4: 0, 6: 9, 7: 0, 9: 9}
+    args = rows, [0, 1, 2, 3], rank, fixed, dict.fromkeys(rank, 2), 9
+    assert tc._chain_reinsert(*args, tc.monotonic() - 1) is None
+    trial = tc._chain_reinsert(*args, tc.monotonic() + 3)
+    assert trial[1]["objects"].index(1) == trial[2]["objects"].index(2)
+    assert trial[0] is rows[0] and trial[3] is rows[3]
+    for k in (1, 2):
+        assert [v for v in trial[k]["objects"] if v != k] == [v for v in layers[k] if v != k]
+    assert layers[1:3] == [[4, 1, 5, 6], [7, 8, 2, 9]]
+    fixed.update({1: 3, 2: 6})
+    assert tc._chain_reinsert(*args, tc.monotonic() + 3) is None
+
+
+def test_slot_hull_forces_free_node_to_left_of_column():
+    import positioning.TurnConstrained as tc
+
+    # Only a convex sequence can fit. Its second coordinate cannot exceed 3.
+    intervals = {0: (2, 2), 1: (1, 11), 2: (4, 4), 3: (12, 12), 5: (6, 6)}
+    chains = [[0, 1, 2, 3]]
+    assert not tc._slot_hulls(intervals, chains)
+    assert intervals[1] == (1, 3)
+    row = [4, 5, 1, 6]
+    locked = [4, 5, 6]
+    sizes = dict.fromkeys(row, 1)
+    coords = {4: 0, 5: 6, 6: 12}
+    demands = [dict(objects=row, g_min=1, terminal_groups=[[[5]]])]
+    events, slots = tc._side_events(demands, [dict(objects=locked)], chains,
+                                    coords, sizes, intervals)
+    pos = {v: i for i, v in enumerate(row)}
+    _, bounds = next(tc._side_sweep(events, range(1), pos, slots))
+    assert tc._fill_terminal_gaps(row, locked, coords, sizes, 1, pos, (), bounds) == [4, 1, 5, 6]
+
+
+def test_slot_hulls_reject_fixed_zigzag_before_joint_solver():
+    import positioning.TurnConstrained as tc
+    from types import SimpleNamespace
+
+    layers = [[0, 4], [5, 1], [2, 6], [7, 3]]
+    rows = [dict(objects=r, q=[2, 2], b_left=0, b_right=0, g_min=1, anchor=True)
+            for r in layers]
+    graph = SimpleNamespace(in_neighbours=lambda v: [], out_neighbours=lambda v: [])
+    h = SimpleNamespace(graph=lambda: graph, layers=layers)
+    info = {}
+    assert tc._retry_terminal_slots(h, {}, rows, [[0, 1, 2, 3]], [1] * 4,
+                                    10, None, None, info) is None
+    assert info["status"] == "interval_conflict"
+    assert info["conflict_count"] == 1
+    assert layers == [[0, 4], [5, 1], [2, 6], [7, 3]]
+
+
+def test_chain_direction_is_shared_across_vertical_columns():
+    from positioning.TurnConstrained import _side_sweep
+
+    # Crossing A to the right then back left leaves no rightward crossing
+    # available at B, even though B alone has only been crossed once.
+    events = []
+    pos = {}
+    for k, (a, b, v) in enumerate([(1, 0, 2), (4, 3, 5), (7, 6, 8), (10, 9, 11)]):
+        pos.update({a: 2, b: 1, v: [1.5, 3, 0, 0][k]})
+        events.append([((1, 0), a, v, 0, None), ((0, 0), b, v, 0, None)])
+    bounds = list(_side_sweep(events, range(4), pos))
+    assert bounds[-1][1][9][0] == 1
+    events[-1][-1] = ((0, 0), 9, 11, None, False)
+    assert list(_side_sweep(events, range(4), pos))[-1][1] is None
+
+    # Both columns individually permit two crossings. Together they require
+    # three successive motions (right, left, right), in either sweep order.
+    pos[11] = 1.5
+    fixed = [[(key, b, v, None, pos[v] < pos[b]) for key, b, v, _, _ in layer]
+             for layer in events]
+    for order in (range(4), range(3, -1, -1)):
+        assert list(_side_sweep(fixed, order, pos))[-1][1] is None
+
+
+def test_terminal_slots_reserve_switches_for_fixed_end_layers():
+    from types import SimpleNamespace
+    import positioning.TurnConstrained as tc
+
+    graph = SimpleNamespace(out_neighbours=lambda v: [], in_neighbours=lambda v: [])
+    layers = [[0, 4], [5, 1], [8, 2, 6, 9], [7, 3]]
+    rows = [dict(objects=r, q=[2] * len(r), b_left=1, b_right=1, g_min=1) for r in layers]
+    rows[0]["terminal_groups"] = [[[0, 1, 2, 3]]]
+    rows[1]["centered"] = True
+    rows[2]["anchor"] = True
+    chains = [[4, 5, 6, 7], [0, 1, 2, 3]]
+    args = ([1] * 4, 40, graph, tc.monotonic() + 5, chains)
+    candidate, status = tc._terminal_slots(rows, *args)
+    assert status == "candidate"
+    assert candidate[2]["objects"] == [8, 6, 2, 9]
+    assert not tc._vertical_conflicts(candidate, chains)
+    assert layers[2] == [8, 2, 6, 9]
+
+    # Lock the third comparison too. Neither sweep can fix this order.
+    rows[2] = dict(objects=[2, 6], q=[2, 2], b_left=1, b_right=1, g_min=1)
+    assert tc._terminal_slots(rows, *args) == (None, "side_infeasible")
+    assert rows[2]["objects"] == [2, 6]
+
+
+def test_terminal_gap_dp_prefers_fewer_crossings_with_nonuniform_widths():
+    from positioning.TurnConstrained import _fill_terminal_gaps
+
+    # Putting 2 before 1 removes the crossing to the next layer.
+    row = [0, 1, 2, 3]
+    sizes = {0: 2, 1: 4, 2: 2, 3: 2}
+    pos = {v: v for v in range(6)}
+    adj = [{0: [], 1: [5], 2: [4], 3: []}]
+    assert _fill_terminal_gaps(row, [0, 1, 3], {0: 0, 1: 7, 3: 14}, sizes, 1, pos, adj) == [0, 2, 1, 3]
+    # The cheaper swap would exceed the switch budget.
+    assert _fill_terminal_gaps(row, [0, 1, 3], {0: 0, 1: 7, 3: 14}, sizes, 1, pos, adj,
+                               bounds={1: (0, 0)}) == row
+    assert _fill_terminal_gaps(row, [0, 1, 3], {0: 0, 1: 6, 3: 12}, sizes, 1, pos, adj) is None
 
 
 def test_centered_terminal_rows_keep_long_branches_vertical():
@@ -748,3 +999,24 @@ def test_v2_presmoothing_has_its_own_time_budget(monkeypatch):
     layout = SugiyamaLayout(network(), route1_config=config)
     layout.run()
     assert 39 <= deadlines[0] <= 40
+
+
+def test_widescreen_contour_preserves_junction_and_vertical_terminals():
+    from main import widescreen_canvas
+    from positioning.CircularContour import arc_x
+
+    g = Graph(Digraph(directed=True))
+    for path in [(0, 1, 2, 3, 4, 5, 6), (7, 8, 9, 10, 11, 5)]:
+        for a, b in pairwise(path):
+            g.add_edge(a, b)
+    config = Route1Config(canvas_for_layers=widescreen_canvas, widescreen_margin=10)
+    layout = SugiyamaLayout(g, route1_config=config)
+    layout.run()
+    report = layout.route1_components[0]
+    arc = report["turn_positioning"]["circular_contour"]
+    assert arc and (arc["first_layer"], arc["last_layer"]) == (2, 6)
+    x = [node.pos.x for node in layout.nodes]
+    assert abs(x[0]-x[1]) < 1e-6 and abs(x[5]-x[6]) < 1e-6
+    for i, row in enumerate(report["ordering"][1:-1]):
+        half = arc_x(*arc["endpoints"], i*arc["span"]/6, 1, arc["height"])
+        assert abs(x[row[-1]]-x[row[0]]-2*half) < 1e-6

@@ -11,6 +11,7 @@
 """
 
 import json
+import math
 from math import ceil
 from pathlib import Path
 
@@ -171,14 +172,14 @@ def write_arc_diagnostics(graph, components, output_path):
     print(f"arc_diagnostics={path}")
 
 
-def main(v2_input=None, cycle_removed=False, mark_zigzags=False, order_only=False):
+def main(v2_input=None, cycle_removed=False, mark_zigzags=False, order_only=False, order_seconds=Route1Config.order_seconds):
     # 读取文件创建有向图
     input_path = v2_input or INPUT_PATH
     g = create_graph_from_file(input_path)
     if v2_input:
         mode = "cycle_removed" if cycle_removed else "strict"
         layout = SugiyamaLayout(g, route1_config=Route1Config(
-            mode=mode, canvas_for_layers=widescreen_canvas,
+            mode=mode, order_seconds=order_seconds, canvas_for_layers=widescreen_canvas,
             widescreen_margin=DrawingOptions().margin,
         ))
         output_path = Path("out") / f"{Path(input_path).stem}-v2.svg"
@@ -236,14 +237,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--v2", metavar="FILE", help="最长路径分层与通路连续性排序")
     parser.add_argument("--cycle-removed", action="store_true", help="含环输入仅做去环诊断")
+    parser.add_argument("--order-seconds", type=float, default=Route1Config.order_seconds,
+                        help="V2 每个连通分量的排序搜索时限（秒，默认 %(default)s）")
     drawing = parser.add_mutually_exclusive_group()
     drawing.add_argument("--mark-zigzags", action="store_true", help="按实际折线横坐标标红多次换向的分支")
     drawing.add_argument("--order-only", action="store_true", help="排序后按层内相对序号绘制折线，跳过定位和路由")
     args = parser.parse_args()
+    if not math.isfinite(args.order_seconds) or args.order_seconds <= 0:
+        parser.error("--order-seconds 必须是有限正数")
     if args.mark_zigzags and not args.v2:
         parser.error("--mark-zigzags 需要指定 --v2 FILE")
     if args.order_only and not args.v2:
         parser.error("--order-only 需要指定 --v2 FILE")
     if args.cycle_removed and not args.v2:
         parser.error("--cycle-removed 需要指定 --v2 FILE")
-    main(args.v2, args.cycle_removed, args.mark_zigzags, args.order_only)
+    main(args.v2, args.cycle_removed, args.mark_zigzags, args.order_only, args.order_seconds)

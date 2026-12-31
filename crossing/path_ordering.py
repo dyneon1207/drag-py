@@ -1,6 +1,7 @@
 """Ordering on fixed layers. No node coordinates or circular arcs are fitted."""
 
 import random
+from time import monotonic
 from collections import defaultdict
 from itertools import pairwise
 from functools import lru_cache
@@ -66,6 +67,11 @@ def _paths(starts, interior, successors):
 
 
 class PathOrdering:
+    deadline = None
+
+    def expired(self):
+        return self.deadline is not None and monotonic() >= self.deadline
+
     def __init__(self, h, demands=None, canvas_width=None):
         self.h = h
         self.layers = h.layers
@@ -203,6 +209,9 @@ class PathOrdering:
         while changed:
             changed = False
             for k, row in enumerate(self.layers):
+                if self.expired():
+                    self.h.update_all_nodes_pos()
+                    return
                 # Keep the contour and both terminal interfaces fixed.
                 if interior and not 1 < k < len(self.layers) - 2:
                     continue
@@ -319,6 +328,8 @@ class PathOrdering:
         suffix = dict.fromkeys(modes, end)
         arcs = [{} for _ in path]
         for i in range(len(path) - 2, -1, -1):
+            if self.expired():
+                return []
             costs = self._transition(path[i], path[i + 1], slots[i], slots[i + 1])
             best = {mode: {} for mode in modes}
             for j, row in costs.items():
@@ -356,6 +367,8 @@ class PathOrdering:
             if c == minimum
         }
         for i in range(1, len(path)):
+            if self.expired():
+                return []
             updated = defaultdict(list)
             for (t, j, mode), prefixes in states.items():
                 for k, following in arcs[i - 1][j, mode]:
@@ -397,6 +410,8 @@ class PathOrdering:
                 bounds.update(self._row_bounds(k))
 
         for path in paths:
+            if self.expired():
+                break
             if any(self.rank[v] != self.rank[u] + 1 for u, v in pairwise(path)):
                 continue
             trials = []
@@ -437,8 +452,10 @@ class PathOrdering:
 class PathAwareOrdering(BarycentricHeuristic):
     """Alternate directional and bidirectional sweeps on a fixed hierarchy."""
 
-    def run(self, h: Hierarchy, demands=None, canvas_width=None, *, contour=None) -> None:
+    def run(self, h: Hierarchy, demands=None, canvas_width=None, *, contour=None, align_terminals=None, seconds=120.0) -> None:
+        started = monotonic()
         search = PathOrdering(h, demands, canvas_width)
+        search.deadline = started + seconds
         self.initial_score = self.best_score = search.score()
         best = [row[:] for row in h.layers]
         self.iterations = self.chain_moves = self.serial_moves = 0
@@ -451,7 +468,7 @@ class PathAwareOrdering(BarycentricHeuristic):
                 h.update_all_nodes_pos()
             failures = 0
             seen = set()
-            while failures < self.forgiveness:
+            while failures < self.forgiveness and not search.expired():
                 phase = self.iterations % 4
                 signature = (phase, bool(failures), tuple(map(tuple, h.layers)))
                 if signature in seen:
@@ -481,12 +498,15 @@ class PathAwareOrdering(BarycentricHeuristic):
         restore()
         # Each accepted neighborhood resets the search. A rejected greedy
         # sweep may change the intervals, so retry the chain alone from the incumbent.
-        while True:
+        while not search.expired():
             self.vnd_passes += 1
             if self.trans:
                 search.greedy()
             score, moves = search.coordinate(search.long)
             self.chain_moves += moves
+            if search.expired() and score >= self.best_score:
+                restore()
+                break
             if score >= self.best_score and h.layers != best:
                 restore()
                 score, moves = search.coordinate(search.long)
@@ -519,16 +539,29 @@ class PathAwareOrdering(BarycentricHeuristic):
                 break
             self.best_score = score
             best = [row[:] for row in h.layers]
+        # Contour construction is a separate placement step with its own solver limit.
+        elapsed = monotonic() - started
         h.ellipse_contour = bool(contour and contour(h, search.long))
         if h.ellipse_contour:
             search.refresh()
             if h.contour_terminals and self.trans:
                 search.greedy(interior=True)
+        alignment = align_terminals(h) if align_terminals else None
+        if h.ellipse_contour or (alignment and alignment["changed_layers"]):
+            search.refresh()
             self.best_score = search.score()
+        self.geometry = {
+            "terminal_alignment": alignment,
+            "order_seconds": seconds, "order_elapsed": elapsed,
+            "order_stop": "time_limit" if elapsed >= seconds else "completed",
+        }
+        self.record_order(h, search)
+
+    def record_order(self, h, search):
         self.min_cross = self.best_score.crossings
         self.zigzag_branches = search.zigzag_branches()
         bounds = search._bounds()
-        self.geometry = {
+        self.geometry.update({
             "ellipse_contour": h.ellipse_contour,
             "capacity_width": search.capacity, "reference_width": search.scale,
             "overflow_layers": search.overflow,
@@ -536,7 +569,7 @@ class PathAwareOrdering(BarycentricHeuristic):
             "extra_turns": search.continuity(search.paths)[0],
             "interval_conflict": sum(interval_conflict([bounds[u] for u in p])
                                      for p in search.long) / search.scale,
-        }
+        })
 
     def barycenter(self, h: Hierarchy, i: int, bidirectional=False) -> None:
         g = h.graph()

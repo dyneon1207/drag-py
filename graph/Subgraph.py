@@ -182,19 +182,20 @@ class Subgraph:
         return out.getvalue()
 
 
-# Recursively assign u and all vertices reachable from u in the underlying undirected graph to the same component.
+# Assign u and all vertices reachable from u in the underlying undirected graph to the same component.
 
 
 def split_component(g: Graph, component: Sequence[vertex_t], u: vertex_t):
-    g.set_node_attr(u, "done", True)
-    component.append(u)
-    for v in g.out_neighbours(u):
-        if not g.get_node_attr(v, "done"):
-            split_component(g, component, v)
-
-    for v in g.in_neighbours(u):
-        if not g.get_node_attr(v, "done"):
-            split_component(g, component, v)
+    # Reverse the push order to preserve outgoing-first DFS without recursion.
+    stack = [u]
+    while stack:
+        v = stack.pop()
+        if g.get_node_attr(v, "done"):
+            continue
+        g.set_node_attr(v, "done", True)
+        component.append(v)
+        stack.extend(reversed(g.in_neighbours(v)))
+        stack.extend(reversed(g.out_neighbours(v)))
 
 
 # Split the given graph into connected components represented by subgrapgs.

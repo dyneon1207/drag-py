@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>独立轮廓子网 · 拓扑候选</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#183349;font:15px/1.6 system-ui;background:#f1f5f8;display:flex}
+aside{width:300px;max-height:100vh;overflow:auto;padding:24px}h1{font-size:21px;margin:0 0 6px}p{color:#54687a}
+button,input,select{padding:8px;border-radius:6px;background:white;border:1px solid #cbd7df;font:inherit;color:inherit;margin:3px}
+button{cursor:pointer}select,input{width:100%}main{background:white;flex:1;height:100vh;overflow:auto}
+svg{display:block;width:100%;height:100%}#stats{margin:14px 0}#examples button{border-left:6px solid}
+@media(max-width:700px){body{display:block}aside{width:100%;padding:10px}main{height:75vh}}
+</style>
+<aside><h1>独立轮廓子网</h1>
+<p id="count"></p><button id="reset">返回总览</button><button id="zoom">放大选区</button>
+<div id="examples"></div>
+<div id="boundary"></div>
+<input type="search" placeholder="查找端点，如 290-300" aria-label="查找端点">
+<select aria-label="选择子网"></select>
+<div id="stats"></div><div id="family"></div>
+<p>普通区域视图中，<b style="color:#006ea5">蓝色</b>为区域分支，<b style="color:#c83428">红色</b>为外接分支。入口、出口及其他分支保留灰色。</p>
+<p>按原始记录计数，同端点分支共用折线。箭头保留原方向。各候选可嵌套或重叠。</p>
+</aside>
+<main><!--graph--></main>
+<script>
+const forest=/*forest*/, data=/*regions*/, examples=/*examples*/, hierarchy=/*hierarchy*/;
+const get=s=>document.querySelector(s), svg=get("svg"), full=svg.getAttribute("viewBox");
+const pick=get("select"), search=get("input"), lines=[...svg.querySelectorAll("polyline")];
+let selected=[];
+get("#count").textContent=Object.keys(data).length+" 个候选 · 层号与坐标保持不变";
+let depth=0, strictOnly=false;
+if(forest){
+ const toggle=document.createElement("button");
+ toggle.textContent="仅看严格双边界";
+ toggle.onclick=()=>{
+  strictOnly=!strictOnly;
+  toggle.textContent=strictOnly?"显示全部子网":"仅看严格双边界";
+  depth=0;search.value="";filter();show("")
+ };
+ get("#boundary").append(toggle);
+ document.title=get("h1").textContent="入选子网森林";
+ get("#count").textContent=Object.keys(data).length+" 个入选子网 · 按深度着色";
+ const levels=new Map();
+ for(const row of Object.values(forest))levels.set(row.level,row.color);
+ for(const [level,color] of levels){
+  const b=document.createElement("button");b.textContent="第"+level+"级";b.style.borderLeftColor=color;
+  b.onclick=()=>{depth=level;search.value="";filter();show("")};get("#examples").append(b)
+ }
+}
+function paint(ids,color,w){
+ for(const i of ids){
+  let p=lines[i],a=get("#a"+i);
+  p.style.stroke=a.style.stroke=a.style.fill=color;p.style.strokeWidth=w;
+ }
+}
+function choose(name){
+ if(!allowed(name))get("#boundary").firstChild.click();
+ search.value="";filter();pick.value=name;show(name)
+}
+function allowed(key){
+ return !strictOnly||forest[key].boundary.cost===0
+}
+function show(key){
+ const family=get("#family");family.replaceChildren();
+ svg.setAttribute("viewBox",full);
+ paint(lines.map((_,i)=>i),"#9ca9b6",2.5);
+ if(!key && forest){
+  const keys=Object.keys(forest).filter(k=>allowed(k)&&(!depth||forest[k].level===depth));
+  for(const name of keys){
+   const r=forest[name];
+   if(strictOnly)paint([...r.boundary.left,...r.boundary.right],r.color,10);
+   else paint(data[name][0],r.color,10)
+  }
+  get("#stats").textContent=depth?"第 "+depth+" 级 · "+keys.length+" 个子网，点击下方端点查看。":strictOnly?keys.length+" 个严格双边界子网，仅显示边界颜色。":"共享分支显示最深一级颜色，灰色为未覆盖分支。请选择深度或查找端点。";
+  if(depth)for(const name of keys){
+   const b=document.createElement("button");b.textContent=name;b.onclick=()=>choose(name);family.append(b)
+  }
+  selected=[];pick.value="";return
+ }
+ if(!key){
+  for(const [name,color] of Object.entries(examples))paint(data[name][0],color,10);
+  get("#stats").textContent="总览颜色对应上方示例，选择端点可逐个查看。";
+  selected=[];pick.value="";return
+ }
+ const row=forest?forest[key]:hierarchy[key];
+ family.textContent=forest?"森林深度 "+row.level+" · 内部外接 "+row.inner+" · 端点旁接 "+row.side:"包含深度 "+row.level+" · 与 "+row.overlap+" 个候选部分共享分支";
+ const parents=forest?(row.parent?[row.parent]:[]):row.parents;
+ for(const [label,keys] of [["直接父区域",parents],["直接子区域",row.children]]){
+  const group=document.createElement("div");group.textContent=label+(keys.length?"":" 无");
+  for(const name of keys){
+   const b=document.createElement("button");b.textContent=name;b.onclick=()=>choose(name);group.append(b)
+  }
+  family.append(group)
+ }
+ const [inside,external,n,m,v,h]=data[key];
+ selected=inside;paint(external,"#c83428",7);paint(inside,"#006ea5",10);
+ get("#stats").textContent="R("+key.replace("-",", ")+") · 跨 "+h+" 层间距，内部真实节点 "+v+" 个，区域分支 "+n+" 条，外接 "+m+" 条。";
+ if(forest){
+  const b=row.boundary, owners=[...new Set(Object.values(b.inherited))];
+  const note=document.createElement("p");
+  note.textContent=b.status+(b.cost===null?"":" · 漏包 "+b.cost+" 次")+" · 夹入外部点 "+b.holes.length+" 层";
+  if(b.cost===0)note.textContent+=" · 待优化"+(b.active.length?b.active.map(s=>s==="left"?"左":"右").join("、")+"侧":"侧为零");
+  family.append(note);
+  if(b.left.length){
+   const btn=document.createElement("button");
+   btn.textContent="查看左右通路";
+   btn.onclick=()=>{
+    paint(inside,"#a6b2bd",3);paint(external,"#a6b2bd",3);
+    paint(b.left,"#226ab4",11);paint(b.right,"#00816a",11);paint(b.shared,"#cf4222",12);
+    get("#stats").textContent="蓝色为左路，绿色为右路，红色为继承段。"+(owners.length?"继承自 "+owners.join("、"):"");
+   };
+   family.append(btn);
+   if(strictOnly)btn.onclick()
+  }
+ }
+}
+function filter(){
+ pick.replaceChildren(new Option("选择端点对",""));
+ for(const name of Object.keys(data))if(allowed(name)&&name.includes(search.value.trim()))pick.add(new Option(name,name));
+}
+for(const [name,color] of Object.entries(examples)){
+ const b=document.createElement("button");b.textContent=name;b.style.borderLeftColor=color;
+ b.onclick=()=>choose(name);get("#examples").append(b)
+}
+get("#zoom").onclick=()=>{
+ if(!selected.length)return;
+ const points=selected.flatMap(i=>Array.from(lines[i].points,p=>new DOMPoint(p.x,p.y).matrixTransform(lines[i].parentNode.transform.baseVal.getItem(0).matrix)));
+ const xs=points.map(p=>p.x),ys=points.map(p=>p.y),x=Math.min(...xs),y=Math.min(...ys);
+ svg.setAttribute("viewBox",[x-90,y-90,Math.max(...xs)-x+180,Math.max(...ys)-y+180].join(" "))
+};
+search.oninput=()=>{filter();pick.selectedIndex=pick.options.length>1?1:0;show(pick.value)};
+pick.onchange=()=>show(pick.value);
+get("#reset").onclick=()=>{if(strictOnly)get("#boundary").firstChild.click();depth=0;search.value="";filter();show("")};filter();show("");
+</script></html>

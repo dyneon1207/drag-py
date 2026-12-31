@@ -600,7 +600,7 @@ def optimize(demands, chains, signs, obstacles, initial, base, width, height, bo
     boundary = {
         u
         for row in demands
-        if "ellipse" in row or row.get("anchor")
+        if "contour" in row or row.get("anchor")
         for u in (row["objects"][0], row["objects"][-1])
     }
     fixed = {
@@ -640,7 +640,7 @@ def optimize(demands, chains, signs, obstacles, initial, base, width, height, bo
     demands = [dict(row) for row in demands]
     for row in demands[1:-1]:
         ids = row["objects"]
-        if len(ids) > 1 and "ellipse" not in row and not row.get("anchor"):
+        if len(ids) > 1 and "contour" not in row and not row.get("anchor"):
             row["min_span_fraction"] = (point.x[ids[-1]] - point.x[ids[0]]) / width
     protected = set()
     for p, indices in paths:

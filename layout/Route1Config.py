@@ -1,6 +1,7 @@
 # coding: utf-8
 
 from dataclasses import dataclass, field
+from math import isfinite
 from typing import Callable, Optional
 
 from positioning.CanvasConfig import CanvasConfig
@@ -26,8 +27,11 @@ class Route1Config:
 
     widescreen_margin: Optional[float] = None
     canvas_for_layers: Optional[Callable[[list, float], CanvasConfig]] = None
+    order_seconds: float = 120.0
 
     def __post_init__(self):
+        if not isfinite(self.order_seconds) or self.order_seconds <= 0:
+            raise ValueError("order_seconds must be finite and positive")
         if self.mode not in (
             ROUTE1_MODE_STRICT,
             ROUTE1_MODE_CYCLE_REMOVED,

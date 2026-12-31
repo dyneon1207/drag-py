@@ -5,7 +5,7 @@ from itertools import pairwise
 from math import atan, atan2, degrees, hypot, radians, sin, sqrt, tan
 from time import monotonic
 
-from crossing.convexity import EPS, ellipse_factors
+from crossing.convexity import EPS, ellipse_factors, envelopes
 from vec2 import cross, distance, dot, vec2
 
 
@@ -144,6 +144,83 @@ def _terminal_constraints(h, demands):
         row["terminal_groups"] = list(groups.values())
 
 
+def align_terminal_order(h):
+    """Keep single-branch vertical columns in one order across all shared layers."""
+    rows = [{"objects": h.layers[k]} for k in (0, -1)]
+    _terminal_constraints(h, rows)
+    # Two vertical paths can share a real node. Contract all equality constraints.
+    column = {}
+    members = {}
+    for row in rows:
+        for group in row.get("terminal_groups", ()):
+            if len(group) != 1:
+                continue
+            path = group[0]
+            key = path[0]
+            nodes = set(path)
+            for other in {column[u] for u in path if u in column}:
+                nodes.update(members.pop(other))
+            members[key] = nodes
+            column.update(dict.fromkeys(nodes, key))
+
+    result = {"columns": len(members), "changed_layers": [], "conflicting_pairs": []}
+    # Prefer the order seen on most shared layers. Process the strongest
+    # preferences first, without introducing a cycle between columns.
+    layers = [[v for v in row if v in column] for row in h.layers]
+    votes = defaultdict(int)
+    for k, locked in enumerate(layers):
+        keys = [column[v] for v in locked]
+        if len(set(keys)) != len(keys):
+            result["conflict_layer"] = k + 1
+            return result
+        for i, a in enumerate(keys):
+            for b in keys[i + 1:]:
+                votes[a, b] += 1
+    before = {key: set() for key in members}
+    after = {key: set() for key in members}
+    for a, b in sorted(votes, key=lambda p: votes.get(p[::-1], 0) - votes[p]):
+        if b in before[a]:
+            result["conflicting_pairs"].append((b, a))
+            continue
+        if b in after[a]:
+            continue
+        left, right = before[a] | {a}, after[b] | {b}
+        for v in left:
+            after[v].update(right)
+        for v in right:
+            before[v].update(left)
+
+    n = len(h.layers)
+    proposed = {}
+    for k, locked in enumerate(layers):
+        row = h.layers[k]
+        target = sorted(locked, key=lambda v: len(before[column[v]]))
+        if target == locked:
+            continue
+        # Move only the offending nodes. Preserve the relative order of all
+        # other objects, including real nodes between the vertical chains.
+        updated = row[:]
+        for a, b in reversed(list(pairwise(target))):
+            if updated.index(a) > updated.index(b):
+                updated.remove(a)
+                updated.insert(updated.index(b), a)
+        protected = h.ellipse_contour and (
+            0 < k < n - 1 or row[0] in h.contour_terminals
+        )
+        if protected and (
+            updated[0] != row[0] or updated[-1] != row[-1]
+        ):
+            result["conflict_layer"] = k + 1
+            return result
+        proposed[k] = updated
+    if proposed:
+        for k, updated in proposed.items():
+            h.layers[k][:] = updated
+        h.update_all_nodes_pos()
+        result["changed_layers"] = sorted(k + 1 for k in proposed)
+    return result
+
+
 def _boundary_path(h, excluded, reverse, start=None, end=None, *, inner=None):
     """Find a continuous inner-layer path with the least displacement from one side."""
     paths = {}
@@ -207,7 +284,7 @@ def _ellipse_centers(demands, terminals, factors, capacity):
             if row["objects"][0] not in terminals:
                 continue
             f = 0
-        row["ellipse"] = (edge, pad, sqrt(ratio**2 + (1 - ratio**2) * (f / edge)**2))
+        row["contour"] = (edge, pad, sqrt(ratio**2 + (1 - ratio**2) * (f / edge)**2))
 
 
 def _width_limits(demands, factors, canvas):
@@ -259,7 +336,7 @@ def _junction_ellipse(demands):
     pad = max(max(r["b_left"]+r["q"][0]/2, r["b_right"]+r["q"][-1]/2)/f
               for r,f in zip(inner,local))
     for row,f in zip(inner,local):
-        row["ellipse"] = (ratio,pad,f)
+        row["contour"] = (ratio,pad,f)
 
 
 def arrange_contour(positioning, h, chains):
@@ -360,11 +437,11 @@ def _row_constraints(solver, x, demands, width, factors):
             ids, q = zip(*((v, size) for v, size in zip(ids, q) if v not in row["floating"]))
         if not ids:
             continue
-        margin = width * ((1 - factor) / 2) if factor < 1 else 0
+        margin = width * ((1 - factor) / 2) if factor < 1 and not row.get("circular") else 0
         solver.Add(x[ids[0]] >= margin + row["b_left"] + q[0] / 2)
         solver.Add(x[ids[-1]] <= width - margin - row["b_right"] - q[-1] / 2)
-        if "ellipse" in row:
-            edge, pad, ratio = row["ellipse"]
+        if "contour" in row:
+            edge, pad, ratio = row["contour"]
             radius = (width * (edge / 2) - pad) * ratio
             solver.Add(x[ids[0]] == width * 0.5 - radius)
             solver.Add(x[ids[-1]] == width * 0.5 + radius)
@@ -393,6 +470,468 @@ def _positioning_model(solver, demands, factors, minimum, limit):
     x = {u: solver.NumVar(0, limit, "") for d in demands for u in d["objects"]}
     _row_constraints(solver, x, demands, width, factors)
     return width, x
+
+
+def _terminal_width_check(demands, factors, limit):
+    """Lower bound without convexity or obstacle constraints, for failed layouts."""
+    from ortools.linear_solver import pywraplp
+
+    solver = pywraplp.Solver.CreateSolver("GLOP")
+    if solver is None:
+        return {"status": "solver_unavailable"}
+    width, _ = _positioning_model(solver, demands, factors, 0, solver.infinity())
+    solver.Minimize(width)
+    solver.SetTimeLimit(3000)
+    status = solver.Solve()
+    if status == solver.INFEASIBLE:
+        return {"status": "infeasible"}
+    if status != solver.OPTIMAL or not solver.VerifySolution(1e-6, False):
+        return {"status": "undetermined"}
+    minimum = width.solution_value()
+    return {"status": "exceeds_limit" if minimum > limit + EPS else "fits",
+            "minimum": minimum, "limit": limit}
+
+
+def _slot_intervals(rows, factors, limit, widths, reduced=None):
+    """Necessary x bounds at the trial width. Unassigned slots keep only free order."""
+    columns = [g[0] for d in rows for g in d.get("terminal_groups", ()) if len(g) == 1]
+    lo = dict.fromkeys(widths, 0.)
+    hi = dict.fromkeys(widths, limit)
+    sequences = []
+    for k, (row, factor) in enumerate(zip(rows, factors)):
+        ids, gap = row["objects"], row["g_min"]
+        a, b = ids[0], ids[-1]
+        margin = 0 if row.get("circular") else limit * (1 - factor) / 2
+        lo[a] = margin + row["b_left"] + widths[a] / 2
+        hi[b] = limit - margin - row["b_right"] - widths[b] / 2
+        if "contour" in row:
+            edge, pad, ratio = row["contour"]
+            radius = (limit * edge / 2 - pad) * ratio
+            lo[a] = hi[a] = limit / 2 - radius
+            lo[b] = hi[b] = limit / 2 + radius
+        elif row.get("anchor"):
+            hi[a], lo[b] = lo[a], hi[b]
+        if reduced and len(reduced[k]["objects"]) < len(ids):
+            fixed = reduced[k]["objects"]
+            locked = set(fixed)
+            sequences.append((fixed, gap))
+            ids = [a, *(v for v in ids if v not in locked), b]
+        sequences.append((ids, gap))
+
+    # Each pass can propagate through one more shared vertical column.
+    for _ in range(min(32, len(columns) + 1)):
+        for ids, gap in sequences:
+            for a, b in pairwise(ids):
+                lo[b] = max(lo[b], lo[a] + gap + (widths[a] + widths[b]) / 2)
+            for b, a in pairwise(reversed(ids)):
+                hi[a] = min(hi[a], hi[b] - gap - (widths[a] + widths[b]) / 2)
+        changed = False
+        for path in columns:
+            left, right = max(map(lo.get, path)), min(map(hi.get, path))
+            for v in path:
+                if lo[v] < left or hi[v] > right:
+                    lo[v], hi[v] = left, right
+                    changed = True
+        if not changed:
+            break
+    return {v: (lo[v], hi[v]) for v in widths}
+
+
+def _slot_hulls(intervals, chains):
+    """Intersect necessary bounds for forced signs, keeping both signs when possible."""
+    conflicts = []
+    original = intervals.copy()
+    for path in chains:
+        pos, neg, left, right = envelopes([original[v] for v in path])
+        if min(pos, neg) > 1e-6:
+            conflicts.append((path[0], path[-1], pos, neg))
+        elif max(pos, neg) > 1e-6:
+            for i, v in enumerate(path):
+                lo, hi = intervals[v]
+                intervals[v] = (max(lo, right[i]), hi) if pos > neg else (lo, min(hi, left[i]))
+    return conflicts
+
+
+def _side_events(demands, reduced, chains, coords, widths, intervals):
+    """Index common layers and sides forced by fixed order or gap capacity."""
+    membership = defaultdict(list)
+    for index, path in enumerate(chains):
+        for v in path:
+            membership[v].append(index)
+    columns = {v: group[0][0] for row in demands for group in row.get("terminal_groups", ())
+               if len(group) == 1 for v in group[0]}
+    events, slots = [], []
+    for row, anchors in zip(demands, reduced):
+        locked = anchors["objects"]
+        fixed = set(locked)
+        pos = {u: i for i, u in enumerate(row["objects"])}
+        free = {u: i for i, u in enumerate(v for v in pos if v not in fixed)}
+        gap = row["g_min"]
+
+        # Pack from each end to bound the free prefix at every column.
+        def pack(order, nodes):
+            counts = {order[0]: 0}
+            i = 0
+            for a, b in pairwise(order):
+                room = abs(coords[b] - coords[a]) - gap - (widths[a] + widths[b]) / 2
+                while i < len(nodes) and widths[nodes[i]] + gap <= room + 1e-6:
+                    room -= widths[nodes[i]] + gap
+                    i += 1
+                counts[b] = i
+            return counts
+
+        upper = pack(locked, list(free))
+        right = pack(locked[::-1], list(reversed(free)))
+        layer, limits = [], {}
+        for b in locked[1:-1]:
+            low, high = len(free) - right[b], upper[b]
+            for v, t in free.items():
+                spacing = gap + (widths[b] + widths[v]) / 2
+                if intervals[v][0] + spacing > intervals[b][1] + 1e-6:
+                    high = min(high, t)
+                if intervals[b][0] + spacing > intervals[v][1] + 1e-6:
+                    low = max(low, t + 1)
+            if low > high:
+                return None, None
+            limits[b] = (low, high)
+        slots.append(limits)
+        for b in locked:
+            if b not in columns:
+                continue
+            low, high = limits.get(b, (len(free) - right[b], upper[b]))
+            for v in pos:
+                if v == b:
+                    continue
+                t = free.get(v)
+                forced = pos[v] < pos[b] if t is None else (
+                    True if t < low else False if t >= high else None)
+                for index in membership.get(v, ()):
+                    layer.append(((columns[b], index), b, v, t, forced))
+        events.append(layer)
+    return events, slots
+
+
+def _side_sweep(events, order, pos, slots=None):
+    """Reserve forced crossings and allow one horizontal reversal across all columns."""
+    future = {}
+    costs = {}
+    for k in reversed(order):
+        for key, _, _, _, forced in events[k]:
+            costs[k, key] = future.get(key, (0, 0))
+            if forced is not None:
+                n = costs[k, key][forced]
+                future[key] = (n + forced, n + (not forced))
+
+    history = {}
+    # Every column crossing reveals the horizontal direction of the same chain.
+    direction = {}
+    turned = set()
+    for k in order:
+        bounds = slots[k].copy() if slots else {}
+        for key, b, _, t, forced in events[k]:
+            last, used = history.get(key, (None, 0))
+            chain = key[1]
+            sides = []
+            for s in (False, True):
+                change = last is not None and last != s
+                remaining = costs[k, key][s]
+                if (forced is not None and forced != s) or used + change + remaining > 2:
+                    continue
+                # Crossings of one column alternate directions. Include the
+                # approach direction observed at any other column of this chain.
+                crossings = change + remaining
+                if crossings:
+                    first = s if change else not s
+                    reversals = crossings - 1 + (direction.get(chain, first) != first)
+                    if reversals + (chain in turned) > 1:
+                        continue
+                sides.append(s)
+            if not sides:
+                yield k, None
+                return
+            if t is not None and len(sides) == 1:
+                lo, hi = bounds.get(b, (0, float("inf")))
+                bounds[b] = (max(lo, t + 1), hi) if sides[0] else (lo, min(hi, t))
+        yield k, bounds
+        for key, b, v, _, _ in events[k]:
+            side = pos[v] < pos[b]
+            last, used = history.get(key, (side, 0))
+            history[key] = side, used + (side != last)
+            if side != last:
+                chain = key[1]
+                if direction.get(chain, side) != side:
+                    turned.add(chain)
+                direction[chain] = side
+
+
+def _fill_terminal_gaps(row, locked, x, width, gap, pos, adj, bounds=None):
+    """Place prefixes of the ordered free nodes between consecutive fixed columns."""
+    from heapq import heappop, heappush
+
+    fixed = set(locked)
+    free = [v for v in row if v not in fixed]
+    if not free:
+        return row
+    prefix = [0.]
+    for v in free:
+        prefix.append(prefix[-1] + gap + width[v])
+    states = {0: (0, 0)}
+    trace = []
+    for a, b in zip(locked, locked[1:]):
+        room = x[b] - x[a] - gap - (width[a] + width[b]) / 2
+        if room < -1e-6:
+            return None
+        # State j means j free nodes precede b. Keep the cheapest preceding
+        # state i whose contiguous slice [i:j] still fits this gap.
+        heap = []
+        next_states = {}
+        previous = {}
+        delta = 0
+        lo, hi = (bounds or {}).get(b, (0, len(free)))
+        for j, total in enumerate(prefix):
+            if j in states:
+                heappush(heap, (states[j], j))
+            while heap and total - prefix[heap[0][1]] > room + 1e-6:
+                heappop(heap)
+            if j:
+                # Changing from j-1 to j swaps just b and the next free node.
+                v = free[j - 1]
+                for near in adj:
+                    for u in near[b]:
+                        for w in near[v]:
+                            delta += (pos[u] < pos[w]) - (pos[u] > pos[w])
+            if heap and lo <= j <= hi:
+                (cross, move), prev = heap[0]
+                next_states[j] = cross + delta, move + abs(j + len(trace) + 1 - pos[b])
+                previous[j] = prev
+        trace.append(previous)
+        states = next_states
+    j = len(free)
+    if j not in states:
+        return None
+    new = []
+    for b, previous in zip(locked[:0:-1], reversed(trace)):
+        new.append(b)
+        new.extend(reversed(free[previous[j]:j]))
+        j = previous[j]
+    return [locked[0], *reversed(new)]
+
+
+def _chain_slots(row, v, coords, widths, move):
+    ids = row["objects"]
+    if v in coords:
+        return [(ids.index(v), coords[v], coords[v])]
+    rest = [u for u in ids if u != v]
+    gap = row["g_min"]
+    left = {}
+    edge = 0
+    for i, u in enumerate(rest[:-1], 1):
+        if u in coords:
+            edge = coords[u] + widths[u] / 2
+        else:
+            edge += gap + widths[u]
+        left[i] = edge + gap + widths[v] / 2
+    slots = []
+    for i in range(len(rest) - 1, 0, -1):
+        u = rest[i]
+        if u in coords:
+            edge = coords[u] - widths[u] / 2
+        else:
+            edge -= gap + widths[u]
+        right = edge - gap - widths[v] / 2
+        if left[i] <= right + 1e-6 and (move or i == ids.index(v)):
+            slots.append((i, left[i], max(left[i], right)))
+    return slots
+
+
+def _chain_reinsert(rows, path, rank, coords, widths, limit, deadline):
+    """Find a single-convexity x sequence in the union of each layer's slots."""
+    from ortools.linear_solver import pywraplp
+
+    options = [_chain_slots(rows[rank[v]], v, coords, widths, 0 < i < len(path) - 1)
+               for i, v in enumerate(path)]
+    if not all(options):
+        return None
+    spans = [(slots[-1][1], slots[0][2]) for slots in options]
+    pos, neg, _, _ = envelopes(spans)
+    if min(pos, neg) > 1e-6:
+        return None
+    solver = pywraplp.Solver.CreateSolver("SCIP")
+    if solver is None:
+        return None
+    x = [solver.NumVar(lo, hi, "") for lo, hi in spans]
+    for v, z, slots in zip(path, x, options):
+        old = rows[rank[v]]["objects"].index(v)
+        end = slots[-1][2]
+        for i, lo, hi in reversed(slots):
+            if lo > end + 1e-6:
+                side = solver.BoolVar("")
+                solver.Add(z <= end + limit * side)
+                solver.Add(z >= lo - limit * (1 - side))
+            end = max(end, hi)
+            if i == old:
+                cost = solver.NumVar(0, limit, "")
+                solver.Add(cost >= z - hi)
+                solver.Add(cost >= lo - z)
+                solver.Objective().SetCoefficient(cost, 1)
+    sign = solver.BoolVar("")
+    for a, b, c in zip(x, x[1:], x[2:]):
+        solver.Add(a - 2 * b + c >= -2 * limit * (1 - sign))
+        solver.Add(a - 2 * b + c <= 2 * limit * sign)
+    ms = int((deadline - monotonic()) * 1000)
+    if ms <= 0:
+        return None
+    solver.SetSolverSpecificParametersAsString("limits/solutions = 1")
+    solver.SetTimeLimit(ms)
+    if solver.Solve() not in (solver.OPTIMAL, solver.FEASIBLE):
+        return None
+    if not solver.VerifySolution(1e-5, False):
+        return None
+    trial = list(rows)
+    for v, z, slots in zip(path, x, options):
+        k = rank[v]
+        ids = list(rows[k]["objects"])
+        old = ids.index(v)
+        value = z.solution_value()
+        valid = [i for i, lo, hi in slots if lo - 1e-5 <= value <= hi + 1e-5]
+        if not valid:
+            return None
+        i = min(valid, key=lambda j: abs(j - old))
+        if i != old:
+            ids.insert(i, ids.pop(old))
+            trial[k] = dict(rows[k], objects=ids, q=[widths[u] for u in ids])
+    return trial
+
+
+def _repair_slot_chains(rows, chains, factors, limit, widths, coords, conflicts, deadline, report):
+    """Keep the column coordinates and other nodes' order. Only move virtual interiors."""
+    rank = {v: k for k, row in enumerate(rows) for v in row["objects"]}
+    report["initial_conflicts"] = len(conflicts)
+    moves = report["reinserted"] = []
+    bad = {(a, b) for a, b, _, _ in conflicts}
+    for path in sorted(chains, key=len, reverse=True):
+        if monotonic() >= deadline:
+            break
+        if (path[0], path[-1]) not in bad:
+            continue
+        trial = _chain_reinsert(rows, path, rank, coords, widths, limit,
+                                min(deadline, monotonic() + 1.5))
+        if trial is None:
+            continue
+        bounds = _slot_intervals(trial, factors, limit, widths)
+        remaining = _slot_hulls(bounds, chains)
+        if len(remaining) >= len(conflicts):
+            continue
+        if min(envelopes([bounds[v] for v in path])[:2]) > 1e-6:
+            continue
+        moves.append((path[0], path[-1], sum(a is not b for a, b in zip(rows, trial))))
+        rows, conflicts = trial, remaining
+        bad = {(a, b) for a, b, _, _ in conflicts}
+        if not bad:
+            break
+    return rows, conflicts
+
+
+def _terminal_slots(demands, factors, limit, graph, deadline, chains, info=None):
+    """Find shared column positions, then reinsert just those columns in each layer."""
+    from ortools.linear_solver import pywraplp
+
+    fixed = {v for row in demands for group in row.get("terminal_groups", ())
+             for path in group for v in path}
+    widths = {u: q for row in demands for u, q in zip(row["objects"], row["q"])}
+    layers = [row["objects"] for row in demands]
+    pos = {u: i for layer in layers for i, u in enumerate(layer)}
+    reduced = []
+    for k, (d, row) in enumerate(zip(demands, layers)):
+        if k in (0, len(layers) - 1) or len(row) <= 2:
+            reduced.append(d)
+        else:
+            anchors = [row[0], *(u for u in row[1:-1] if u in fixed), row[-1]]
+            reduced.append(dict(d, objects=anchors, q=[widths[u] for u in anchors]))
+
+    solver = pywraplp.Solver.CreateSolver("GLOP")
+    if solver is None:
+        return None, "solver_unavailable"
+    _, x = _positioning_model(solver, reduced, factors, limit, limit)
+    # Preserve space for the current occupants where possible. Only this
+    # reservation is soft. The final DP and full geometry use the actual gaps.
+    for row, d in zip(layers, reduced):
+        gap = d["g_min"]
+        for a, b in pairwise(d["objects"]):
+            if pos[b] == pos[a] + 1:
+                continue
+            need = gap + (widths[a] + widths[b]) / 2
+            need += sum(widths[u] + gap for u in row[pos[a]+1:pos[b]])
+            shortage = solver.NumVar(0, solver.infinity(), "")
+            solver.Add(x[b] - x[a] + shortage >= need)
+            solver.Objective().SetCoefficient(shortage, 1)
+    remaining = int((deadline - monotonic()) * 1000)
+    if remaining <= 0:
+        return None, "time_limit"
+    solver.SetTimeLimit(remaining)
+    status = solver.Solve()
+    if status == solver.INFEASIBLE:
+        return None, "column_infeasible"
+    if status != solver.OPTIMAL or not solver.VerifySolution(1e-6, False):
+        return None, "undetermined"
+
+    coords = {v: var.solution_value() for v, var in x.items()}
+    adj = [{u: neighbors(u) for u in pos}
+           for neighbors in (graph.out_neighbours, graph.in_neighbours)]
+    intervals = _slot_intervals(demands, factors, limit, widths, reduced)
+    conflicts = _slot_hulls(intervals, chains)
+    if conflicts:
+        if info is not None:
+            info.update(conflict_count=len(conflicts), conflict_examples=conflicts[:5])
+        return None, "interval_conflict"
+    events, slots = _side_events(demands, reduced, chains, coords, widths, intervals)
+    if events is None:
+        return None, "interval_conflict"
+    candidate = None
+    order = range(len(layers))
+    for sweep, neighbors in ((order, adj[1]), (order[::-1], adj[0])):
+        sweep_info = {}
+        if info is not None:
+            name = "forward" if sweep.step > 0 else "reverse"
+            info.setdefault("sweeps", {})[name] = sweep_info
+        trial = list(candidate or demands)
+        pos = {v: i for row in trial for i, v in enumerate(row["objects"])}
+        for k, bounds in _side_sweep(events, sweep, pos, slots):
+            if monotonic() >= deadline:
+                return None, "time_limit"
+            if bounds is None:
+                status = "side_infeasible"
+                sweep_info.update(status=status, layer=k + 1)
+                break
+            row = trial[k]
+            updated = _fill_terminal_gaps(row["objects"], reduced[k]["objects"],
+                                          coords, widths, row["g_min"], pos, (neighbors,), bounds)
+            if updated is None:
+                status = "no_slot"
+                sweep_info.update(status=status, layer=k + 1)
+                break
+            trial[k] = dict(row, objects=updated, q=[widths[v] for v in updated])
+            pos.update((v, i) for i, v in enumerate(updated))
+        else:
+            conflicts = _slot_hulls(_slot_intervals(trial, factors, limit, widths), chains)
+            if conflicts and candidate is None:
+                trial, conflicts = _repair_slot_chains(
+                    trial, chains, factors, limit, widths, coords, conflicts,
+                    min(deadline - 1, monotonic() + 8), sweep_info)
+            if monotonic() >= deadline:
+                return None, "time_limit"
+            sweep_info.update(status="interval_conflict" if conflicts else "candidate",
+                              conflict_count=len(conflicts))
+            if conflicts:
+                continue
+            candidate = trial
+    if candidate is None:
+        if conflicts:
+            if info is not None:
+                info.update(conflict_count=len(conflicts), conflict_examples=conflicts[:5])
+            return None, "interval_conflict"
+        return None, status
+    return candidate, "candidate"
 
 
 def _convex_master_model(solver, demands, chains, factors, minimum, limit):
@@ -754,11 +1293,11 @@ def solve_positions(demands, chains, initial, width_limit, obstacles=(), signs=N
             return None, "infeasible"
 
 
-def _obstacles(h, nodes):
+def _obstacles(h, nodes, layers=None):
     # Each expanded edge joins adjacent layers. Only the nearest real node
     # on either side of each endpoint can be the first circle hit.
     graph = h.graph()
-    for layer in h.layers:
+    for layer in h.layers if layers is None else layers:
         for side in (-1, 1):
             neighbor = None
             for u in layer[::-side]:
@@ -805,6 +1344,81 @@ def _shift_layers(positioning, demands, delta):
                 positioning.boxes[u].center.y += dy
 
 
+def _vertical_conflicts(demands, chains):
+    """A single-convexity chain can change sides of a vertical line at most twice."""
+    pos = {u: (k, i) for k, row in enumerate(demands) for i, u in enumerate(row["objects"])}
+    conflicts = []
+    for row in demands:
+        for group in row.get("terminal_groups", ()):
+            if len(group) != 1:
+                continue
+            column = dict(pos[u] for u in group[0])
+            for chain in chains:
+                side = None
+                runs = []
+                for u in chain:
+                    k, i = pos[u]
+                    if k not in column or i == column[k]:
+                        continue
+                    if side != (i < column[k]):
+                        side = i < column[k]
+                        runs.append(k + 1)
+                        if len(runs) == 4:
+                            conflicts.append((group[0][0], chain[0], chain[-1], runs))
+                            break
+    return conflicts
+
+
+def _retry_terminal_slots(h, nodes, demands, chains, factors, available, margin, canvas, info):
+    """Try once on private rows. Commit only a fully verified joint solution."""
+    from crossing.FastCrossingCounter import count_double_layer_crossings
+
+    deadline = monotonic() + 15
+    candidate, status = _terminal_slots(demands, factors, available, h.graph(), deadline, chains, info)
+    info["status"] = status
+    if candidate is None:
+        return None
+    layers = [d["objects"] for d in candidate]
+    changed = [k+1 for k, row in enumerate(layers) if row != h.layers[k]]
+    if not changed:
+        info["status"] = "unchanged"
+        return None
+    info["changed_layers"] = changed
+    graph = h.graph()
+    info["crossings"] = sum(count_double_layer_crossings(
+        a, b, [(u, v) for u in a for v in graph.out_neighbours(u)]
+    ) for a, b in pairwise(layers))
+    check = _terminal_width_check(candidate, factors, available)
+    info["width"] = check
+    if check["status"] != "fits":
+        info["status"] = check["status"]
+        return None
+
+    conflicts = _vertical_conflicts(candidate, chains)
+    if conflicts:
+        info.update(status="vertical_conflict", conflict_count=len(conflicts),
+                    conflict_examples=conflicts[:5])
+        return None
+    obstacles = list(_obstacles(h, nodes, layers))
+    span = None
+    if margin is not None:
+        from positioning.CanvasConfig import WIDE_X, WIDE_Y
+        span = canvas.height + (available - canvas.width) * WIDE_Y / WIDE_X
+        step = span / (len(layers) - 1)
+        obstacles = [(a, b, v, s, step, r) for a, b, v, s, _, r in obstacles]
+    result, signs, joint = joint_positions(
+        candidate, chains, factors, available, available, obstacles, deadline
+    )
+    info["status"] = joint["status"]
+    if result is None:
+        return None
+    for old, new in zip(h.layers, layers):
+        old[:] = new
+    h.update_all_nodes_pos()
+    info["accepted"] = True
+    return candidate, obstacles, result, signs, joint, span
+
+
 def position_chains(positioning, h, long_edges, origin, width, *, widescreen_margin=None):
     nodes = positioning.nodes
     canvas = positioning.canvas_config
@@ -819,6 +1433,14 @@ def position_chains(positioning, h, long_edges, origin, width, *, widescreen_mar
         _ellipse_centers(demands, h.contour_terminals, factors, capacity)
     elif h.ellipse_contour:
         _anchor_contour(demands)
+    arc = None
+    request_arc = widescreen_margin is not None and h.ellipse_contour
+    if request_arc:
+        from positioning.CircularContour import circular_contour
+        arc = circular_contour(demands, h.contour_terminals, reference, canvas.height)
+        if arc:
+            for row in demands:
+                row["circular"] = True
     # Use the same layer/slot order as the hull checks for reproducible branching.
     order = {u: i for i, u in enumerate(u for row in h.layers for u in row)}
     chains = sorted((edge.path for edge in long_edges), key=lambda p: (order[p[0]], p[1]))
@@ -827,7 +1449,7 @@ def position_chains(positioning, h, long_edges, origin, width, *, widescreen_mar
     obstacles = list(_obstacles(h, nodes))
     started = monotonic()
     # A fixed aspect ratio permits larger feasible starts within the same scale budget.
-    retry = widescreen_margin is not None and chains and h.junction_contour
+    retry = widescreen_margin is not None and chains and (h.junction_contour or arc)
     initial_span = canvas.height if widescreen_margin is not None else None
     result, signs, joint = joint_positions(
         demands, chains, factors, max(capacity, reference), limit, obstacles,
@@ -853,10 +1475,10 @@ def position_chains(positioning, h, long_edges, origin, width, *, widescreen_mar
                 _shift_layers(positioning, demands, span - canvas.height)
                 break
         joint["scale_attempts"] = attempts
-    if result is None and h.junction_contour and joint["status"] == "infeasible":
+    if result is None and not arc and h.junction_contour and joint["status"] == "infeasible":
         # Keep the new order but release the optional ellipse if it blocks positioning.
         for row in demands:
-            row.pop("ellipse", None)
+            row.pop("contour", None)
         h.junction_contour = h.ellipse_contour = False
         result, signs, joint = joint_positions(
             demands, chains, factors, max(capacity, reference), limit, obstacles,
@@ -864,12 +1486,32 @@ def position_chains(positioning, h, long_edges, origin, width, *, widescreen_mar
         )
         joint["junction_contour_released"] = True
     report = {"status": "feasible", "chains": len(chains), "zigzags_before": before,
-              "capacity_width": capacity, "width_limit": limit, "joint": joint}
+              "capacity_width": capacity, "width_limit": limit, "joint": joint, "circular_contour": arc}
+    if request_arc and not arc:
+        report["contour_fallback"] = "no_arc_at_reference_size"
     if result is None:
         reason = joint["status"]
         report["status"] = "infeasible" if reason == "capacity_infeasible" else reason
-        positioning.conflicts.append({"type": "turn_positioning", "status": reason})
-        return width, report
+        if reason == "infeasible" and any(row.get("terminal_groups") for row in demands):
+            available = limit
+            if widescreen_margin is not None:
+                available = (reference + 2 * widescreen_margin) * 1.5 - 2 * widescreen_margin
+            report["terminal_width"] = _terminal_width_check(demands, factors, available)
+            if report["terminal_width"]["status"] == "exceeds_limit":
+                info = report["terminal_slots"] = {"accepted": False}
+                trial = _retry_terminal_slots(
+                    h, nodes, demands, chains, factors, available, widescreen_margin, canvas, info
+                )
+                if trial is not None:
+                    demands, obstacles, result, signs, joint, span = trial
+                    report.update(status="feasible", initial_joint=report["joint"], joint=joint,
+                                  width_limit=available)
+                    if span is not None:
+                        _shift_layers(positioning, demands, span - initial_span)
+                        initial_span = span
+        if result is None:
+            positioning.conflicts.append({"type": "turn_positioning", "status": reason})
+            return width, report
     selected = joint["width"]
     # Keep the existing compact layout as the movement reference, centered in the ellipse.
     centered = {u: value + (selected - width) / 2 for u, value in initial.items()}
@@ -906,7 +1548,16 @@ def position_chains(positioning, h, long_edges, origin, width, *, widescreen_mar
     diagnostics["original_canvas"]["width"] = reference
     diagnostics["expanded_canvas"]["width"] = selected
     diagnostics["width_expansion_applied"] = selected > reference + EPS
+    if arc:
+        arc["scale"] = diagnostics["expanded_canvas"]["height"] / canvas.height
+        arc["final_height"] = arc["height"] * arc["scale"]
     positioning.target_widths = [selected * f for f in factors]
+    if arc:
+        for k, row in enumerate(demands):
+            ids = row["objects"]
+            pad = max(row["b_left"] + row["q"][0]/2, row["b_right"] + row["q"][-1]/2)
+            positioning.target_widths[k] = (result[ids[-1]] - result[ids[0]] + 2*pad
+                                            if "contour" in row else selected)
     positioning._record_horizontal_diagnostics(
         h, demands, positioning.target_widths, origin + selected / 2, positioning.conflicts,
     )
